@@ -22,6 +22,7 @@ import ApprovalsPage from './pages/approvals/ApprovalsPage';
 import WorkorderPage from './pages/workorders/WorkorderPage';
 import InstallationStatusPage from './pages/installations/InstallationStatusPage';
 import PostExamObservationPage from './pages/observations/PostExamObservationPage';
+import ReportsPage from './pages/reports/ReportsPage';
 
 function WorkspaceLoading() {
   return (
@@ -89,6 +90,7 @@ function AppRoutes() {
         ['/dashboard/insights', 'page:dashboard.insights'],
         ['/approvals', 'page:approvals'],
         ['/post-exam-observations', 'page:post-exam-observations'],
+        ['/reports', 'page:reports'],
         ['/requirements', 'page:requirements'],
         ['/records', 'page:records'],
         ['/workorders', 'page:workorders'],
@@ -113,6 +115,7 @@ function AppRoutes() {
       <Route path="/installation-status"  element={<ProtectedRoute zonalAllowed permission="page:installation-status"><InstallationStatusPage /></ProtectedRoute>} />
       <Route path="/approvals"            element={<ProtectedRoute approvalAllowed permission="page:approvals"><ApprovalsPage /></ProtectedRoute>} />
       <Route path="/post-exam-observations" element={<ProtectedRoute permission="page:post-exam-observations"><PostExamObservationPage /></ProtectedRoute>} />
+      <Route path="/reports" element={<ProtectedRoute viewerAllowed zonalAllowed permission="page:reports"><ReportsPage /></ProtectedRoute>} />
       <Route path="/users"                element={<ProtectedRoute permission="manage_users"><UserManagementPage /></ProtectedRoute>} />
       <Route path="/approval-alert-criteria" element={<ProtectedRoute permission="manage_users"><ApprovalAlertCriteriaPage /></ProtectedRoute>} />
       <Route path="/installation/new"     element={<ProtectedRoute zonalAllowed permission="records:create"><InstallationFormPage /></ProtectedRoute>} />

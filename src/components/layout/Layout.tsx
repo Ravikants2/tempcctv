@@ -8,7 +8,7 @@ import {
   LayoutDashboard, FileText, Users, ClipboardList, TrendingUp,
   Wrench, LogOut, Menu, X, ChevronDown,
   Download, Upload, Github, Loader2, CheckCircle2, AlertCircle,
-  UserCog, BellRing, ClipboardCheck, Activity, Lightbulb,
+  UserCog, BellRing, ClipboardCheck, Activity, Lightbulb, FileSpreadsheet,
 } from 'lucide-react';
 
 const navItems = [
@@ -24,6 +24,7 @@ const navItems = [
   { to: '/workorders',           label: 'Workorder',           icon: ClipboardCheck,  permission: 'page:workorders' },
   { to: '/installation-status',  label: 'Temp. CCTV intallation status', icon: Activity, permission: 'page:installation-status' },
   { to: '/post-exam-observations', label: 'Post exam Observation', icon: ClipboardList, permission: 'page:post-exam-observations' },
+  { to: '/reports',              label: 'Reports',             icon: FileSpreadsheet, permission: 'page:reports' },
   { to: '/approvals',            label: 'Approvals',           icon: CheckCircle2,    permission: 'page:approvals' },
   { to: '/users',                label: 'User Management',     icon: UserCog,         permission: 'manage_users' },
   { to: '/approval-alert-criteria', label: 'Approval Alert Criteria', icon: BellRing, permission: 'manage_users' },
@@ -43,7 +44,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
     '/vendors',
     '/records',
     '/approvals',
+    '/reports',
   ].some(path => currentPath.endsWith(path));
+  const pageHasDedicatedCsvExport = currentPath.endsWith('/reports');
 
   const handleLogout = async () => {
     try {
@@ -181,7 +184,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="flex-1 max-w-screen-2xl mx-auto w-full px-4 py-7 sm:px-6 lg:px-8">
-        <PageExportActions showExcel={!pageHasDedicatedExcelExport} />
+        <PageExportActions showExcel={!pageHasDedicatedExcelExport} showPdf={!pageHasDedicatedCsvExport} />
         {children}
       </main>
     </div>

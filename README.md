@@ -43,7 +43,7 @@ flowchart LR
 | API and persistence | Cloudflare Worker reads/writes the complete `db.json` through the GitHub Contents API. A repository-scoped GitHub token is held as a Worker secret. |
 | PDFs | Quotation PDFs are base64-embedded in `db.json`; work orders are generated in the browser and currently identify themselves as dummy operational work orders. |
 | Save behavior | Changes are saved as application data snapshots. The database has a 16 MB configured limit; the browser now reports an over-limit save before sending it. |
-| Roles and zones | The UI has role/page/action permission checks and zone-scoped views. The current general data API does **not** enforce every feature permission or zone boundary server-side. This is a demo limitation, not an acceptable production authorization boundary. |
+| Roles, zones, and client reports | The UI has role/page/action permission checks, zone-scoped views, and per-user client assignments for Reports. The current general data API does **not** enforce every feature permission, zone boundary, or report-client boundary server-side. These are demo limitations, not acceptable production authorization boundaries. |
 | Operations | Worker Observability is disabled. Login events and last-login timestamps are not currently recorded. Existing sign-in audit entries are historical. |
 | AWS | No Cognito, DynamoDB, S3, Lambda, CloudWatch, or AWS IAM deployment exists today. |
 
@@ -61,6 +61,7 @@ The current design is useful for a demo, but the full-database GitHub write mode
 - **Vendor dashboard:** vendor-level venue, candidate, cost, and per-candidate comparisons.
 - **Venue dashboard:** venue cost and camera analysis, temporary CCTV days, top venues, and zone performance.
 - **Insights:** cost comparisons by city, state, and vendor; venue cost-per-candidate differences within each city; and severity-ranked post-exam observations.
+- **Reports:** users with the Reports permission can download a CSV summary for their assigned client and a selected exam. The report counts unique venues, quotations received/pending, approved work orders released/pending release, and installations done/pending. Super Admins can access every client; assign other users one or more report clients in User Management. A Super Admin must enable the Reports permission in the user's access role or group and assign the permitted client(s).
 - Dashboards and data pages support relevant client, exam, date, zone, state, city, and TC-code filtering.
 - Tables are searchable, sortable, paginated, and can be exported to Excel or PDF where provided.
 

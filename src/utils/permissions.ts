@@ -74,6 +74,13 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
     ],
   },
   {
+    id: 'reports',
+    label: 'Reports',
+    options: [
+      { key: 'page:reports', label: 'Client and exam reports', description: 'View and download CSV summaries for assigned clients' },
+    ],
+  },
+  {
     id: 'other',
     label: 'Other workspace areas',
     options: [

@@ -27,7 +27,9 @@ describe('built-in least-privilege policies', () => {
     expect(BUILT_IN_ROLE_PERMISSIONS.user).not.toContain('page:approvals');
     expect(BUILT_IN_ROLE_PERMISSIONS.user).not.toContain('requirements:import');
     expect(BUILT_IN_ROLE_PERMISSIONS.user).not.toContain('vendors:delete');
+    expect(BUILT_IN_ROLE_PERMISSIONS.user).not.toContain('page:reports');
     expect(BUILT_IN_ROLE_PERMISSIONS.user).toContain('page:dashboard.insights');
+    expect(BUILT_IN_ROLE_PERMISSIONS.sub_admin).toContain('page:reports');
   });
 
   it('limits zonal users to the requirement, vendor, and record modules', () => {
@@ -94,6 +96,7 @@ describe('normalizeAppData', () => {
     const normalized = normalizeAppData({
       users: [{
         id: 'user-1', name: 'User', email: 'user@example.com', role: 'user',
+        reportClientNames: ['NTA'],
       }],
       installations: [{
         id: 'approved-1', requirementId: 'requirement-1', installationType: 'Full Vendor',
@@ -110,5 +113,6 @@ describe('normalizeAppData', () => {
     expect(normalized.installations[0].approvalStatus).toBe('approved');
     expect(normalized.installations[0].approvalStage).toBeUndefined();
     expect(normalized.users[0].groupIds).toEqual(['group-1']);
+    expect(normalized.users[0].reportClientNames).toEqual(['NTA']);
   });
 });

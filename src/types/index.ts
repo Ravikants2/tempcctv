@@ -13,6 +13,7 @@ export interface User {
   email: string;
   role: Role;
   zone?: string;
+  reportClientNames?: string[];
   customRoleId?: string;
   groupIds?: string[];
   lastLoginAt?: string;

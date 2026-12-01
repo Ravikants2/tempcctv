@@ -174,6 +174,37 @@ function PermissionEditor({
   );
 }
 
+function ClientAccessSelector({
+  clients,
+  selectedClients,
+  onChange,
+}: {
+  clients: string[];
+  selectedClients: string[];
+  onChange: (clientName: string, checked: boolean) => void;
+}) {
+  return (
+    <fieldset className="rounded-lg border border-slate-200 p-3">
+      <legend className="px-1 text-sm font-medium text-slate-700">Report client access</legend>
+      <p className="mb-2 text-xs text-slate-500">A user also needs the Reports permission to view or download reports.</p>
+      {clients.length > 0 ? (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {clients.map(clientName => (
+            <label key={clientName} className="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={selectedClients.includes(clientName)}
+                onChange={event => onChange(clientName, event.target.checked)}
+                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              {clientName}
+            </label>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-slate-500">Add venue requirements before assigning client report access.</p>
+      )}
+    </fieldset>
+  );
+}
+
 export default function UserManagementPage() {
   const {
     data, updateData, addAuditLog, can, currentUser, createUserAccount, changeUserPassword,
@@ -184,13 +215,14 @@ export default function UserManagementPage() {
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [form, setForm] = useState({
     name: '', email: '', role: 'user' as Role, password: '', zone: '',
-    customRoleId: '', groupIds: [] as string[],
+    customRoleId: '', groupIds: [] as string[], reportClientNames: [] as string[],
   });
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<Role>('user');
   const [newZone, setNewZone] = useState('');
   const [newCustomRoleId, setNewCustomRoleId] = useState('');
   const [newGroupIds, setNewGroupIds] = useState<string[]>([]);
+  const [newReportClientNames, setNewReportClientNames] = useState<string[]>([]);
   const [accessTab, setAccessTab] = useState<'users' | 'roles' | 'groups' | 'activity'>('users');
   const [roleDraft, setRoleDraft] = useState<AccessRole | null>(null);
   const [groupDraft, setGroupDraft] = useState<UserGroup | null>(null);
@@ -202,16 +234,22 @@ export default function UserManagementPage() {
   const pageCount = Math.max(1, Math.ceil(data.users.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageUsers = data.users.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const reportClients = [...new Set(data.requirements.map(requirement => requirement.clientName))]
+    .sort((left, right) => left.localeCompare(right));
 
   const closeModal = () => {
     setModal(null);
     setSelectedUser(null);
-    setForm({ name: '', email: '', role: 'user', password: '', zone: '', customRoleId: '', groupIds: [] });
+    setForm({
+      name: '', email: '', role: 'user', password: '', zone: '',
+      customRoleId: '', groupIds: [], reportClientNames: [],
+    });
     setNewPassword('');
     setNewRole('user');
     setNewZone('');
     setNewCustomRoleId('');
     setNewGroupIds([]);
+    setNewReportClientNames([]);
   };
 
   const createUser = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -243,6 +281,7 @@ export default function UserManagementPage() {
       zone: form.role === 'zonal_user' ? form.zone : undefined,
       customRoleId: form.role === 'custom' ? form.customRoleId : undefined,
       groupIds: form.groupIds,
+      reportClientNames: form.reportClientNames,
     };
     try {
       const createdUser = await createUserAccount(user, form.password);
@@ -290,6 +329,7 @@ export default function UserManagementPage() {
       zone: newRole === 'zonal_user' ? newZone : undefined,
       customRoleId: newRole === 'custom' ? newCustomRoleId : undefined,
       groupIds: newGroupIds,
+      reportClientNames: newReportClientNames,
     };
     if (newRole === 'zonal_user' && !newZone) {
       setAlert({ type: 'error', message: 'Select the zone for this zonal user.' });
@@ -310,8 +350,16 @@ export default function UserManagementPage() {
       })),
     }));
     addAuditLog('UPDATE', 'User', selectedUser.id,
-      { role: selectedUser.role, zone: selectedUser.zone },
-      { role: updatedRoleUser.role, zone: updatedRoleUser.zone });
+      {
+        role: selectedUser.role,
+        zone: selectedUser.zone,
+        reportClientNames: selectedUser.reportClientNames || [],
+      },
+      {
+        role: updatedRoleUser.role,
+        zone: updatedRoleUser.zone,
+        reportClientNames: updatedRoleUser.reportClientNames,
+      });
     closeModal();
     setAlert({ type: 'success', message: `Role updated for ${selectedUser.name}.` });
   };
@@ -453,7 +501,7 @@ export default function UserManagementPage() {
       {accessTab === 'users' && <div className="overflow-x-auto rounded-xl border bg-white shadow-sm">
         <SortableTable className="w-full text-sm">
           <thead><tr className="border-b bg-gray-50">
-            {['Name', 'Email', 'Role', 'Groups', 'Last recorded sign-in', 'Actions'].map(label => (
+            {['Name', 'Email', 'Role', 'Groups', 'Report clients', 'Last recorded sign-in', 'Actions'].map(label => (
               <th key={label} className="px-4 py-3 text-left text-xs font-semibold uppercase text-gray-600">{label}</th>
             ))}
           </tr></thead>
@@ -470,6 +518,9 @@ export default function UserManagementPage() {
                 <td className="px-4 py-3 text-xs text-slate-600">
                   {(user.groupIds || []).map(groupId => data.userGroups.find(group => group.id === groupId)?.name).filter(Boolean).join(', ') || '—'}
                 </td>
+                <td className="px-4 py-3 text-xs text-slate-600">
+                  {(user.reportClientNames || []).join(', ') || '—'}
+                </td>
                 <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
                   {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : 'Never'}
                 </td>
@@ -483,6 +534,7 @@ export default function UserManagementPage() {
                         setNewZone(user.zone || '');
                         setNewCustomRoleId(user.customRoleId || '');
                         setNewGroupIds(user.groupIds || []);
+                        setNewReportClientNames(user.reportClientNames || []);
                         setModal('role');
                       }}>
                       Change role
@@ -639,6 +691,13 @@ export default function UserManagementPage() {
               </div>
             </fieldset>
           )}
+          <ClientAccessSelector clients={reportClients} selectedClients={form.reportClientNames}
+            onChange={(clientName, checked) => setForm(previous => ({
+              ...previous,
+              reportClientNames: checked
+                ? [...new Set([...previous.reportClientNames, clientName])]
+                : previous.reportClientNames.filter(name => name !== clientName),
+            }))} />
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={closeModal}>Cancel</Button>
             <Button type="submit">Create User</Button>
@@ -688,6 +747,10 @@ export default function UserManagementPage() {
               </div>
             </fieldset>
           )}
+          <ClientAccessSelector clients={reportClients} selectedClients={newReportClientNames}
+            onChange={(clientName, checked) => setNewReportClientNames(previous => checked
+              ? [...new Set([...previous, clientName])]
+              : previous.filter(name => name !== clientName))} />
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={closeModal}>Cancel</Button>
             <Button type="submit">Update Role</Button>

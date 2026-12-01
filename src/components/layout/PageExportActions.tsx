@@ -3,7 +3,7 @@ import { Download, FileText } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { exportPageTablesToExcel, exportPageTablesToPdf } from '../../utils/pageExport';
 
-export function PageExportActions({ showExcel = true }: { showExcel?: boolean }) {
+export function PageExportActions({ showExcel = true, showPdf = true }: { showExcel?: boolean; showPdf?: boolean }) {
   const [error, setError] = useState('');
 
   const exportData = (format: 'excel' | 'pdf') => {
@@ -25,9 +25,11 @@ export function PageExportActions({ showExcel = true }: { showExcel?: boolean })
           <Download size={14} /> Export Excel
         </Button>
       )}
-      <Button variant="outline" size="sm" onClick={() => exportData('pdf')}>
-        <FileText size={14} /> Export PDF
-      </Button>
+      {showPdf && (
+        <Button variant="outline" size="sm" onClick={() => exportData('pdf')}>
+          <FileText size={14} /> Export PDF
+        </Button>
+      )}
     </div>
   );
 }
