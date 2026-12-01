@@ -172,13 +172,6 @@ export function clientExamReportCsv(report: ClientExamReport, venues = report.ve
     'Exam Start Date',
     'Exam End Date',
     'Zone',
-    'Zone Venues',
-    'Zone Quotations Received',
-    'Zone Quotations Pending',
-    'Zone Work Orders Released',
-    'Zone Work Orders Pending Release',
-    'Zone Installations Done',
-    'Zone Installations Pending',
     'TC Code',
     'Venue',
     'City',
@@ -189,31 +182,13 @@ export function clientExamReportCsv(report: ClientExamReport, venues = report.ve
     'Work Order Status',
     'Installation Status',
   ];
-  const venuesByZone = new Map<string, ReportVenue[]>();
-  venues.forEach(venue => {
-    const zoneVenues = venuesByZone.get(venue.zone) || [];
-    zoneVenues.push(venue);
-    venuesByZone.set(venue.zone, zoneVenues);
-  });
-  const zoneCountsByName = new Map([...venuesByZone.entries()].map(([zone, zoneVenues]) =>
-    [zone, summarizeReportVenues(zoneVenues)]
-  ));
   const rows = venues.map(venue => {
-    const zoneCounts = zoneCountsByName.get(venue.zone);
-    if (!zoneCounts) throw new Error(`Missing summary for report zone "${venue.zone}".`);
     return [
       report.clientName,
       report.examName,
       report.startDate,
       report.endDate,
       venue.zone,
-      zoneCounts.venueCount,
-      zoneCounts.quotationsReceived,
-      zoneCounts.quotationsPending,
-      zoneCounts.workOrdersReleased,
-      zoneCounts.workOrdersPendingRelease,
-      zoneCounts.installationsDone,
-      zoneCounts.installationsPending,
       venue.tcCode,
       venue.tcName,
       venue.city,

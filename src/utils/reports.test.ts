@@ -141,9 +141,14 @@ describe('buildClientExamReport', () => {
     );
 
     expect(report.quotationsPending).toBe(1);
-    expect(clientExamReportCsv(report)).toContain('"NTA, Ltd","Exam ""A"""');
-    expect(clientExamReportCsv(report).split('\r\n')).toHaveLength(2);
-    expect(clientExamReportCsv(report)).toContain('Quotation Status');
-    expect(clientExamReportCsv(report)).toContain('Pending');
+    const csv = clientExamReportCsv(report);
+    expect(csv).toContain('"NTA, Ltd","Exam ""A"""');
+    expect(csv.split('\r\n')).toHaveLength(2);
+    expect(csv.split('\r\n')[0].split(',')).toEqual([
+      'Client', 'Exam', 'Exam Start Date', 'Exam End Date', 'Zone', 'TC Code', 'Venue',
+      'City', 'Venue Start Date', 'Venue End Date', 'Quotation Status',
+      'Latest Quotation Cost', 'Work Order Status', 'Installation Status',
+    ]);
+    expect(csv).not.toMatch(/Zone (Venues|Quotations|Work Orders|Installations)/);
   });
 });
