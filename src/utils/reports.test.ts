@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { InstallationRecord, RequirementMaster } from '../types';
-import { buildClientExamReport, clientExamReportCsv } from './reports';
+import {
+  buildClientExamReport,
+  clientExamReportCsv,
+  filterReportVenuesByDateRange,
+} from './reports';
 
-const requirement = (id: string, tcCode: string, clientName = 'NTA', examName = 'Exam 1'): RequirementMaster => ({
+const requirement = (
+  id: string,
+  tcCode: string,
+  clientName = 'NTA',
+  examName = 'Exam 1',
+  overrides: Partial<RequirementMaster> = {}
+): RequirementMaster => ({
   id,
   zone: 'North 1',
   state: 'Delhi',
@@ -14,6 +24,7 @@ const requirement = (id: string, tcCode: string, clientName = 'NTA', examName = 
   createdBy: 'admin',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
+  ...overrides,
 });
 
 const installation = (
@@ -66,7 +77,7 @@ describe('buildClientExamReport', () => {
       'Exam 1'
     );
 
-    expect(report).toEqual({
+    expect(report).toMatchObject({
       clientName: 'NTA',
       examName: 'Exam 1',
       venueCount: 3,
@@ -77,6 +88,48 @@ describe('buildClientExamReport', () => {
       installationsDone: 1,
       installationsPending: 1,
     });
+    expect(report.venues.map(venue => [venue.tcCode, venue.quotationStatus, venue.workOrderStatus, venue.installationStatus]))
+      .toEqual([
+        ['A', 'Received', 'Pending release', 'Not released'],
+        ['B', 'Received', 'Released', 'Pending'],
+        ['C', 'Received', 'Released', 'Done'],
+      ]);
+  });
+
+  it('uses each venue schedule to derive the report date range and zone-wise venue details', () => {
+    const report = buildClientExamReport(
+      [
+        requirement('req-1', 'A', 'NTA', 'Exam 1', { examDate: '2026-03-05', zone: 'North 1' }),
+        requirement('req-1-second-date', 'a', ' nta ', 'exam 1', { examDate: '2026-03-07', zone: 'North 1' }),
+        requirement('req-2', 'B', 'NTA', 'Exam 1', { examDate: '2026-03-06', zone: 'South 1' }),
+      ],
+      [],
+      'NTA',
+      'Exam 1'
+    );
+
+    expect(report.startDate).toBe('2026-03-05');
+    expect(report.endDate).toBe('2026-03-07');
+    expect(report.venues.map(venue => [venue.zone, venue.tcCode, venue.startDate, venue.endDate])).toEqual([
+      ['North 1', 'A', '2026-03-05', '2026-03-07'],
+      ['South 1', 'B', '2026-03-06', '2026-03-06'],
+    ]);
+  });
+
+  it('filters venues when their scheduled date range overlaps the selected report dates', () => {
+    const report = buildClientExamReport(
+      [
+        requirement('req-1', 'A', 'NTA', 'Exam 1', { examDate: '2026-03-05', zone: 'North 1' }),
+        requirement('req-1-second-date', 'A', 'NTA', 'Exam 1', { examDate: '2026-03-07', zone: 'North 1' }),
+        requirement('req-2', 'B', 'NTA', 'Exam 1', { examDate: '2026-03-10', zone: 'South 1' }),
+      ],
+      [],
+      'NTA',
+      'Exam 1'
+    );
+
+    expect(filterReportVenuesByDateRange(report.venues, '2026-03-06', '2026-03-08').map(venue => venue.tcCode))
+      .toEqual(['A']);
   });
 
   it('counts venues without quotation records as pending and emits CSV-safe summary values', () => {
@@ -90,5 +143,7 @@ describe('buildClientExamReport', () => {
     expect(report.quotationsPending).toBe(1);
     expect(clientExamReportCsv(report)).toContain('"NTA, Ltd","Exam ""A"""');
     expect(clientExamReportCsv(report).split('\r\n')).toHaveLength(2);
+    expect(clientExamReportCsv(report)).toContain('Quotation Status');
+    expect(clientExamReportCsv(report)).toContain('Pending');
   });
 });
