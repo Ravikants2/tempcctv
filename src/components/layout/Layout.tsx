@@ -39,6 +39,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const restoreRef = useRef<HTMLInputElement>(null);
   const visibleNavItems = navItems.filter(item => can(item.permission));
   const currentPath = location.pathname.replace(/\/+$/, '');
+  const showTempCctvSubnav = currentPath !== '/hdd-pendrive-requirement' && currentPath !== '/users';
   const pageHasDedicatedExcelExport = [
     '/requirements',
     '/vendors',
@@ -81,19 +82,50 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="max-w-screen-2xl mx-auto px-4 h-[68px] flex items-center justify-between gap-4">
 
           {/* Left: hamburger + title */}
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex min-w-0 shrink-0 items-center gap-2">
             <button className="md:hidden p-1 rounded focus:outline-none focus:ring-2 focus:ring-white shrink-0"
               onClick={() => setMobileOpen(v => !v)} aria-label="Toggle menu">
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 shadow-lg shadow-blue-950/40">
-              <LayoutDashboard size={18} />
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold tracking-tight sm:text-base">Temp. CCTV</span>
-              <span className="hidden text-[10px] font-medium uppercase tracking-[0.16em] text-slate-400 sm:block">Operations workspace</span>
-            </span>
+            <NavLink to="/dashboard/executive" className="flex items-center gap-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-300">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 shadow-lg shadow-blue-950/40">
+                <LayoutDashboard size={18} />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold tracking-tight sm:text-base">Temp. CCTV</span>
+                <span className="hidden text-[10px] font-medium uppercase tracking-[0.16em] text-slate-400 sm:block">Operations workspace</span>
+              </span>
+            </NavLink>
           </div>
+
+          <nav className="hidden min-w-0 flex-1 items-center gap-1.5 md:flex" aria-label="Main navigation">
+            <NavLink
+              to="/hdd-pendrive-requirement"
+              end
+              className={({ isActive }) => clsx(
+                'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                isActive
+                  ? 'bg-sky-400/15 text-sky-100 ring-1 ring-inset ring-sky-300/30'
+                  : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
+              )}
+            >
+              <HardDrive size={15} />HDD/Pen Drive Requirement
+            </NavLink>
+            {can('manage_users') && (
+              <NavLink
+                to="/users"
+                end
+                className={({ isActive }) => clsx(
+                  'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                  isActive
+                    ? 'bg-sky-400/15 text-sky-100 ring-1 ring-inset ring-sky-300/30'
+                    : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
+                )}
+              >
+                <UserCog size={15} />User Management
+              </NavLink>
+            )}
+          </nav>
 
           {/* Right: sync + user menu */}
           <div className="flex items-center gap-2 shrink-0">
@@ -103,8 +135,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div className="relative">
               <button onClick={() => setUserMenuOpen(v => !v)} aria-expanded={userMenuOpen} aria-haspopup="true"
                 className="flex items-center gap-1.5 text-xs text-white/80 hover:text-white focus:outline-none focus:ring-2 focus:ring-white rounded px-1.5 py-1">
-                <span className="hidden sm:inline max-w-[80px] truncate">{currentUser?.name}</span>
-                <span className="bg-white/20 px-1.5 py-0.5 rounded text-xs capitalize hidden sm:inline">
+                <span className="hidden max-w-[100px] truncate lg:inline">{currentUser?.name}</span>
+                <span className="hidden rounded bg-white/20 px-1.5 py-0.5 text-xs capitalize xl:inline">
                   {currentUser?.role.replace('_', ' ')}
                 </span>
                 <ChevronDown size={11} />
@@ -143,61 +175,23 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <div className="hidden border-t border-white/10 bg-slate-900/80 md:block">
-          <nav className="mx-auto flex max-w-screen-2xl flex-wrap items-center gap-1.5 px-4 py-2" aria-label="Main navigation">
-            <NavLink
-              to="/dashboard/executive"
-              end
-              className={({ isActive }) => clsx(
-                'flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors',
-                isActive
-                  ? 'border-sky-300/40 bg-sky-400/15 text-sky-100 shadow-sm'
-                  : 'border-transparent text-slate-300 hover:border-white/10 hover:bg-white/[0.08] hover:text-white'
-              )}
-            >
-              <LayoutDashboard size={14} />Temp. CCTV
-            </NavLink>
-            <NavLink
-              to="/hdd-pendrive-requirement"
-              end
-              className={({ isActive }) => clsx(
-                'flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors',
-                isActive
-                  ? 'border-sky-300/40 bg-sky-400/15 text-sky-100 shadow-sm'
-                  : 'border-transparent text-slate-300 hover:border-white/10 hover:bg-white/[0.08] hover:text-white'
-              )}
-            >
-              <HardDrive size={14} />HDD/Pen Drive Requirement
-            </NavLink>
-            {can('manage_users') && (
-              <NavLink
-                to="/users"
-                end
-                className={({ isActive }) => clsx(
-                  'flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors',
-                  isActive
-                    ? 'border-sky-300/40 bg-sky-400/15 text-sky-100 shadow-sm'
-                    : 'border-transparent text-slate-300 hover:border-white/10 hover:bg-white/[0.08] hover:text-white'
-                )}
-              >
-                <UserCog size={14} />User Management
-              </NavLink>
-            )}
-          </nav>
-          <nav className="mx-auto flex max-w-screen-2xl flex-wrap items-center gap-1.5 px-4 pb-2" aria-label="Temp. CCTV sub navigation">
+        {showTempCctvSubnav && (
+          <div className="hidden border-t border-white/10 bg-slate-900/80 md:block">
+            <nav className="mx-auto flex max-w-screen-2xl flex-wrap items-center gap-1 px-4 py-2" aria-label="Temp. CCTV sub navigation">
             {visibleNavItems.filter(item => item.to !== '/users').map(item => (
               <NavLink key={item.to} to={item.to} end
                 className={({ isActive }) => clsx(
-                  'flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors',
+                  'flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors',
                   isActive
-                    ? 'border-sky-300/40 bg-sky-400/15 text-sky-100 shadow-sm'
-                    : 'border-transparent text-slate-300 hover:border-white/10 hover:bg-white/[0.08] hover:text-white'
+                    ? 'bg-white/10 text-white'
+                    : 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-100'
                 )}>
                 <item.icon size={14} />{item.label}
               </NavLink>
             ))}
-          </nav>
-        </div>
+            </nav>
+          </div>
+        )}
 
         {/* Mobile nav */}
         {mobileOpen && (
@@ -225,18 +219,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <UserCog size={15} />User Management
               </NavLink>
             )}
-            <p className="mt-1 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-              Temp. CCTV sub navigation
-            </p>
-            {visibleNavItems.filter(item => item.to !== '/users').map(item => (
-              <NavLink key={item.to} to={item.to} onClick={() => setMobileOpen(false)}
-                className={({ isActive }) => clsx(
-                  'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
-                  isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
-                )}>
-                <item.icon size={15} />{item.label}
-              </NavLink>
-            ))}
+            {showTempCctvSubnav && (
+              <>
+                <p className="mt-1 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  Temp. CCTV
+                </p>
+                {visibleNavItems.filter(item => item.to !== '/users').map(item => (
+                  <NavLink key={item.to} to={item.to} onClick={() => setMobileOpen(false)}
+                    className={({ isActive }) => clsx(
+                      'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
+                      isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+                    )}>
+                    <item.icon size={15} />{item.label}
+                  </NavLink>
+                ))}
+              </>
+            )}
           </nav>
         )}
 
