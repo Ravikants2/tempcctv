@@ -169,9 +169,23 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               <HardDrive size={14} />HDD/Pen Drive Requirement
             </NavLink>
+            {can('manage_users') && (
+              <NavLink
+                to="/users"
+                end
+                className={({ isActive }) => clsx(
+                  'flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors',
+                  isActive
+                    ? 'border-sky-300/40 bg-sky-400/15 text-sky-100 shadow-sm'
+                    : 'border-transparent text-slate-300 hover:border-white/10 hover:bg-white/[0.08] hover:text-white'
+                )}
+              >
+                <UserCog size={14} />User Management
+              </NavLink>
+            )}
           </nav>
           <nav className="mx-auto flex max-w-screen-2xl flex-wrap items-center gap-1.5 px-4 pb-2" aria-label="Temp. CCTV sub navigation">
-            {visibleNavItems.map(item => (
+            {visibleNavItems.filter(item => item.to !== '/users').map(item => (
               <NavLink key={item.to} to={item.to} end
                 className={({ isActive }) => clsx(
                   'flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors',
@@ -202,10 +216,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
               )}>
               <HardDrive size={15} />HDD/Pen Drive Requirement
             </NavLink>
+            {can('manage_users') && (
+              <NavLink to="/users" onClick={() => setMobileOpen(false)}
+                className={({ isActive }) => clsx(
+                  'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
+                  isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+                )}>
+                <UserCog size={15} />User Management
+              </NavLink>
+            )}
             <p className="mt-1 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
               Temp. CCTV sub navigation
             </p>
-            {visibleNavItems.map(item => (
+            {visibleNavItems.filter(item => item.to !== '/users').map(item => (
               <NavLink key={item.to} to={item.to} onClick={() => setMobileOpen(false)}
                 className={({ isActive }) => clsx(
                   'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
