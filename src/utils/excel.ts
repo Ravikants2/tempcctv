@@ -8,6 +8,7 @@ import type {
   QuoteRevision,
   RequirementMaster,
   StorageItem,
+  TCCenterMaster,
   VendorMaster,
 } from '../types';
 import { normalizeExamDate } from './dates';
@@ -243,7 +244,7 @@ export function downloadInstallationTemplate(
   );
 }
 
-export function downloadTemplate(type: 'requirement' | 'vendor' | 'installation'): void {
+export function downloadTemplate(type: 'requirement' | 'vendor' | 'installation' | 'tc-center'): void {
   let headers: string[] = [];
   if (type === 'requirement') {
     headers = [
@@ -252,6 +253,8 @@ export function downloadTemplate(type: 'requirement' | 'vendor' | 'installation'
     ];
   } else if (type === 'vendor') {
     headers = ['Zone', 'Vendor ID', 'Vendor Name'];
+  } else if (type === 'tc-center') {
+    headers = ['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name'];
   } else {
     headers = bulkInstallationHeaders;
   }
@@ -259,6 +262,50 @@ export function downloadTemplate(type: 'requirement' | 'vendor' | 'installation'
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Template');
   XLSX.writeFile(wb, `${type}-template.xlsx`);
+}
+
+export function parseTCCenterFile(file: File): Promise<Partial<TCCenterMaster>[]> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = event => {
+      try {
+        const workbook = XLSX.read(event.target?.result, { type: 'binary' });
+        const worksheetName = workbook.SheetNames[0];
+        const worksheet = worksheetName ? workbook.Sheets[worksheetName] : undefined;
+        if (!worksheet) throw new Error('Workbook contains no worksheet');
+        const rows = XLSX.utils.sheet_to_json<Record<string, string>>(worksheet, { defval: '' });
+        resolve(rows.map(row => ({
+          zone: String(row['Zone'] || '').trim(),
+          state: String(row['State'] || '').trim(),
+          city: String(row['City'] || '').trim(),
+          tcCode: String(row['TC Code'] || '').trim(),
+          tcType: String(row['TC Type'] || '').trim(),
+          tcName: String(row['TC Name'] || '').trim(),
+        })));
+      } catch (error) {
+        reject(error);
+      }
+    };
+    reader.onerror = () => reject(new Error('File read error'));
+    reader.readAsBinaryString(file);
+  });
+}
+
+export function exportTCCentersToExcel(centers: TCCenterMaster[]): void {
+  const headers = ['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name'];
+  const rows = centers.map(center => ({
+    'Zone': center.zone,
+    'State': center.state,
+    'City': center.city,
+    'TC Code': center.tcCode,
+    'TC Type': center.tcType,
+    'TC Name': center.tcName,
+  }));
+  const worksheet = XLSX.utils.aoa_to_sheet([headers]);
+  XLSX.utils.sheet_add_json(worksheet, rows, { origin: 'A2', skipHeader: true });
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'TC Centers');
+  XLSX.writeFile(workbook, `ion-cctv-tc-centers-${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 export function exportRequirementsToExcel(requirements: RequirementMaster[]): void {

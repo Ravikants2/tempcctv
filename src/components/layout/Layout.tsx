@@ -42,7 +42,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const currentPath = location.pathname.replace(/\/+$/, '');
   const isHddRequirementPage = currentPath.startsWith('/hdd-pendrive-requirement');
   const showTempCctvSubnav = !isHddRequirementPage && currentPath !== '/users';
-  const pageHasDedicatedExcelExport = [
+  const pageHasDedicatedExcelExport = currentPath.startsWith('/hdd-pendrive-requirement') || [
     '/requirements',
     '/vendors',
     '/records',

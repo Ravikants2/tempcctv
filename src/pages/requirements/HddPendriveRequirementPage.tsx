@@ -1,22 +1,274 @@
+import React, { useRef, useState } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import { Navigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import { Alert, Badge } from '../../components/ui/index';
+import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/FormFields';
+import { SortableTable } from '../../components/ui/SortableTable';
+import { TablePagination } from '../../components/ui/TablePagination';
+import { downloadTemplate, exportTCCentersToExcel, parseTCCenterFile } from '../../utils/excel';
+import type { TCCenterMaster } from '../../types';
+import { Download, Upload } from 'lucide-react';
 import { hddPendriveTabs } from './hddPendriveTabs';
+
+const PAGE_SIZE = 10;
+
+interface TCCenterPreview extends Partial<TCCenterMaster> {
+  status: 'NEW' | 'UPDATE' | 'ERROR';
+  error?: string;
+}
 
 export default function HddPendriveRequirementPage() {
   const { pathname } = useLocation();
+  const { data, updateData, addAuditLog, currentUser, can } = useAuth();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [activeSearch, setActiveSearch] = useState('');
+  const [preview, setPreview] = useState<TCCenterPreview[] | null>(null);
+  const [alert, setAlert] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
+  const [page, setPage] = useState(1);
   const activeTab = hddPendriveTabs.find(tab => pathname.endsWith(`/${tab.slug}`));
 
   if (!activeTab) {
     return <Navigate to={`/hdd-pendrive-requirement/${hddPendriveTabs[0].slug}`} replace />;
   }
 
+  const visibleCenters = data.tcCenters
+    .filter(center => [
+      center.zone, center.state, center.city, center.tcCode, center.tcType, center.tcName,
+    ].some(value => value.toLocaleLowerCase().includes(activeSearch.toLocaleLowerCase())));
+  const pageCount = Math.max(1, Math.ceil(visibleCenters.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = visibleCenters.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setPreview(null);
+    try {
+      const rows = await parseTCCenterFile(file);
+      if (rows.length === 0) {
+        setAlert({ type: 'error', msg: 'The selected file contains no TC Center rows.' });
+        return;
+      }
+
+      const importedCodes = new Set<string>();
+      const previewRows = rows.map(row => {
+        const normalized = {
+          zone: row.zone?.trim() || '',
+          state: row.state?.trim() || '',
+          city: row.city?.trim() || '',
+          tcCode: row.tcCode?.trim() || '',
+          tcType: row.tcType?.trim() || '',
+          tcName: row.tcName?.trim() || '',
+        };
+        const codeKey = normalized.tcCode.toLocaleLowerCase();
+        const isDuplicateInFile = Boolean(codeKey && importedCodes.has(codeKey));
+        if (codeKey) importedCodes.add(codeKey);
+        if (isDuplicateInFile) {
+          return { ...normalized, status: 'ERROR' as const, error: 'TC Code appears more than once in the upload file' };
+        }
+        if (Object.values(normalized).some(value => !value)) {
+          return { ...normalized, status: 'ERROR' as const, error: 'All TC Center fields are required' };
+        }
+
+        const existing = data.tcCenters.find(center => center.tcCode.trim().toLocaleLowerCase() === codeKey);
+        return {
+          ...normalized,
+          id: existing?.id,
+          status: existing ? 'UPDATE' as const : 'NEW' as const,
+        };
+      });
+      setPreview(previewRows);
+    } catch {
+      setAlert({ type: 'error', msg: 'Failed to read the file. Please use the TC Center template.' });
+    } finally {
+      event.target.value = '';
+    }
+  };
+
+  const confirmImport = () => {
+    if (!preview) return;
+    if (!currentUser) {
+      setAlert({ type: 'error', msg: 'Your session has expired. Sign in again before importing TC Centers.' });
+      return;
+    }
+    const validRows = preview.filter(row => row.status !== 'ERROR');
+    const importedCenters = validRows.map(row => {
+      const existing = row.id ? data.tcCenters.find(center => center.id === row.id) : undefined;
+      const now = new Date().toISOString();
+      return {
+        id: existing?.id || uuidv4(),
+        zone: row.zone!,
+        state: row.state!,
+        city: row.city!,
+        tcCode: row.tcCode!,
+        tcType: row.tcType!,
+        tcName: row.tcName!,
+        createdBy: existing?.createdBy || currentUser.id,
+        createdAt: existing?.createdAt || now,
+        updatedAt: now,
+      };
+    });
+
+    updateData(previous => {
+      const importedById = new Map(importedCenters.map(center => [center.id, center]));
+      const tcCenters = previous.tcCenters.map(center => importedById.get(center.id) || center);
+      const existingIds = new Set(previous.tcCenters.map(center => center.id));
+      tcCenters.push(...importedCenters.filter(center => !existingIds.has(center.id)));
+      return { ...previous, tcCenters };
+    });
+    importedCenters.forEach(center => {
+      const before = data.tcCenters.find(existing => existing.id === center.id);
+      addAuditLog('IMPORT', 'TCCenterMaster', center.id, before, center);
+    });
+    setAlert({ type: 'success', msg: `Imported ${importedCenters.length} TC Centers.` });
+    setPreview(null);
+  };
+
   return (
-    <section
-      id="hdd-requirement-tab-panel"
-      role="tabpanel"
-      aria-labelledby={`hdd-requirement-tab-${activeTab.slug}`}
-      className="min-h-48 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
-    >
-      <h1 className="text-xl font-semibold text-slate-900">{activeTab.label}</h1>
-    </section>
+    <div>
+      {activeTab.slug === 'tc-center-details' ? (
+        <section
+          id="hdd-requirement-tab-panel"
+          role="tabpanel"
+          aria-labelledby={`hdd-requirement-tab-${activeTab.slug}`}
+        >
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">HDD/Pen Drive Requirement</p>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">TC Center details</h1>
+              <p className="mt-1 text-sm text-slate-500">Manage TC Center locations and codes.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => downloadTemplate('tc-center')}>
+                <Download size={14} /> Template
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => exportTCCentersToExcel(visibleCenters)}>
+                <Download size={14} /> Excel ({visibleCenters.length})
+              </Button>
+              {can('upload_requirements') && (
+                <>
+                  <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
+                    <Upload size={14} /> Upload
+                  </Button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".xlsx,.csv"
+                    className="hidden"
+                    onChange={handleFileUpload}
+                  />
+                </>
+              )}
+            </div>
+          </div>
+
+          {alert && <div className="mb-4"><Alert type={alert.type} onClose={() => setAlert(null)}>{alert.msg}</Alert></div>}
+
+          <div className="mb-4">
+            <Input
+              aria-label="Search TC Centers"
+              placeholder="Search TC Centers..."
+              value={activeSearch}
+              onChange={event => {
+                setActiveSearch(event.target.value);
+                setPage(1);
+              }}
+              className="w-64"
+            />
+          </div>
+
+          {preview && (
+            <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <h2 className="mb-2 font-semibold text-slate-900">Import Preview</h2>
+              <div className="mb-3 flex flex-wrap gap-4 text-sm">
+                <span>Total: {preview.length}</span>
+                <span className="text-green-700">New: {preview.filter(row => row.status === 'NEW').length}</span>
+                <span className="text-blue-700">Update: {preview.filter(row => row.status === 'UPDATE').length}</span>
+                <span className="text-red-700">Errors: {preview.filter(row => row.status === 'ERROR').length}</span>
+              </div>
+              <div className="max-h-64 overflow-x-auto">
+                <SortableTable className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-gray-50">
+                      {['Status', 'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'Error'].map(heading => (
+                        <th key={heading} className="px-2 py-1 text-left font-medium text-gray-600">{heading}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preview.map((row, index) => (
+                      <tr key={`${row.tcCode}-${index}`} className="border-t">
+                        <td className="px-2 py-1">
+                          <Badge variant={row.status === 'NEW' ? 'success' : row.status === 'UPDATE' ? 'info' : 'error'}>{row.status}</Badge>
+                        </td>
+                        <td className="px-2 py-1">{row.zone}</td>
+                        <td className="px-2 py-1">{row.state}</td>
+                        <td className="px-2 py-1">{row.city}</td>
+                        <td className="px-2 py-1 font-mono">{row.tcCode}</td>
+                        <td className="px-2 py-1">{row.tcType}</td>
+                        <td className="px-2 py-1">{row.tcName}</td>
+                        <td className="px-2 py-1 text-red-600">{row.error}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </SortableTable>
+              </div>
+              <div className="mt-3 flex gap-2">
+                <Button size="sm" onClick={confirmImport} disabled={preview.every(row => row.status === 'ERROR')}>
+                  Confirm Import
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => setPreview(null)}>Cancel</Button>
+              </div>
+            </div>
+          )}
+
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-x-auto">
+              <SortableTable className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-gray-50">
+                    {['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name'].map(heading => (
+                      <th key={heading} className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleCenters.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
+                        {activeSearch ? 'No TC Centers match your search.' : 'No TC Center details available yet.'}
+                      </td>
+                    </tr>
+                  ) : pageRows.map(center => (
+                    <tr key={center.id} className="border-t hover:bg-gray-50">
+                      <td className="px-4 py-3">{center.zone}</td>
+                      <td className="px-4 py-3">{center.state}</td>
+                      <td className="px-4 py-3">{center.city}</td>
+                      <td className="px-4 py-3 font-mono text-xs">{center.tcCode}</td>
+                      <td className="px-4 py-3">{center.tcType}</td>
+                      <td className="px-4 py-3">{center.tcName}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </SortableTable>
+            </div>
+            <TablePagination page={currentPage} pageSize={PAGE_SIZE} totalItems={visibleCenters.length} onPageChange={setPage} />
+          </div>
+        </section>
+      ) : (
+        <section
+          id="hdd-requirement-tab-panel"
+          role="tabpanel"
+          aria-labelledby={`hdd-requirement-tab-${activeTab.slug}`}
+          className="min-h-48 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+        >
+          <h1 className="text-xl font-semibold text-slate-900">{activeTab.label}</h1>
+        </section>
+      )}
+    </div>
   );
 }

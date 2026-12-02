@@ -7,16 +7,20 @@ import type {
   QuoteRevision,
   RequirementMaster,
   User,
+  TCCenterMaster,
   VendorMaster,
 } from '../types';
 import {
   exportApprovalsToExcel,
   createInstallationTemplate,
+  downloadTemplate,
   exportRecordsToExcel,
   exportRequirementsToExcel,
+  exportTCCentersToExcel,
   exportVendorsToExcel,
   parseBulkInstallationFile,
   parseRequirementFile,
+  parseTCCenterFile,
 } from './excel';
 
 const makeRequirement = (index: number): RequirementMaster => ({
@@ -152,6 +156,76 @@ describe('exportRequirementsToExcel', () => {
     await expect(parseRequirementFile(file)).resolves.toMatchObject([{
       examDate: '2026-12-10',
       scheduledCandidates: 240,
+    }]);
+  });
+});
+
+describe('TC Center Excel tools', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('downloads a TC Center template with the table column headers', () => {
+    const writeFile = vi.spyOn(XLSX, 'writeFile').mockImplementation(() => undefined);
+
+    downloadTemplate('tc-center');
+
+    const workbook = writeFile.mock.calls[0][0];
+    expect(readHeaders(workbook, 'Template')).toEqual([
+      'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name',
+    ]);
+  });
+
+  it('exports TC Centers using the same headers as the upload template', () => {
+    const writeFile = vi.spyOn(XLSX, 'writeFile').mockImplementation(() => undefined);
+    const centers: TCCenterMaster[] = [{
+      id: 'tc-center-1',
+      zone: 'North 1',
+      state: 'Delhi',
+      city: 'New Delhi',
+      tcCode: 'TC-1001',
+      tcType: 'College',
+      tcName: 'Central Test Center',
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    }];
+
+    exportTCCentersToExcel(centers);
+
+    const workbook = writeFile.mock.calls[0][0];
+    expect(readHeaders(workbook, 'TC Centers')).toEqual([
+      'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name',
+    ]);
+    expect(readRows(workbook, 'TC Centers')[0]).toMatchObject({
+      'Zone': 'North 1',
+      'State': 'Delhi',
+      'City': 'New Delhi',
+      'TC Code': 'TC-1001',
+      'TC Type': 'College',
+      'TC Name': 'Central Test Center',
+    });
+  });
+
+  it('parses all TC Center columns from the matching upload template', async () => {
+    const worksheet = XLSX.utils.aoa_to_sheet([
+      ['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name'],
+      ['North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center'],
+    ]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'TC Centers');
+    const output = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
+    const buffer = new ArrayBuffer(output.byteLength);
+    new Uint8Array(buffer).set(new Uint8Array(output));
+    const file = new File([buffer], 'tc-centers.xlsx');
+
+    await expect(parseTCCenterFile(file)).resolves.toMatchObject([{
+      zone: 'North 1',
+      state: 'Delhi',
+      city: 'New Delhi',
+      tcCode: 'TC-1001',
+      tcType: 'College',
+      tcName: 'Central Test Center',
     }]);
   });
 });

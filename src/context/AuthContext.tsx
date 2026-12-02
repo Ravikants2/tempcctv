@@ -70,6 +70,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return {
       ...data,
       requirements,
+      tcCenters: data.tcCenters.filter(center => zonePolicy.zones.includes(center.zone)),
       vendors: data.vendors.filter(vendor => zonePolicy.zones.includes(vendor.zone)),
       installations,
       examDates: data.examDates.filter(date => installationIds.has(date.installationRecordId)),

@@ -100,6 +100,26 @@ describe('Cloudflare Worker API client', () => {
     expect(sessionStorage.getItem('ion_github_data_token')).toBeNull();
   });
 
+  it('normalizes TC Center master data and defaults it for older backups', async () => {
+    const { getInitialData, normalizeAppData } = await import('./storage');
+    const tcCenter = {
+      id: 'tc-center-1',
+      zone: 'North 1',
+      state: 'Delhi',
+      city: 'New Delhi',
+      tcCode: 'TC-1001',
+      tcType: 'College',
+      tcName: 'Central Test Center',
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    };
+
+    expect(getInitialData().tcCenters).toEqual([]);
+    expect(normalizeAppData({ tcCenters: [tcCenter] }).tcCenters).toEqual([tcCenter]);
+    expect(normalizeAppData({}).tcCenters).toEqual([]);
+  });
+
   it('preserves workorder download status and actor metadata', async () => {
     const { normalizeAppData } = await import('./storage');
     const downloadedAt = '2026-11-18T11:30:00.000Z';

@@ -17,6 +17,7 @@ export function getInitialData(): AppData {
   return {
     users: [],
     requirements: [],
+    tcCenters: [],
     vendors: [],
     installations: [],
     examDates: [],
@@ -68,6 +69,7 @@ export function normalizeAppData(data: Partial<AppData>): AppData {
     ...data,
     users,
     requirements: Array.isArray(data.requirements) ? data.requirements : [],
+    tcCenters: Array.isArray(data.tcCenters) ? data.tcCenters : [],
     vendors: Array.isArray(data.vendors) ? data.vendors : [],
     installations,
     examDates: Array.isArray(data.examDates) ? data.examDates : [],

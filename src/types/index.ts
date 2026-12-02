@@ -56,6 +56,19 @@ export interface RequirementMaster {
   updatedAt: string;
 }
 
+export interface TCCenterMaster {
+  id: string;
+  zone: string;
+  state: string;
+  city: string;
+  tcCode: string;
+  tcType: string;
+  tcName: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface VendorMaster {
   id: string;
   vendorCode?: string;
@@ -211,6 +224,7 @@ export interface AuditLog {
 export interface AppData {
   users: User[];
   requirements: RequirementMaster[];
+  tcCenters: TCCenterMaster[];
   vendors: VendorMaster[];
   installations: InstallationRecord[];
   examDates: ExamDateDetail[];

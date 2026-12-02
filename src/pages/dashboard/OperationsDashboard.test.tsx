@@ -24,6 +24,7 @@ const initialData: AppData = {
     tcCode: 'TC-300', tcName: 'Unsubmitted Venue', clientName: 'Client', examName: 'Exam',
     createdBy: 'user-1', createdAt: '2026-01-01', updatedAt: '2026-01-01',
   }],
+  tcCenters: [],
   vendors: [],
   installations: [{
     id: 'installation-complete', requirementId: 'requirement-complete', installationType: 'Full Vendor',

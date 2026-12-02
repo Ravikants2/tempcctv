@@ -11,6 +11,7 @@ vi.mock('../../context/FilterContext', () => ({ useFilters: vi.fn() }));
 const initialData: AppData = {
   users: [],
   requirements: [],
+  tcCenters: [],
   vendors: [],
   installations: [],
   examDates: [],
