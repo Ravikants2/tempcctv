@@ -28,6 +28,19 @@ import { hddPendriveTabs } from './hddPendriveTabs';
 
 const PAGE_SIZE = 10;
 
+const CCTV_DETAIL_COLUMNS: Array<{ key: keyof TCCenterCCTVExcelRow; label: string }> = [
+  { key: 'zone', label: 'Zone' },
+  { key: 'state', label: 'State' },
+  { key: 'city', label: 'City' },
+  { key: 'tcCode', label: 'TC Code' },
+  { key: 'tcType', label: 'TC Type' },
+  { key: 'tcName', label: 'TC Name' },
+  { key: 'nodes', label: 'No. of Nodes' },
+  { key: 'cctvSetupType', label: 'CCTV Setup Type' },
+  { key: 'cameraCount', label: '# Camera Count' },
+  { key: 'perCameraPerHourRequirementMb', label: 'Per Camera per hrs requirement (in MB)' },
+];
+
 interface TCCenterFilters {
   zone: string;
   state: string;
@@ -95,6 +108,18 @@ export default function HddPendriveRequirementPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cctvFileInputRef = useRef<HTMLInputElement>(null);
   const [activeSearch, setActiveSearch] = useState('');
+  const [cctvColumnFilters, setCctvColumnFilters] = useState<Record<keyof TCCenterCCTVExcelRow, string>>({
+    zone: '',
+    state: '',
+    city: '',
+    tcCode: '',
+    tcType: '',
+    tcName: '',
+    nodes: '',
+    cctvSetupType: '',
+    cameraCount: '',
+    perCameraPerHourRequirementMb: '',
+  });
   const [filters, setFilters] = useState<TCCenterFilters>({
     zone: '',
     state: '',
@@ -227,6 +252,15 @@ export default function HddPendriveRequirementPage() {
       perCameraPerHourRequirementMb: detail?.perCameraPerHourRequirementMb ?? '',
     };
   });
+  const filteredCctvRows = cctvRows.filter(row =>
+    CCTV_DETAIL_COLUMNS.every(({ key }) => {
+      const filterValue = cctvColumnFilters[key].trim().toLocaleLowerCase();
+      return !filterValue || String(row[key]).toLocaleLowerCase().includes(filterValue);
+    })
+  );
+  const updateCCTVColumnFilter = (key: keyof TCCenterCCTVExcelRow, value: string) => {
+    setCctvColumnFilters(previous => ({ ...previous, [key]: value }));
+  };
 
   const handleCCTVFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -573,8 +607,8 @@ export default function HddPendriveRequirementPage() {
               <Button variant="outline" size="sm" onClick={() => downloadTCCenterCCTVTemplate(cctvRows)}>
                 <Download size={14} /> Template
               </Button>
-              <Button variant="outline" size="sm" onClick={() => exportTCCenterCCTVDataToExcel(cctvRows)}>
-                <Download size={14} /> Excel ({cctvRows.length})
+              <Button variant="outline" size="sm" onClick={() => exportTCCenterCCTVDataToExcel(filteredCctvRows)}>
+                <Download size={14} /> Excel ({filteredCctvRows.length})
               </Button>
               {can('upload_requirements') && (
                 <>
@@ -644,21 +678,34 @@ export default function HddPendriveRequirementPage() {
               <SortableTable className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-gray-50">
-                    {['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'No. of Nodes', 'CCTV Setup Type', '# Camera Count', 'Per Camera per hrs requirement (in MB)'].map(heading => (
-                      <th key={heading} className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
-                        {heading}
+                    {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
+                      <th key={key} className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                  <tr className="border-b bg-white">
+                    {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
+                      <th key={key} className="px-2 py-2">
+                        <Input
+                          aria-label={`Filter ${label}`}
+                          placeholder="Filter..."
+                          value={cctvColumnFilters[key]}
+                          onChange={event => updateCCTVColumnFilter(key, event.target.value)}
+                          className="min-w-[7rem] px-2 py-1 text-xs"
+                        />
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {cctvRows.length === 0 ? (
+                  {filteredCctvRows.length === 0 ? (
                     <tr>
                       <td colSpan={10} className="px-4 py-8 text-center text-gray-400">
-                        No active TC Centers available.
+                        {cctvRows.length === 0 ? 'No active TC Centers available.' : 'No CCTV Details match the filters.'}
                       </td>
                     </tr>
-                  ) : cctvRows.map(row => (
+                  ) : filteredCctvRows.map(row => (
                     <tr key={row.tcCode} className="border-t hover:bg-gray-50">
                       <td className="px-4 py-3">{row.zone}</td>
                       <td className="px-4 py-3">{row.state}</td>

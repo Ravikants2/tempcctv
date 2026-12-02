@@ -187,7 +187,7 @@ describe('TC Center Excel tools', () => {
       zone: 'North 1',
       state: 'Delhi',
       city: 'New Delhi',
-      tcCode: ' TC-1001 ',
+      tcCode: ' \u200BTC-1001\uFEFF ',
       tcType: 'College',
       tcName: 'Central Test Center',
       tcStatus: 'Active',

@@ -169,6 +169,67 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('columnheader', { name: 'Per Camera per hrs requirement (in MB)' })).toBeInTheDocument();
   });
 
+  it('filters CCTV Details by every column, including manually entered TC Code', () => {
+    mockData.cctvDetails.push({
+      id: 'cctv-detail-1',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'IP CCTV',
+      cameraCount: 24,
+      perCameraPerHourRequirementMb: 3.5,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    });
+    mockData.tcCenters.push({
+      id: 'tc-center-filter-target',
+      zone: 'South 1',
+      state: 'Karnataka',
+      city: 'Bengaluru',
+      tcCode: 'TC-2002',
+      tcType: 'School',
+      tcName: 'South Center',
+      tcStatus: 'Active',
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    });
+    mockData.cctvDetails.push({
+      id: 'cctv-detail-2',
+      tcCode: 'TC-2002',
+      nodes: 1,
+      cctvSetupType: 'Analog',
+      cameraCount: 8,
+      perCameraPerHourRequirementMb: 2,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    });
+    renderPage('/hdd-pendrive-requirement/cctv-details');
+
+    const filterValues = {
+      Zone: 'North 1',
+      State: 'Delhi',
+      City: 'New Delhi',
+      'TC Code': 'TC-1001',
+      'TC Type': 'College',
+      'TC Name': 'Old Center Name',
+      'No. of Nodes': '2',
+      'CCTV Setup Type': 'IP CCTV',
+      '# Camera Count': '24',
+      'Per Camera per hrs requirement (in MB)': '3.5',
+    };
+    Object.entries(filterValues).forEach(([label, value]) => {
+      fireEvent.change(screen.getByRole('textbox', { name: `Filter ${label}` }), {
+        target: { value },
+      });
+    });
+
+    expect(screen.getByText('Old Center Name')).toBeInTheDocument();
+    expect(screen.queryByText('South Center')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Excel (1)' })).toBeInTheDocument();
+  });
+
   it('imports CCTV Details for an active TC Code', async () => {
     vi.mocked(parseTCCenterCCTVFile).mockResolvedValue([{
       zone: 'North 1',

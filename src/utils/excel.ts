@@ -67,6 +67,10 @@ function downloadWorkbookBytes(bytes: Uint8Array, filename: string): void {
   URL.revokeObjectURL(link.href);
 }
 
+function trimTCCode(value: string): string {
+  return value.replace(/^[\s\u200B\u2060\uFEFF]+|[\s\u200B\u2060\uFEFF]+$/g, '');
+}
+
 export function createInstallationTemplate(
   requirements: RequirementMaster[],
   vendors: VendorMaster[],
@@ -139,7 +143,7 @@ export function createInstallationTemplate(
       requirement.zone,
       requirement.state,
       requirement.city,
-      requirement.tcCode.trim(),
+      trimTCCode(requirement.tcCode),
       requirement.tcName,
       examDateSerial(date.examDate),
       date.scheduledCandidates,
@@ -301,7 +305,7 @@ export function exportTCCentersToExcel(centers: TCCenterMaster[]): void {
     'Zone': center.zone,
     'State': center.state,
     'City': center.city,
-    'TC Code': center.tcCode.trim(),
+    'TC Code': trimTCCode(center.tcCode),
     'TC Type': center.tcType,
     'TC Name': center.tcName,
     'TC Status': center.tcStatus,
@@ -330,7 +334,7 @@ function createTCCenterCCTVWorksheet(rows: TCCenterCCTVExcelRow[]): XLSX.WorkShe
   return XLSX.utils.aoa_to_sheet([
     tcCenterCCTVColumns.map(([header]) => header),
     ...rows.map(row => tcCenterCCTVColumns.map(([, key]) =>
-      key === 'tcCode' ? row.tcCode.trim() : row[key]
+      key === 'tcCode' ? trimTCCode(row.tcCode) : row[key]
     )),
   ]);
 }
@@ -388,7 +392,7 @@ export function exportRequirementsToExcel(requirements: RequirementMaster[]): vo
     'Zone': requirement.zone,
     'State': requirement.state,
     'City': requirement.city,
-    'TC Code': requirement.tcCode.trim(),
+    'TC Code': trimTCCode(requirement.tcCode),
     'TC Name': requirement.tcName,
     'Client Name': requirement.clientName,
     'Exam Name': requirement.examName,
@@ -603,7 +607,7 @@ export function exportRecordsToExcel(
       'Zone': req?.zone || '',
       'State': req?.state || '',
       'City': req?.city || '',
-      'TC Code': req?.tcCode.trim() || '',
+      'TC Code': req ? trimTCCode(req.tcCode) : '',
       'TC Name': req?.tcName || '',
       'Client Name': req?.clientName || '',
       'Exam Name': req?.examName || '',
@@ -679,7 +683,7 @@ export function exportApprovalsToExcel(
       'Zone': requirement.zone,
       'State': requirement.state,
       'City': requirement.city,
-      'TC Code': requirement.tcCode.trim(),
+      'TC Code': trimTCCode(requirement.tcCode),
       'TC Name': requirement.tcName,
       'Vendor Name': vendorsById.get(record.vendorId)?.vendorName || 'Vendor unavailable',
       'Quote': record.localVendorCost,
