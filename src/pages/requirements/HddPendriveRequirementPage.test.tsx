@@ -251,6 +251,76 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('columnheader', { name: 'Per Camera per hrs requirement (in MB)' })).toBeInTheDocument();
   });
 
+  it('shows consolidated Master Data for approved latest revisions and filters every column', () => {
+    mockData.tcCenters.push({
+      id: 'tc-center-master-pending',
+      zone: 'South 1',
+      state: 'Karnataka',
+      city: 'Bengaluru',
+      tcCode: 'TC-2002',
+      tcType: 'School',
+      tcName: 'Pending Center',
+      tcStatus: 'Active',
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    });
+    mockData.cctvDetails.push(
+      {
+        id: 'cctv-detail-approved',
+        tcCode: 'TC-1001',
+        nodes: 2,
+        cctvSetupType: 'IP CCTV',
+        cameraCount: 24,
+        perCameraPerHourRequirementMb: 3.5,
+        approvalStatus: 'approved',
+        revision: 1,
+        createdBy: 'admin',
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      },
+      {
+        id: 'cctv-detail-pending',
+        tcCode: 'TC-2002',
+        nodes: 1,
+        cctvSetupType: 'Analog',
+        cameraCount: 8,
+        perCameraPerHourRequirementMb: 2,
+        approvalStatus: 'pending',
+        revision: 1,
+        createdBy: 'admin',
+        createdAt: '2026-01-02',
+        updatedAt: '2026-01-02',
+      }
+    );
+    renderPage('/hdd-pendrive-requirement/master-data');
+
+    const filterValues = {
+      Zone: 'North 1',
+      State: 'Delhi',
+      City: 'New Delhi',
+      'TC Code': 'TC-1001',
+      'TC Type': 'College',
+      'TC Name': 'Old Center Name',
+      'No. of Nodes': '2',
+      'CCTV Setup Type': 'IP CCTV',
+      '# Camera Count': '24',
+      'Per Camera per hrs requirement (in MB)': '3.5',
+    };
+    Object.entries(filterValues).forEach(([label, value]) => {
+      const filter = label === 'TC Code'
+        ? screen.getByRole('textbox', { name: `Filter ${label}` })
+        : screen.getByRole('combobox', { name: `Filter ${label}` });
+      fireEvent.change(filter, { target: { value } });
+    });
+
+    expect(screen.getByRole('heading', { name: 'Master Data' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Filter TC Code' })).toHaveValue('1001');
+    expect(screen.getByRole('cell', { name: 'Old Center Name' })).toBeInTheDocument();
+    expect(screen.queryByRole('cell', { name: 'Pending Center' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Excel (1)' })).toBeInTheDocument();
+  });
+
   it('filters CCTV Details by every column, including manually entered TC Code', () => {
     mockData.cctvDetails.push({
       id: 'cctv-detail-1',
@@ -304,11 +374,13 @@ describe('HddPendriveRequirementPage', () => {
       'Per Camera per hrs requirement (in MB)': '3.5',
     };
     Object.entries(filterValues).forEach(([label, value]) => {
-      fireEvent.change(screen.getByRole('combobox', { name: `Filter ${label}` }), {
-        target: { value },
-      });
+      const filter = label === 'TC Code'
+        ? screen.getByRole('textbox', { name: `Filter ${label}` })
+        : screen.getByRole('combobox', { name: `Filter ${label}` });
+      fireEvent.change(filter, { target: { value } });
     });
 
+    expect(screen.getByRole('textbox', { name: 'Filter TC Code' })).toHaveValue('1001');
     expect(screen.getByRole('cell', { name: 'Old Center Name' })).toBeInTheDocument();
     expect(screen.queryByRole('cell', { name: 'South Center' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Excel (1)' })).toBeInTheDocument();

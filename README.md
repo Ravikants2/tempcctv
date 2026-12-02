@@ -102,6 +102,7 @@ The current design is useful for a demo, but the full-database GitHub write mode
 
 - Super Admins and Sub Admins can maintain TC Center details by spreadsheet or manual entry and can enable a one-time CCTV edit for an approved TC Code.
 - CCTV Details are limited to active TC Centers. Authorized users can edit records until approval; a sent-back record requires resubmission remarks, and each save creates a revision for history.
+- Master Data consolidates the latest approved CCTV revision for each TC Code, with column filters and numeric-only TC Code search. CCTV Details also provides numeric-only TC Code search.
 - Approvers can review and approve or return records, including bulk actions for pending records in a selected zone. Configure zonal approvers as custom roles with the appropriate HDD Approval permissions and zone assignments.
 
 ### Post-exam observations

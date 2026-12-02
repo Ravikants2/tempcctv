@@ -49,7 +49,15 @@ export function createEmptyCCTVDetailsFilters(): CCTVDetailsFilters {
 function matchesSelectedValue(row: TCCenterCCTVExcelRow, key: keyof TCCenterCCTVExcelRow, selected: string): boolean {
   if (!selected) return true;
   const value = String(row[key]);
+  if (key === 'tcCode' && selected !== EMPTY_CCTV_FILTER_VALUE) {
+    const numericSearch = normalizeNumericTCCodeSearch(selected);
+    return numericSearch.length > 0 && normalizeNumericTCCodeSearch(value).includes(numericSearch);
+  }
   return selected === EMPTY_CCTV_FILTER_VALUE ? value === '' : value === selected;
+}
+
+export function normalizeNumericTCCodeSearch(value: string): string {
+  return value.replace(/\D/g, '');
 }
 
 export function filterCCTVDetails(

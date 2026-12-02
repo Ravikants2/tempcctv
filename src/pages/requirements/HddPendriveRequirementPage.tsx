@@ -30,6 +30,7 @@ import {
   filterCCTVDetails,
   getLatestCCTVDetails,
   getCCTVDetailsFilterOptions,
+  normalizeNumericTCCodeSearch,
   updateCCTVDetailsFilter,
 } from '../../utils/cctvDetails';
 import { Download, Upload } from 'lucide-react';
@@ -128,6 +129,8 @@ export default function HddPendriveRequirementPage() {
   const [activeSearch, setActiveSearch] = useState('');
   const [cctvColumnFilters, setCctvColumnFilters] = useState(createEmptyCCTVDetailsFilters);
   const [cctvPage, setCctvPage] = useState(1);
+  const [masterDataFilters, setMasterDataFilters] = useState(createEmptyCCTVDetailsFilters);
+  const [masterDataPage, setMasterDataPage] = useState(1);
   const [filters, setFilters] = useState<TCCenterFilters>({
     zone: '',
     state: '',
@@ -283,6 +286,36 @@ export default function HddPendriveRequirementPage() {
     return getCCTVDetailsFilterOptions(cctvRows, cctvColumnFilters, key);
   };
   const filteredCctvRows = filterCCTVDetails(cctvRows, cctvColumnFilters);
+  const centerByCode = new Map(data.tcCenters.map(center => [center.tcCode.trim().toLocaleLowerCase(), center]));
+  const masterDataRows: TCCenterCCTVExcelRow[] = latestCCTVDetails.flatMap(detail => {
+    if (detail.approvalStatus !== 'approved') return [];
+    const center = centerByCode.get(detail.tcCode.trim().toLocaleLowerCase());
+    if (!center) return [];
+    return [{
+      zone: center.zone,
+      state: center.state,
+      city: center.city,
+      tcCode: center.tcCode.trim(),
+      tcType: center.tcType,
+      tcName: center.tcName,
+      nodes: detail.nodes,
+      cctvSetupType: detail.cctvSetupType,
+      cameraCount: detail.cameraCount,
+      perCameraPerHourRequirementMb: detail.perCameraPerHourRequirementMb,
+    }];
+  });
+  const updateMasterDataFilter = (key: keyof TCCenterCCTVExcelRow, value: string) => {
+    const normalizedValue = key === 'tcCode' ? normalizeNumericTCCodeSearch(value) : value;
+    setMasterDataFilters(previous => updateCCTVDetailsFilter(previous, key, normalizedValue));
+    setMasterDataPage(1);
+  };
+  const filteredMasterDataRows = filterCCTVDetails(masterDataRows, masterDataFilters);
+  const masterDataPageCount = Math.max(1, Math.ceil(filteredMasterDataRows.length / PAGE_SIZE));
+  const currentMasterDataPage = Math.min(masterDataPage, masterDataPageCount);
+  const masterDataPageRows = filteredMasterDataRows.slice(
+    (currentMasterDataPage - 1) * PAGE_SIZE,
+    currentMasterDataPage * PAGE_SIZE
+  );
   const cctvPageCount = Math.max(1, Math.ceil(filteredCctvRows.length / PAGE_SIZE));
   const currentCCTVPage = Math.min(cctvPage, cctvPageCount);
   const cctvPageRows = filteredCctvRows.slice(
@@ -983,14 +1016,26 @@ export default function HddPendriveRequirementPage() {
                   <tr className="border-b bg-white">
                     {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
                       <th key={key} className="px-2 py-2">
-                        <Select
-                          aria-label={`Filter ${label}`}
-                          value={cctvColumnFilters[key]}
-                          onChange={event => updateCCTVColumnFilter(key, event.target.value)}
-                          options={getCCTVColumnOptions(key)}
-                          placeholder={`All ${label}`}
-                          className="min-w-[7rem] px-2 py-1 text-xs"
-                        />
+                        {key === 'tcCode' ? (
+                          <Input
+                            aria-label={`Filter ${label}`}
+                            value={cctvColumnFilters[key]}
+                            onChange={event => updateCCTVColumnFilter(key, normalizeNumericTCCodeSearch(event.target.value))}
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            placeholder="Numbers only"
+                            className="min-w-[7rem] px-2 py-1 text-xs"
+                          />
+                        ) : (
+                          <Select
+                            aria-label={`Filter ${label}`}
+                            value={cctvColumnFilters[key]}
+                            onChange={event => updateCCTVColumnFilter(key, event.target.value)}
+                            options={getCCTVColumnOptions(key)}
+                            placeholder={`All ${label}`}
+                            className="min-w-[7rem] px-2 py-1 text-xs"
+                          />
+                        )}
                       </th>
                     ))}
                     <th colSpan={4} />
@@ -1063,16 +1108,92 @@ export default function HddPendriveRequirementPage() {
         </section>
       ) : activeTab.slug === 'approval' ? (
         <HddPendriveApprovalPage />
-      ) : (
+      ) : activeTab.slug === 'master-data' ? (
         <section
           id="hdd-requirement-tab-panel"
           role="tabpanel"
           aria-labelledby={`hdd-requirement-tab-${activeTab.slug}`}
-          className="min-h-48 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
         >
-          <h1 className="text-xl font-semibold text-slate-900">{activeTab.label}</h1>
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">HDD/Pen Drive Requirement</p>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">Master Data</h1>
+              <p className="mt-1 text-sm text-slate-500">Consolidated CCTV requirement data from the latest approved revision for each TC Code.</p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => exportTCCenterCCTVDataToExcel(filteredMasterDataRows)}
+            >
+              <Download size={14} /> Excel ({filteredMasterDataRows.length})
+            </Button>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-x-auto">
+              <SortableTable className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-gray-50">
+                    {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
+                      <th key={key} className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                  <tr className="border-b bg-white">
+                    {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
+                      <th key={key} className="px-2 py-2">
+                        {key === 'tcCode' ? (
+                          <Input
+                            aria-label={`Filter ${label}`}
+                            value={masterDataFilters[key]}
+                            onChange={event => updateMasterDataFilter(key, event.target.value)}
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            placeholder="Numbers only"
+                            className="min-w-[7rem] px-2 py-1 text-xs"
+                          />
+                        ) : (
+                          <Select
+                            aria-label={`Filter ${label}`}
+                            value={masterDataFilters[key]}
+                            onChange={event => updateMasterDataFilter(key, event.target.value)}
+                            options={getCCTVDetailsFilterOptions(masterDataRows, masterDataFilters, key)}
+                            placeholder={`All ${label}`}
+                            className="min-w-[7rem] px-2 py-1 text-xs"
+                          />
+                        )}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {masterDataPageRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={CCTV_DETAIL_COLUMNS.length} className="px-4 py-8 text-center text-gray-400">
+                        {masterDataRows.length === 0
+                          ? 'No approved CCTV data available.'
+                          : 'No approved CCTV data matches the filters.'}
+                      </td>
+                    </tr>
+                  ) : masterDataPageRows.map((row, index) => (
+                    <tr key={`${row.tcCode}-${index}`} className="border-t hover:bg-gray-50">
+                      {CCTV_DETAIL_COLUMNS.map(({ key }) => (
+                        <td key={key} className="whitespace-nowrap px-4 py-3">{row[key] === '' ? '—' : row[key]}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </SortableTable>
+            </div>
+            <TablePagination
+              page={currentMasterDataPage}
+              pageSize={PAGE_SIZE}
+              totalItems={filteredMasterDataRows.length}
+              onPageChange={setMasterDataPage}
+            />
+          </div>
         </section>
-      )}
+      ) : null}
 
       <Modal
         open={Boolean(centerDraft)}
