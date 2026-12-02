@@ -56,6 +56,9 @@ export interface RequirementMaster {
   updatedAt: string;
 }
 
+export const TC_CENTER_STATUSES = ['Active', 'Inactive', 'Not in Use'] as const;
+export type TCCenterStatus = typeof TC_CENTER_STATUSES[number];
+
 export interface TCCenterMaster {
   id: string;
   zone: string;
@@ -64,6 +67,7 @@ export interface TCCenterMaster {
   tcCode: string;
   tcType: string;
   tcName: string;
+  tcStatus: TCCenterStatus;
   createdBy: string;
   createdAt: string;
   updatedAt: string;

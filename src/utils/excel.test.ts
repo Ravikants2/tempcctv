@@ -172,7 +172,7 @@ describe('TC Center Excel tools', () => {
 
     const workbook = writeFile.mock.calls[0][0];
     expect(readHeaders(workbook, 'Template')).toEqual([
-      'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name',
+      'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'TC Status',
     ]);
   });
 
@@ -186,6 +186,7 @@ describe('TC Center Excel tools', () => {
       tcCode: 'TC-1001',
       tcType: 'College',
       tcName: 'Central Test Center',
+      tcStatus: 'Active',
       createdBy: 'admin',
       createdAt: '2026-01-01',
       updatedAt: '2026-01-01',
@@ -195,7 +196,7 @@ describe('TC Center Excel tools', () => {
 
     const workbook = writeFile.mock.calls[0][0];
     expect(readHeaders(workbook, 'TC Centers')).toEqual([
-      'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name',
+      'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'TC Status',
     ]);
     expect(readRows(workbook, 'TC Centers')[0]).toMatchObject({
       'Zone': 'North 1',
@@ -204,13 +205,14 @@ describe('TC Center Excel tools', () => {
       'TC Code': 'TC-1001',
       'TC Type': 'College',
       'TC Name': 'Central Test Center',
+      'TC Status': 'Active',
     });
   });
 
   it('parses all TC Center columns from the matching upload template', async () => {
     const worksheet = XLSX.utils.aoa_to_sheet([
-      ['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name'],
-      ['North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center'],
+      ['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'TC Status'],
+      ['North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center', 'Not in Use'],
     ]);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'TC Centers');
@@ -226,6 +228,7 @@ describe('TC Center Excel tools', () => {
       tcCode: 'TC-1001',
       tcType: 'College',
       tcName: 'Central Test Center',
+      tcStatus: 'Not in Use',
     }]);
   });
 });

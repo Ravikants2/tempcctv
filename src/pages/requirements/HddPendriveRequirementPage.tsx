@@ -8,15 +8,33 @@ import { Input } from '../../components/ui/FormFields';
 import { SortableTable } from '../../components/ui/SortableTable';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { downloadTemplate, exportTCCentersToExcel, parseTCCenterFile } from '../../utils/excel';
-import type { TCCenterMaster } from '../../types';
+import { TC_CENTER_STATUSES, type TCCenterMaster, type TCCenterStatus } from '../../types';
 import { Download, Upload } from 'lucide-react';
 import { hddPendriveTabs } from './hddPendriveTabs';
 
 const PAGE_SIZE = 10;
 
-interface TCCenterPreview extends Partial<TCCenterMaster> {
+interface TCCenterPreview extends Omit<Partial<TCCenterMaster>, 'tcStatus'> {
+  tcStatus?: string;
   status: 'NEW' | 'UPDATE' | 'ERROR';
   error?: string;
+}
+
+type ValidTCCenterPreview = TCCenterPreview & Required<Pick<
+  TCCenterMaster,
+  'zone' | 'state' | 'city' | 'tcCode' | 'tcType' | 'tcName' | 'tcStatus'
+>>;
+
+function isValidTCCenterStatus(value: string): value is TCCenterStatus {
+  return TC_CENTER_STATUSES.some(status => status === value);
+}
+
+function isValidTCCenterPreview(row: TCCenterPreview): row is ValidTCCenterPreview {
+  return row.status !== 'ERROR' &&
+    [row.zone, row.state, row.city, row.tcCode, row.tcType, row.tcName]
+      .every(value => typeof value === 'string' && value.trim().length > 0) &&
+    typeof row.tcStatus === 'string' &&
+    isValidTCCenterStatus(row.tcStatus);
 }
 
 export default function HddPendriveRequirementPage() {
@@ -35,7 +53,7 @@ export default function HddPendriveRequirementPage() {
 
   const visibleCenters = data.tcCenters
     .filter(center => [
-      center.zone, center.state, center.city, center.tcCode, center.tcType, center.tcName,
+      center.zone, center.state, center.city, center.tcCode, center.tcType, center.tcName, center.tcStatus,
     ].some(value => value.toLocaleLowerCase().includes(activeSearch.toLocaleLowerCase())));
   const pageCount = Math.max(1, Math.ceil(visibleCenters.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -61,6 +79,7 @@ export default function HddPendriveRequirementPage() {
           tcCode: row.tcCode?.trim() || '',
           tcType: row.tcType?.trim() || '',
           tcName: row.tcName?.trim() || '',
+          tcStatus: row.tcStatus?.trim() || '',
         };
         const codeKey = normalized.tcCode.toLocaleLowerCase();
         const isDuplicateInFile = Boolean(codeKey && importedCodes.has(codeKey));
@@ -69,12 +88,23 @@ export default function HddPendriveRequirementPage() {
           return { ...normalized, status: 'ERROR' as const, error: 'TC Code appears more than once in the upload file' };
         }
         if (Object.values(normalized).some(value => !value)) {
-          return { ...normalized, status: 'ERROR' as const, error: 'All TC Center fields are required' };
+          return { ...normalized, status: 'ERROR' as const, error: 'All TC Center fields, including TC Status, are required' };
+        }
+        const canonicalStatus = TC_CENTER_STATUSES.find(status =>
+          status.toLocaleLowerCase() === normalized.tcStatus.toLocaleLowerCase()
+        );
+        if (!canonicalStatus) {
+          return {
+            ...normalized,
+            status: 'ERROR' as const,
+            error: `TC Status must be ${TC_CENTER_STATUSES.join(', ')}`,
+          };
         }
 
         const existing = data.tcCenters.find(center => center.tcCode.trim().toLocaleLowerCase() === codeKey);
         return {
           ...normalized,
+          tcStatus: canonicalStatus,
           id: existing?.id,
           status: existing ? 'UPDATE' as const : 'NEW' as const,
         };
@@ -93,18 +123,19 @@ export default function HddPendriveRequirementPage() {
       setAlert({ type: 'error', msg: 'Your session has expired. Sign in again before importing TC Centers.' });
       return;
     }
-    const validRows = preview.filter(row => row.status !== 'ERROR');
+    const validRows = preview.filter(isValidTCCenterPreview);
     const importedCenters = validRows.map(row => {
       const existing = row.id ? data.tcCenters.find(center => center.id === row.id) : undefined;
       const now = new Date().toISOString();
       return {
         id: existing?.id || uuidv4(),
-        zone: row.zone!,
-        state: row.state!,
-        city: row.city!,
-        tcCode: row.tcCode!,
-        tcType: row.tcType!,
-        tcName: row.tcName!,
+        zone: row.zone,
+        state: row.state,
+        city: row.city,
+        tcCode: row.tcCode,
+        tcType: row.tcType,
+        tcName: row.tcName,
+        tcStatus: row.tcStatus,
         createdBy: existing?.createdBy || currentUser.id,
         createdAt: existing?.createdAt || now,
         updatedAt: now,
@@ -138,7 +169,7 @@ export default function HddPendriveRequirementPage() {
             <div>
               <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">HDD/Pen Drive Requirement</p>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">TC Center details</h1>
-              <p className="mt-1 text-sm text-slate-500">Manage TC Center locations and codes.</p>
+              <p className="mt-1 text-sm text-slate-500">Manage TC Center locations, codes, and status.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => downloadTemplate('tc-center')}>
@@ -192,7 +223,7 @@ export default function HddPendriveRequirementPage() {
                 <SortableTable className="w-full text-xs">
                   <thead>
                     <tr className="bg-gray-50">
-                      {['Status', 'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'Error'].map(heading => (
+                      {['Status', 'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'TC Status', 'Error'].map(heading => (
                         <th key={heading} className="px-2 py-1 text-left font-medium text-gray-600">{heading}</th>
                       ))}
                     </tr>
@@ -209,6 +240,7 @@ export default function HddPendriveRequirementPage() {
                         <td className="px-2 py-1 font-mono">{row.tcCode}</td>
                         <td className="px-2 py-1">{row.tcType}</td>
                         <td className="px-2 py-1">{row.tcName}</td>
+                        <td className="px-2 py-1">{row.tcStatus}</td>
                         <td className="px-2 py-1 text-red-600">{row.error}</td>
                       </tr>
                     ))}
@@ -229,7 +261,7 @@ export default function HddPendriveRequirementPage() {
               <SortableTable className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-gray-50">
-                    {['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name'].map(heading => (
+                    {['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'TC Status'].map(heading => (
                       <th key={heading} className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
                         {heading}
                       </th>
@@ -239,7 +271,7 @@ export default function HddPendriveRequirementPage() {
                 <tbody>
                   {visibleCenters.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={7} className="px-4 py-8 text-center text-gray-400">
                         {activeSearch ? 'No TC Centers match your search.' : 'No TC Center details available yet.'}
                       </td>
                     </tr>
@@ -251,6 +283,11 @@ export default function HddPendriveRequirementPage() {
                       <td className="px-4 py-3 font-mono text-xs">{center.tcCode}</td>
                       <td className="px-4 py-3">{center.tcType}</td>
                       <td className="px-4 py-3">{center.tcName}</td>
+                      <td className="px-4 py-3">
+                        <Badge variant={center.tcStatus === 'Active' ? 'success' : center.tcStatus === 'Inactive' ? 'warning' : 'neutral'}>
+                          {center.tcStatus}
+                        </Badge>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

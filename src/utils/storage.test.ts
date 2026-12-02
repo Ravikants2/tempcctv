@@ -110,6 +110,7 @@ describe('Cloudflare Worker API client', () => {
       tcCode: 'TC-1001',
       tcType: 'College',
       tcName: 'Central Test Center',
+      tcStatus: 'Inactive' as const,
       createdBy: 'admin',
       createdAt: '2026-01-01',
       updatedAt: '2026-01-01',
@@ -118,6 +119,9 @@ describe('Cloudflare Worker API client', () => {
     expect(getInitialData().tcCenters).toEqual([]);
     expect(normalizeAppData({ tcCenters: [tcCenter] }).tcCenters).toEqual([tcCenter]);
     expect(normalizeAppData({}).tcCenters).toEqual([]);
+    const legacyData = JSON.parse(JSON.stringify({ tcCenters: [tcCenter] }));
+    delete legacyData.tcCenters[0].tcStatus;
+    expect(normalizeAppData(legacyData).tcCenters[0].tcStatus).toBe('Active');
   });
 
   it('preserves workorder download status and actor metadata', async () => {

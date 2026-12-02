@@ -28,6 +28,7 @@ describe('HddPendriveRequirementPage', () => {
         tcCode: 'TC-1001',
         tcType: 'College',
         tcName: 'Old Center Name',
+        tcStatus: 'Active',
         createdBy: 'admin',
         createdAt: '2026-01-01',
         updatedAt: '2026-01-01',
@@ -42,6 +43,7 @@ describe('HddPendriveRequirementPage', () => {
         tcCode: 'tc-1001',
         tcType: 'University',
         tcName: 'Updated Center Name',
+        tcStatus: 'Inactive',
       },
       {
         zone: 'South 1',
@@ -50,6 +52,7 @@ describe('HddPendriveRequirementPage', () => {
         tcCode: 'TC-2002',
         tcType: 'School',
         tcName: 'New Center',
+        tcStatus: 'Not in Use',
       },
     ]);
     vi.mocked(useAuth).mockReturnValue({
@@ -109,6 +112,7 @@ describe('HddPendriveRequirementPage', () => {
       tcCode: 'tc-1001',
       tcType: 'University',
       tcName: 'Updated Center Name',
+      tcStatus: 'Inactive',
       createdAt: '2026-01-01',
     });
     expect(updatedData?.tcCenters[1]).toMatchObject({
@@ -116,7 +120,28 @@ describe('HddPendriveRequirementPage', () => {
       tcCode: 'TC-2002',
       tcType: 'School',
       tcName: 'New Center',
+      tcStatus: 'Not in Use',
       createdBy: 'admin',
     });
+  });
+
+  it('rejects TC Status values outside the supported options', async () => {
+    vi.mocked(parseTCCenterFile).mockResolvedValue([{
+      zone: 'North 1',
+      state: 'Delhi',
+      city: 'New Delhi',
+      tcCode: 'TC-3003',
+      tcType: 'College',
+      tcName: 'Center With Invalid Status',
+      tcStatus: 'Paused',
+    }]);
+    const file = new File(['data'], 'tc-centers.xlsx');
+    const { container } = renderPage('/hdd-pendrive-requirement/tc-center-details');
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
+
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+
+    expect(await screen.findByText('TC Status must be Active, Inactive, Not in Use')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeDisabled();
   });
 });

@@ -254,7 +254,7 @@ export function downloadTemplate(type: 'requirement' | 'vendor' | 'installation'
   } else if (type === 'vendor') {
     headers = ['Zone', 'Vendor ID', 'Vendor Name'];
   } else if (type === 'tc-center') {
-    headers = ['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name'];
+    headers = ['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'TC Status'];
   } else {
     headers = bulkInstallationHeaders;
   }
@@ -264,7 +264,9 @@ export function downloadTemplate(type: 'requirement' | 'vendor' | 'installation'
   XLSX.writeFile(wb, `${type}-template.xlsx`);
 }
 
-export function parseTCCenterFile(file: File): Promise<Partial<TCCenterMaster>[]> {
+export type TCCenterImportRow = Partial<Omit<TCCenterMaster, 'tcStatus'>> & { tcStatus?: string };
+
+export function parseTCCenterFile(file: File): Promise<TCCenterImportRow[]> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = event => {
@@ -281,6 +283,7 @@ export function parseTCCenterFile(file: File): Promise<Partial<TCCenterMaster>[]
           tcCode: String(row['TC Code'] || '').trim(),
           tcType: String(row['TC Type'] || '').trim(),
           tcName: String(row['TC Name'] || '').trim(),
+          tcStatus: String(row['TC Status'] || '').trim(),
         })));
       } catch (error) {
         reject(error);
@@ -292,7 +295,7 @@ export function parseTCCenterFile(file: File): Promise<Partial<TCCenterMaster>[]
 }
 
 export function exportTCCentersToExcel(centers: TCCenterMaster[]): void {
-  const headers = ['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name'];
+  const headers = ['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'TC Status'];
   const rows = centers.map(center => ({
     'Zone': center.zone,
     'State': center.state,
@@ -300,6 +303,7 @@ export function exportTCCentersToExcel(centers: TCCenterMaster[]): void {
     'TC Code': center.tcCode,
     'TC Type': center.tcType,
     'TC Name': center.tcName,
+    'TC Status': center.tcStatus,
   }));
   const worksheet = XLSX.utils.aoa_to_sheet([headers]);
   XLSX.utils.sheet_add_json(worksheet, rows, { origin: 'A2', skipHeader: true });

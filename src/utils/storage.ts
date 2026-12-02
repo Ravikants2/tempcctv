@@ -1,4 +1,4 @@
-import type { AppData, User } from '../types';
+import { TC_CENTER_STATUSES, type AppData, type User } from '../types';
 
 const API_ENDPOINT = import.meta.env.VITE_API_ENDPOINT?.replace(/\/+$/, '') || '';
 const SESSION_KEY = 'ion_session';
@@ -64,12 +64,16 @@ export function normalizeAppData(data: Partial<AppData>): AppData {
     approvalStatus: record.approvalStatus || 'pending' as const,
     approvalStage: record.approvalStage || (record.approvalStatus === 'approved' ? undefined : 'surveillance_head' as const),
   }));
+  const tcCenters = (Array.isArray(data.tcCenters) ? data.tcCenters : []).map(center => ({
+    ...center,
+    tcStatus: TC_CENTER_STATUSES.find(status => status === center.tcStatus) || TC_CENTER_STATUSES[0],
+  }));
   return {
     ...initial,
     ...data,
     users,
     requirements: Array.isArray(data.requirements) ? data.requirements : [],
-    tcCenters: Array.isArray(data.tcCenters) ? data.tcCenters : [],
+    tcCenters,
     vendors: Array.isArray(data.vendors) ? data.vendors : [],
     installations,
     examDates: Array.isArray(data.examDates) ? data.examDates : [],
