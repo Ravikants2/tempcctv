@@ -4,7 +4,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Alert, Badge } from '../../components/ui/index';
 import { Button } from '../../components/ui/Button';
-import { Input } from '../../components/ui/FormFields';
+import { Input, Select } from '../../components/ui/FormFields';
 import { SortableTable } from '../../components/ui/SortableTable';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { downloadTemplate, exportTCCentersToExcel, parseTCCenterFile } from '../../utils/excel';
@@ -42,6 +42,7 @@ export default function HddPendriveRequirementPage() {
   const { data, updateData, addAuditLog, currentUser, can } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeSearch, setActiveSearch] = useState('');
+  const [filters, setFilters] = useState({ zone: '', state: '', city: '', tcType: '', tcStatus: '' });
   const [preview, setPreview] = useState<TCCenterPreview[] | null>(null);
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
   const [page, setPage] = useState(1);
@@ -51,13 +52,33 @@ export default function HddPendriveRequirementPage() {
     return <Navigate to={`/hdd-pendrive-requirement/${hddPendriveTabs[0].slug}`} replace />;
   }
 
-  const visibleCenters = data.tcCenters
-    .filter(center => [
+  const getFilterOptions = (values: string[]) =>
+    [...new Set(values)].sort((left, right) => left.localeCompare(right)).map(value => ({ value, label: value }));
+  const filterOptions = {
+    zone: getFilterOptions(data.tcCenters.map(center => center.zone)),
+    state: getFilterOptions(data.tcCenters.map(center => center.state)),
+    city: getFilterOptions(data.tcCenters.map(center => center.city)),
+    tcType: getFilterOptions(data.tcCenters.map(center => center.tcType)),
+    tcStatus: getFilterOptions(data.tcCenters.map(center => center.tcStatus)),
+  };
+  const visibleCenters = data.tcCenters.filter(center =>
+    (!filters.zone || center.zone === filters.zone) &&
+    (!filters.state || center.state === filters.state) &&
+    (!filters.city || center.city === filters.city) &&
+    (!filters.tcType || center.tcType === filters.tcType) &&
+    (!filters.tcStatus || center.tcStatus === filters.tcStatus) &&
+    [
       center.zone, center.state, center.city, center.tcCode, center.tcType, center.tcName, center.tcStatus,
-    ].some(value => value.toLocaleLowerCase().includes(activeSearch.toLocaleLowerCase())));
+    ].some(value => value.toLocaleLowerCase().includes(activeSearch.toLocaleLowerCase()))
+  );
+  const hasActiveFilters = Boolean(activeSearch || Object.values(filters).some(Boolean));
   const pageCount = Math.max(1, Math.ceil(visibleCenters.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageRows = visibleCenters.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const updateFilter = (key: keyof typeof filters, value: string) => {
+    setFilters(previous => ({ ...previous, [key]: value }));
+    setPage(1);
+  };
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -197,7 +218,7 @@ export default function HddPendriveRequirementPage() {
 
           {alert && <div className="mb-4"><Alert type={alert.type} onClose={() => setAlert(null)}>{alert.msg}</Alert></div>}
 
-          <div className="mb-4">
+          <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <Input
               aria-label="Search TC Centers"
               placeholder="Search TC Centers..."
@@ -206,7 +227,42 @@ export default function HddPendriveRequirementPage() {
                 setActiveSearch(event.target.value);
                 setPage(1);
               }}
-              className="w-64"
+              className="w-full"
+            />
+            <Select
+              aria-label="Zone"
+              value={filters.zone}
+              onChange={event => updateFilter('zone', event.target.value)}
+              options={filterOptions.zone}
+              placeholder="All Zones"
+            />
+            <Select
+              aria-label="State"
+              value={filters.state}
+              onChange={event => updateFilter('state', event.target.value)}
+              options={filterOptions.state}
+              placeholder="All States"
+            />
+            <Select
+              aria-label="City"
+              value={filters.city}
+              onChange={event => updateFilter('city', event.target.value)}
+              options={filterOptions.city}
+              placeholder="All Cities"
+            />
+            <Select
+              aria-label="TC Type"
+              value={filters.tcType}
+              onChange={event => updateFilter('tcType', event.target.value)}
+              options={filterOptions.tcType}
+              placeholder="All TC Types"
+            />
+            <Select
+              aria-label="TC Status"
+              value={filters.tcStatus}
+              onChange={event => updateFilter('tcStatus', event.target.value)}
+              options={filterOptions.tcStatus}
+              placeholder="All TC Statuses"
             />
           </div>
 
@@ -272,7 +328,7 @@ export default function HddPendriveRequirementPage() {
                   {visibleCenters.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="px-4 py-8 text-center text-gray-400">
-                        {activeSearch ? 'No TC Centers match your search.' : 'No TC Center details available yet.'}
+                        {hasActiveFilters ? 'No TC Centers match the selected filters.' : 'No TC Center details available yet.'}
                       </td>
                     </tr>
                   ) : pageRows.map(center => (

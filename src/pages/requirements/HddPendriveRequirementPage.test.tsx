@@ -94,6 +94,33 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('heading', { name: 'CCTV Details' })).toBeInTheDocument();
   });
 
+  it('filters TC Centers by zone, state, city, TC Type, and TC Status', () => {
+    mockData.tcCenters.push({
+      id: 'tc-center-filter-target',
+      zone: 'South 1',
+      state: 'Karnataka',
+      city: 'Bengaluru',
+      tcCode: 'TC-2002',
+      tcType: 'School',
+      tcName: 'South Center',
+      tcStatus: 'Inactive',
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    });
+    renderPage('/hdd-pendrive-requirement/tc-center-details');
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Zone' }), { target: { value: 'South 1' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'State' }), { target: { value: 'Karnataka' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'City' }), { target: { value: 'Bengaluru' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'TC Type' }), { target: { value: 'School' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'TC Status' }), { target: { value: 'Inactive' } });
+
+    expect(screen.getByText('South Center')).toBeInTheDocument();
+    expect(screen.queryByText('Old Center Name')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Excel (1)' })).toBeInTheDocument();
+  });
+
   it('updates existing TC Codes and adds new centers from a bulk upload', async () => {
     const file = new File(['data'], 'tc-centers.xlsx');
     const { container } = renderPage('/hdd-pendrive-requirement/tc-center-details');
