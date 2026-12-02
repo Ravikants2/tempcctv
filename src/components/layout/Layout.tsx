@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { exportBackup, importBackup } from '../../utils/storage';
 import { PageExportActions } from './PageExportActions';
+import { hddPendriveTabs } from '../../pages/requirements/hddPendriveTabs';
 import { clsx } from 'clsx';
 import {
   LayoutDashboard, FileText, Users, ClipboardList, TrendingUp,
@@ -39,7 +40,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const restoreRef = useRef<HTMLInputElement>(null);
   const visibleNavItems = navItems.filter(item => can(item.permission));
   const currentPath = location.pathname.replace(/\/+$/, '');
-  const showTempCctvSubnav = currentPath !== '/hdd-pendrive-requirement' && currentPath !== '/users';
+  const isHddRequirementPage = currentPath.startsWith('/hdd-pendrive-requirement');
+  const showTempCctvSubnav = !isHddRequirementPage && currentPath !== '/users';
   const pageHasDedicatedExcelExport = [
     '/requirements',
     '/vendors',
@@ -87,24 +89,34 @@ export function Layout({ children }: { children: React.ReactNode }) {
               onClick={() => setMobileOpen(v => !v)} aria-label="Toggle menu">
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
-            <NavLink to="/dashboard/executive" className="flex items-center gap-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-300">
+            <div className="flex items-center gap-2">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 shadow-lg shadow-blue-950/40">
                 <LayoutDashboard size={18} />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold tracking-tight sm:text-base">Temp. CCTV</span>
+                <span className="block truncate text-sm font-semibold tracking-tight sm:text-base">iON CCTV</span>
                 <span className="hidden text-[10px] font-medium uppercase tracking-[0.16em] text-slate-400 sm:block">Operations workspace</span>
               </span>
-            </NavLink>
+            </div>
           </div>
 
           <nav className="hidden min-w-0 flex-1 items-center gap-1.5 md:flex" aria-label="Main navigation">
             <NavLink
-              to="/hdd-pendrive-requirement"
-              end
+              to="/dashboard/executive"
+              className={() => clsx(
+                'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                showTempCctvSubnav
+                  ? 'bg-sky-400/15 text-sky-100 ring-1 ring-inset ring-sky-300/30'
+                  : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
+              )}
+            >
+              <LayoutDashboard size={15} />Temp. CCTV
+            </NavLink>
+            <NavLink
+              to={`/hdd-pendrive-requirement/${hddPendriveTabs[0].slug}`}
               className={({ isActive }) => clsx(
                 'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
-                isActive
+                isActive || isHddRequirementPage
                   ? 'bg-sky-400/15 text-sky-100 ring-1 ring-inset ring-sky-300/30'
                   : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
               )}
@@ -175,20 +187,47 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {showTempCctvSubnav && (
-          <div className="hidden border-t border-white/10 bg-slate-900/80 md:block">
-            <nav className="mx-auto flex max-w-screen-2xl flex-wrap items-center gap-1 px-4 py-2" aria-label="Temp. CCTV sub navigation">
-            {visibleNavItems.filter(item => item.to !== '/users').map(item => (
-              <NavLink key={item.to} to={item.to} end
-                className={({ isActive }) => clsx(
-                  'flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors',
-                  isActive
-                    ? 'bg-white/10 text-white'
-                    : 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-100'
-                )}>
-                <item.icon size={14} />{item.label}
-              </NavLink>
-            ))}
+        {(showTempCctvSubnav || isHddRequirementPage) && (
+          <div className="border-t border-white/10 bg-slate-900/80">
+            <nav
+              className="mx-auto flex max-w-screen-2xl items-center gap-1 overflow-x-auto px-4 py-2"
+              aria-label={isHddRequirementPage ? 'HDD/Pen Drive Requirement sub navigation' : 'Temp. CCTV sub navigation'}
+              role={isHddRequirementPage ? 'tablist' : undefined}
+            >
+              {isHddRequirementPage
+                ? hddPendriveTabs.map(tab => {
+                    const tabPath = `/hdd-pendrive-requirement/${tab.slug}`;
+                    const isActive = currentPath === tabPath || (currentPath === '/hdd-pendrive-requirement' && tab === hddPendriveTabs[0]);
+                    return (
+                      <NavLink
+                        key={tab.slug}
+                        id={`hdd-requirement-tab-${tab.slug}`}
+                        to={tabPath}
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-controls="hdd-requirement-tab-panel"
+                        className={clsx(
+                          'flex shrink-0 items-center rounded-md px-3 py-2 text-xs font-medium transition-colors',
+                          isActive
+                            ? 'bg-white/10 text-white'
+                            : 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-100'
+                        )}
+                      >
+                        {tab.label}
+                      </NavLink>
+                    );
+                  })
+                : visibleNavItems.filter(item => item.to !== '/users').map(item => (
+                    <NavLink key={item.to} to={item.to} end
+                      className={({ isActive }) => clsx(
+                        'flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors',
+                        isActive
+                          ? 'bg-white/10 text-white'
+                          : 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-100'
+                      )}>
+                      <item.icon size={14} />{item.label}
+                    </NavLink>
+                  ))}
             </nav>
           </div>
         )}
@@ -197,24 +236,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {mobileOpen && (
           <nav className="md:hidden border-t border-white/20 px-3 py-2 flex flex-col gap-0.5" aria-label="Mobile navigation">
             <NavLink to="/dashboard/executive" onClick={() => setMobileOpen(false)}
-              className={({ isActive }) => clsx(
+              className={() => clsx(
                 'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
-                isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+                showTempCctvSubnav ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
               )}>
               <LayoutDashboard size={15} />Temp. CCTV
             </NavLink>
-            <NavLink to="/hdd-pendrive-requirement" onClick={() => setMobileOpen(false)}
-              className={({ isActive }) => clsx(
+            <NavLink to={`/hdd-pendrive-requirement/${hddPendriveTabs[0].slug}`} onClick={() => setMobileOpen(false)}
+              className={() => clsx(
                 'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
-                isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+                isHddRequirementPage ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
               )}>
               <HardDrive size={15} />HDD/Pen Drive Requirement
             </NavLink>
             {can('manage_users') && (
               <NavLink to="/users" onClick={() => setMobileOpen(false)}
-                className={({ isActive }) => clsx(
+                className={() => clsx(
                   'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
-                  isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+                  currentPath === '/users' ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
                 )}>
                 <UserCog size={15} />User Management
               </NavLink>
@@ -231,6 +270,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
                     )}>
                     <item.icon size={15} />{item.label}
+                  </NavLink>
+                ))}
+              </>
+            )}
+            {isHddRequirementPage && (
+              <>
+                <p className="mt-1 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                  HDD/Pen Drive Requirement
+                </p>
+                {hddPendriveTabs.map(tab => (
+                  <NavLink
+                    key={tab.slug}
+                    to={`/hdd-pendrive-requirement/${tab.slug}`}
+                    onClick={() => setMobileOpen(false)}
+                    className={({ isActive }) => clsx(
+                      'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
+                      isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+                    )}
+                  >
+                    {tab.label}
                   </NavLink>
                 ))}
               </>

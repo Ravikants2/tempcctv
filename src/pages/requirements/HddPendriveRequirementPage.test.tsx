@@ -1,16 +1,30 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import HddPendriveRequirementPage from './HddPendriveRequirementPage';
 
 describe('HddPendriveRequirementPage', () => {
-  it('switches between the requirement sections', () => {
-    render(<HddPendriveRequirementPage />);
+  it('opens the first section when navigating to the parent tab', () => {
+    render(
+      <MemoryRouter initialEntries={['/hdd-pendrive-requirement']}>
+        <Routes>
+          <Route path="/hdd-pendrive-requirement/*" element={<HddPendriveRequirementPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
 
-    expect(screen.getByRole('tab', { name: 'TC Center details' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { name: 'TC Center details' })).toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole('tab', { name: 'CCTV Details' }));
+  it('shows the section selected by its sub-tab route', () => {
+    render(
+      <MemoryRouter initialEntries={['/hdd-pendrive-requirement/cctv-details']}>
+        <Routes>
+          <Route path="/hdd-pendrive-requirement/*" element={<HddPendriveRequirementPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
 
-    expect(screen.getByRole('tab', { name: 'TC Center details' })).toHaveAttribute('aria-selected', 'false');
-    expect(screen.getByRole('tab', { name: 'CCTV Details' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { name: 'CCTV Details' })).toBeInTheDocument();
   });
 });
