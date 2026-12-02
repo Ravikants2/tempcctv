@@ -8,7 +8,7 @@ import {
   LayoutDashboard, FileText, Users, ClipboardList, TrendingUp,
   Wrench, LogOut, Menu, X, ChevronDown,
   Download, Upload, Github, Loader2, CheckCircle2, AlertCircle,
-  UserCog, BellRing, ClipboardCheck, Activity, Lightbulb, FileSpreadsheet,
+  UserCog, BellRing, ClipboardCheck, Activity, Lightbulb, FileSpreadsheet, HardDrive,
 } from 'lucide-react';
 
 const navItems = [
@@ -36,17 +36,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [mobileOpen, setMobileOpen]   = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [tempCctvMenuOpen, setTempCctvMenuOpen] = useState(false);
   const restoreRef = useRef<HTMLInputElement>(null);
   const visibleNavItems = navItems.filter(item => can(item.permission));
-  const hddRequirementItems = visibleNavItems.filter(item =>
-    ['/requirements', '/records', '/workorders', '/installation-status', '/post-exam-observations', '/reports'].includes(item.to)
-  );
-  const dashboardItems = visibleNavItems.filter(item => item.to.startsWith('/dashboard'));
-  const adminItems = visibleNavItems.filter(item =>
-    ['/approvals', '/users', '/approval-alert-criteria'].includes(item.to)
-  );
-  const vendors = visibleNavItems.filter(item => item.to === '/vendors');
   const currentPath = location.pathname.replace(/\/+$/, '');
   const pageHasDedicatedExcelExport = [
     '/requirements',
@@ -153,84 +144,75 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="hidden border-t border-white/10 bg-slate-900/80 md:block">
-          <nav className="mx-auto flex max-w-screen-2xl items-center gap-1.5 px-4 py-2" aria-label="Main navigation">
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setTempCctvMenuOpen(open => !open)}
-                aria-expanded={tempCctvMenuOpen}
-                aria-haspopup="true"
-                className="flex items-center gap-2 rounded-lg border border-sky-300/40 bg-sky-400/15 px-3 py-2 text-xs font-semibold text-sky-100 shadow-sm"
-              >
-                Temp. CCTV
-                <ChevronDown size={14} className={clsx('transition-transform', tempCctvMenuOpen && 'rotate-180')} />
-              </button>
-
-              {tempCctvMenuOpen && (
-                <div
-                  className="absolute left-0 top-full mt-2 w-[680px] rounded-xl border border-slate-200 bg-white p-3 shadow-2xl"
-                  onBlur={event => {
-                    if (!event.currentTarget.contains(event.relatedTarget as Node)) setTempCctvMenuOpen(false);
-                  }}
-                >
-                  <div className="grid grid-cols-3 gap-3">
-                    {[
-                      { title: 'HDD/Pen Drive Requirement', items: hddRequirementItems },
-                      { title: 'Dashboards', items: dashboardItems },
-                      { title: 'Administration', items: [...vendors, ...adminItems] },
-                    ].map(section => section.items.length > 0 && (
-                      <div key={section.title} className="rounded-lg border border-slate-100 bg-slate-50 p-2">
-                        <p className="mb-1 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
-                          {section.title}
-                        </p>
-                        {section.items.map(item => (
-                          <NavLink
-                            key={item.to}
-                            to={item.to}
-                            end
-                            onClick={() => setTempCctvMenuOpen(false)}
-                            className={({ isActive }) => clsx(
-                              'flex items-center gap-2 rounded-md px-2 py-2 text-xs font-semibold',
-                              isActive
-                                ? 'bg-sky-100 text-sky-800'
-                                : 'text-slate-700 hover:bg-white hover:text-slate-950'
-                            )}
-                          >
-                            <item.icon size={14} />{item.label}
-                          </NavLink>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                </div>
+          <nav className="mx-auto flex max-w-screen-2xl flex-wrap items-center gap-1.5 px-4 py-2" aria-label="Main navigation">
+            <NavLink
+              to="/dashboard/executive"
+              end
+              className={({ isActive }) => clsx(
+                'flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors',
+                isActive
+                  ? 'border-sky-300/40 bg-sky-400/15 text-sky-100 shadow-sm'
+                  : 'border-transparent text-slate-300 hover:border-white/10 hover:bg-white/[0.08] hover:text-white'
               )}
-            </div>
+            >
+              <LayoutDashboard size={14} />Temp. CCTV
+            </NavLink>
+            <NavLink
+              to="/hdd-pendrive-requirement"
+              end
+              className={({ isActive }) => clsx(
+                'flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors',
+                isActive
+                  ? 'border-sky-300/40 bg-sky-400/15 text-sky-100 shadow-sm'
+                  : 'border-transparent text-slate-300 hover:border-white/10 hover:bg-white/[0.08] hover:text-white'
+              )}
+            >
+              <HardDrive size={14} />HDD/Pen Drive Requirement
+            </NavLink>
+          </nav>
+          <nav className="mx-auto flex max-w-screen-2xl flex-wrap items-center gap-1.5 px-4 pb-2" aria-label="Temp. CCTV sub navigation">
+            {visibleNavItems.map(item => (
+              <NavLink key={item.to} to={item.to} end
+                className={({ isActive }) => clsx(
+                  'flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors',
+                  isActive
+                    ? 'border-sky-300/40 bg-sky-400/15 text-sky-100 shadow-sm'
+                    : 'border-transparent text-slate-300 hover:border-white/10 hover:bg-white/[0.08] hover:text-white'
+                )}>
+                <item.icon size={14} />{item.label}
+              </NavLink>
+            ))}
           </nav>
         </div>
 
         {/* Mobile nav */}
         {mobileOpen && (
           <nav className="md:hidden border-t border-white/20 px-3 py-2 flex flex-col gap-0.5" aria-label="Mobile navigation">
-            <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-300">Temp. CCTV</p>
-            {[
-              { title: 'HDD/Pen Drive Requirement', items: hddRequirementItems },
-              { title: 'Dashboards', items: dashboardItems },
-              { title: 'Administration', items: [...vendors, ...adminItems] },
-            ].map(section => section.items.length > 0 && (
-              <div key={section.title} className="mb-1">
-                <p className="px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                  {section.title}
-                </p>
-                {section.items.map(item => (
-                  <NavLink key={item.to} to={item.to} onClick={() => setMobileOpen(false)}
-                    className={({ isActive }) => clsx(
-                      'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
-                      isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
-                    )}>
-                    <item.icon size={15} />{item.label}
-                  </NavLink>
-                ))}
-              </div>
+            <NavLink to="/dashboard/executive" onClick={() => setMobileOpen(false)}
+              className={({ isActive }) => clsx(
+                'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
+                isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+              )}>
+              <LayoutDashboard size={15} />Temp. CCTV
+            </NavLink>
+            <NavLink to="/hdd-pendrive-requirement" onClick={() => setMobileOpen(false)}
+              className={({ isActive }) => clsx(
+                'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
+                isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+              )}>
+              <HardDrive size={15} />HDD/Pen Drive Requirement
+            </NavLink>
+            <p className="mt-1 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+              Temp. CCTV sub navigation
+            </p>
+            {visibleNavItems.map(item => (
+              <NavLink key={item.to} to={item.to} onClick={() => setMobileOpen(false)}
+                className={({ isActive }) => clsx(
+                  'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
+                  isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+                )}>
+                <item.icon size={15} />{item.label}
+              </NavLink>
             ))}
           </nav>
         )}
