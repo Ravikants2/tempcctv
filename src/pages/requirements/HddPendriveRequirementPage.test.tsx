@@ -91,10 +91,136 @@ describe('HddPendriveRequirementPage', () => {
     </MemoryRouter>
   );
 
-  it('opens the first section when navigating to the parent tab', () => {
+  it('opens the dashboard when navigating to the parent tab', () => {
     renderPage('/hdd-pendrive-requirement');
 
-    expect(screen.getByRole('heading', { name: 'TC Center details' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+  });
+
+  it('summarizes HDD workflow statuses and drills into records with a back action', () => {
+    mockData.tcCenters[0].cctvEditEnabled = true;
+    mockData.tcCenters.push(
+      {
+        id: 'tc-center-pending',
+        zone: 'North 1',
+        state: 'Delhi',
+        city: 'New Delhi',
+        tcCode: 'TC-2002',
+        tcType: 'College',
+        tcName: 'Pending Center',
+        tcStatus: 'Active',
+        createdBy: 'admin',
+        createdAt: '2026-01-02',
+        updatedAt: '2026-01-02',
+      },
+      {
+        id: 'tc-center-returned',
+        zone: 'South 1',
+        state: 'Karnataka',
+        city: 'Bengaluru',
+        tcCode: 'TC-3003',
+        tcType: 'School',
+        tcName: 'Returned Center',
+        tcStatus: 'Inactive',
+        createdBy: 'admin',
+        createdAt: '2026-01-03',
+        updatedAt: '2026-01-03',
+      },
+      {
+        id: 'tc-center-no-data',
+        zone: 'West 1',
+        state: 'Gujarat',
+        city: 'Ahmedabad',
+        tcCode: 'TC-4004',
+        tcType: 'School',
+        tcName: 'No Data Center',
+        tcStatus: 'Not in Use',
+        createdBy: 'admin',
+        createdAt: '2026-01-04',
+        updatedAt: '2026-01-04',
+      }
+    );
+    mockData.cctvDetails.push(
+      {
+        id: 'cctv-detail-approved',
+        tcCode: 'TC-1001',
+        nodes: 2,
+        cctvSetupType: 'IP CCTV',
+        cameraCount: 24,
+        perCameraPerHourRequirementMb: 175,
+        approvalStatus: 'approved',
+        revision: 1,
+        createdBy: 'admin',
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      },
+      {
+        id: 'cctv-detail-pending',
+        tcCode: 'TC-2002',
+        nodes: 1,
+        cctvSetupType: 'IP CCTV',
+        cameraCount: 12,
+        perCameraPerHourRequirementMb: 100,
+        approvalStatus: 'pending',
+        revision: 1,
+        createdBy: 'admin',
+        createdAt: '2026-01-02',
+        updatedAt: '2026-01-02',
+      },
+      {
+        id: 'cctv-detail-returned',
+        tcCode: 'TC-3003',
+        nodes: 1,
+        cctvSetupType: 'Analog',
+        cameraCount: 8,
+        perCameraPerHourRequirementMb: 50,
+        approvalStatus: 'returned',
+        revision: 1,
+        createdBy: 'admin',
+        createdAt: '2026-01-03',
+        updatedAt: '2026-01-03',
+      }
+    );
+    renderPage('/hdd-pendrive-requirement/dashboard');
+
+    expect(screen.getByRole('button', { name: /CCTV Data Received 3/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Pending to Receive 1/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Pending Approval 1/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sent Back 1/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Reopened to Edit 1/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Above 150 MB 1/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: />150 MB Pending Approval 0/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Pending Approval 1/ }));
+    expect(screen.getByRole('heading', { name: 'Pending Approval Details' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'TC-2002' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Dashboard' }));
+
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Above 150 MB 1/ }));
+    expect(screen.getByRole('cell', { name: 'TC-1001' })).toBeInTheDocument();
+  });
+
+  it('paginates dashboard drill-down records', () => {
+    mockData.tcCenters.push(...Array.from({ length: 10 }, (_, index) => ({
+      id: `tc-center-dashboard-${index}`,
+      zone: 'South 1',
+      state: 'Karnataka',
+      city: 'Bengaluru',
+      tcCode: `TC-${5000 + index}`,
+      tcType: 'School',
+      tcName: `Dashboard Center ${index + 1}`,
+      tcStatus: 'Active' as const,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    })));
+    renderPage('/hdd-pendrive-requirement/dashboard');
+
+    fireEvent.click(screen.getByRole('button', { name: /TC Centers 11/ }));
+    expect(screen.getByText('Showing 1–10 of 11')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Showing 11–11 of 11')).toBeInTheDocument();
   });
 
   it('shows the section selected by its sub-tab route', () => {
@@ -166,13 +292,13 @@ describe('HddPendriveRequirementPage', () => {
     expect(updatedData?.tcCenters[0].cctvEditEnabled).toBe(true);
   });
 
-  it('redirects users to their first permitted sub-tab', async () => {
+  it('shows the dashboard to users with any HDD section permission', async () => {
     allowedPermissions = ['hdd:cctv-details:view'];
     mockAuthContext.currentUser = { id: 'user', name: 'User', email: 'user@example.com', role: 'user' };
 
     renderPage('/hdd-pendrive-requirement/tc-center-details');
 
-    expect(await screen.findByRole('heading', { name: 'CCTV Details' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
   });
 
   it('cascades TC Center filter options by zone, state, city, and TC Type', () => {
@@ -587,7 +713,7 @@ describe('HddPendriveRequirementPage', () => {
     });
     renderPage('/hdd-pendrive-requirement/tc-center-details');
 
-    expect(screen.getByRole('heading', { name: 'CCTV Details' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'TC Center details' })).not.toBeInTheDocument();
   });
 

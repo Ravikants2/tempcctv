@@ -1,6 +1,7 @@
 import type { Role } from '../../types';
 
 export const hddPendriveTabs = [
+  { slug: 'dashboard', label: 'Dashboard', permission: 'hdd:dashboard:view' },
   { slug: 'tc-center-details', label: 'TC Center details', permission: 'hdd:tc-centers:view' },
   { slug: 'cctv-details', label: 'CCTV Details', permission: 'hdd:cctv-details:view' },
   { slug: 'approval', label: 'Approval', permission: 'hdd:approval:view' },
@@ -20,8 +21,13 @@ export function hasHddPermission(
 }
 
 export function getAccessibleHddTabs(role: Role | undefined, can: (permission: string) => boolean) {
+  const canAccessAnyHddSection = isHddAdmin(role) || hddPendriveTabs.some(tab =>
+    tab.slug !== 'dashboard' && hasHddPermission(role, can, tab.permission)
+  );
   return hddPendriveTabs.filter(tab =>
-    (tab.slug !== 'tc-center-details' || isHddAdmin(role)) &&
-    hasHddPermission(role, can, tab.permission)
+    tab.slug === 'dashboard'
+      ? canAccessAnyHddSection
+      : (tab.slug !== 'tc-center-details' || isHddAdmin(role)) &&
+        hasHddPermission(role, can, tab.permission)
   );
 }

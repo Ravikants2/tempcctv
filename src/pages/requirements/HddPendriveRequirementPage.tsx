@@ -34,6 +34,7 @@ import {
   updateCCTVDetailsFilter,
 } from '../../utils/cctvDetails';
 import { Download, Upload } from 'lucide-react';
+import HddPendriveDashboard from './HddPendriveDashboard';
 import HddPendriveApprovalPage from './HddPendriveApprovalPage';
 import { getAccessibleHddTabs, hasHddPermission, hddPendriveTabs } from './hddPendriveTabs';
 
@@ -721,7 +722,9 @@ export default function HddPendriveRequirementPage() {
 
   return (
     <div>
-      {activeTab.slug === 'tc-center-details' ? (
+      {activeTab.slug === 'dashboard' ? (
+        <HddPendriveDashboard />
+      ) : activeTab.slug === 'tc-center-details' ? (
         <section
           id="hdd-requirement-tab-panel"
           role="tabpanel"
