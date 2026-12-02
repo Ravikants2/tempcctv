@@ -92,7 +92,7 @@ describe('exportRequirementsToExcel', () => {
       zone: 'North',
       state: 'Delhi',
       city: `City ${index}`,
-      tcCode: String(1000 + index),
+      tcCode: index === 0 ? ' 1000 ' : String(1000 + index),
       tcName: `Centre ${index}`,
       clientName: 'Client',
       examName: 'Exam',
@@ -187,7 +187,7 @@ describe('TC Center Excel tools', () => {
       zone: 'North 1',
       state: 'Delhi',
       city: 'New Delhi',
-      tcCode: 'TC-1001',
+      tcCode: ' TC-1001 ',
       tcType: 'College',
       tcName: 'Central Test Center',
       tcStatus: 'Active',
@@ -216,7 +216,7 @@ describe('TC Center Excel tools', () => {
   it('parses all TC Center columns from the matching upload template', async () => {
     const worksheet = XLSX.utils.aoa_to_sheet([
       ['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'TC Status'],
-      ['North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center', 'Not in Use'],
+      ['North 1', 'Delhi', 'New Delhi', ' TC-1001 ', 'College', 'Central Test Center', 'Not in Use'],
     ]);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'TC Centers');
@@ -250,7 +250,7 @@ describe('TC Center CCTV Excel tools', () => {
     zone: 'North 1',
     state: 'Delhi',
     city: 'New Delhi',
-    tcCode: 'TC-1001',
+    tcCode: ' TC-1001 ',
     tcType: 'College',
     tcName: 'Central Test Center',
     nodes: 2,

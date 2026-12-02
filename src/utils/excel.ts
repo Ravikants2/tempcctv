@@ -139,7 +139,7 @@ export function createInstallationTemplate(
       requirement.zone,
       requirement.state,
       requirement.city,
-      requirement.tcCode,
+      requirement.tcCode.trim(),
       requirement.tcName,
       examDateSerial(date.examDate),
       date.scheduledCandidates,
@@ -301,7 +301,7 @@ export function exportTCCentersToExcel(centers: TCCenterMaster[]): void {
     'Zone': center.zone,
     'State': center.state,
     'City': center.city,
-    'TC Code': center.tcCode,
+    'TC Code': center.tcCode.trim(),
     'TC Type': center.tcType,
     'TC Name': center.tcName,
     'TC Status': center.tcStatus,
@@ -329,7 +329,9 @@ const tcCenterCCTVColumns: Array<[string, keyof TCCenterCCTVExcelRow]> = [
 function createTCCenterCCTVWorksheet(rows: TCCenterCCTVExcelRow[]): XLSX.WorkSheet {
   return XLSX.utils.aoa_to_sheet([
     tcCenterCCTVColumns.map(([header]) => header),
-    ...rows.map(row => tcCenterCCTVColumns.map(([, key]) => row[key])),
+    ...rows.map(row => tcCenterCCTVColumns.map(([, key]) =>
+      key === 'tcCode' ? row.tcCode.trim() : row[key]
+    )),
   ]);
 }
 
@@ -386,7 +388,7 @@ export function exportRequirementsToExcel(requirements: RequirementMaster[]): vo
     'Zone': requirement.zone,
     'State': requirement.state,
     'City': requirement.city,
-    'TC Code': requirement.tcCode,
+    'TC Code': requirement.tcCode.trim(),
     'TC Name': requirement.tcName,
     'Client Name': requirement.clientName,
     'Exam Name': requirement.examName,
@@ -601,7 +603,7 @@ export function exportRecordsToExcel(
       'Zone': req?.zone || '',
       'State': req?.state || '',
       'City': req?.city || '',
-      'TC Code': req?.tcCode || '',
+      'TC Code': req?.tcCode.trim() || '',
       'TC Name': req?.tcName || '',
       'Client Name': req?.clientName || '',
       'Exam Name': req?.examName || '',
@@ -677,7 +679,7 @@ export function exportApprovalsToExcel(
       'Zone': requirement.zone,
       'State': requirement.state,
       'City': requirement.city,
-      'TC Code': requirement.tcCode,
+      'TC Code': requirement.tcCode.trim(),
       'TC Name': requirement.tcName,
       'Vendor Name': vendorsById.get(record.vendorId)?.vendorName || 'Vendor unavailable',
       'Quote': record.localVendorCost,
