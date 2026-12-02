@@ -73,6 +73,31 @@ export interface TCCenterMaster {
   updatedAt: string;
 }
 
+export interface TCCenterCCTVDetail {
+  id: string;
+  tcCode: string;
+  nodes: number;
+  cctvSetupType: string;
+  cameraCount: number;
+  perCameraPerHourRequirementMb: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TCCenterCCTVExcelRow {
+  zone: string;
+  state: string;
+  city: string;
+  tcCode: string;
+  tcType: string;
+  tcName: string;
+  nodes: string | number;
+  cctvSetupType: string;
+  cameraCount: string | number;
+  perCameraPerHourRequirementMb: string | number;
+}
+
 export interface VendorMaster {
   id: string;
   vendorCode?: string;
@@ -229,6 +254,7 @@ export interface AppData {
   users: User[];
   requirements: RequirementMaster[];
   tcCenters: TCCenterMaster[];
+  cctvDetails: TCCenterCCTVDetail[];
   vendors: VendorMaster[];
   installations: InstallationRecord[];
   examDates: ExamDateDetail[];

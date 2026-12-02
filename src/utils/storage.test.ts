@@ -115,9 +115,23 @@ describe('Cloudflare Worker API client', () => {
       createdAt: '2026-01-01',
       updatedAt: '2026-01-01',
     };
+    const cctvDetail = {
+      id: 'cctv-detail-1',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'IP CCTV',
+      cameraCount: 24,
+      perCameraPerHourRequirementMb: 3.5,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    };
 
     expect(getInitialData().tcCenters).toEqual([]);
+    expect(getInitialData().cctvDetails).toEqual([]);
     expect(normalizeAppData({ tcCenters: [tcCenter] }).tcCenters).toEqual([tcCenter]);
+    expect(normalizeAppData({ tcCenters: [tcCenter] }).cctvDetails).toEqual([]);
+    expect(normalizeAppData({ cctvDetails: [cctvDetail] }).cctvDetails).toEqual([cctvDetail]);
     expect(normalizeAppData({}).tcCenters).toEqual([]);
     const legacyData = JSON.parse(JSON.stringify({ tcCenters: [tcCenter] }));
     delete legacyData.tcCenters[0].tcStatus;

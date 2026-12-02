@@ -1,16 +1,16 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppData } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { getInitialData } from '../../utils/storage';
-import { parseTCCenterFile } from '../../utils/excel';
+import { parseTCCenterCCTVFile, parseTCCenterFile } from '../../utils/excel';
 import HddPendriveRequirementPage from './HddPendriveRequirementPage';
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../utils/excel', async importOriginal => {
   const actual = await importOriginal<typeof import('../../utils/excel')>();
-  return { ...actual, parseTCCenterFile: vi.fn() };
+  return { ...actual, parseTCCenterCCTVFile: vi.fn(), parseTCCenterFile: vi.fn() };
 });
 
 describe('HddPendriveRequirementPage', () => {
@@ -94,7 +94,7 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('heading', { name: 'CCTV Details' })).toBeInTheDocument();
   });
 
-  it('filters TC Centers by zone, state, city, TC Type, and TC Status', () => {
+  it('cascades TC Center filter options by zone, state, city, and TC Type', () => {
     mockData.tcCenters.push({
       id: 'tc-center-filter-target',
       zone: 'South 1',
@@ -110,15 +110,130 @@ describe('HddPendriveRequirementPage', () => {
     });
     renderPage('/hdd-pendrive-requirement/tc-center-details');
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Zone' }), { target: { value: 'South 1' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'State' }), { target: { value: 'Karnataka' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'City' }), { target: { value: 'Bengaluru' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'TC Type' }), { target: { value: 'School' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'TC Status' }), { target: { value: 'Inactive' } });
+    const zone = screen.getByRole('combobox', { name: 'Zone' });
+    const state = screen.getByRole('combobox', { name: 'State' });
+    const city = screen.getByRole('combobox', { name: 'City' });
+    const tcType = screen.getByRole('combobox', { name: 'TC Type' });
+    const tcStatus = screen.getByRole('combobox', { name: 'TC Status' });
+    fireEvent.change(zone, { target: { value: 'South 1' } });
+    expect(within(state).getByRole('option', { name: 'Karnataka' })).toBeInTheDocument();
+    expect(within(state).queryByRole('option', { name: 'Delhi' })).not.toBeInTheDocument();
+    fireEvent.change(state, { target: { value: 'Karnataka' } });
+    expect(within(city).getByRole('option', { name: 'Bengaluru' })).toBeInTheDocument();
+    expect(within(city).queryByRole('option', { name: 'New Delhi' })).not.toBeInTheDocument();
+    fireEvent.change(city, { target: { value: 'Bengaluru' } });
+    fireEvent.change(tcType, { target: { value: 'School' } });
+    expect(within(tcStatus).getByRole('option', { name: 'Inactive' })).toBeInTheDocument();
+    expect(within(tcStatus).queryByRole('option', { name: 'Active' })).not.toBeInTheDocument();
+    fireEvent.change(tcStatus, { target: { value: 'Inactive' } });
 
     expect(screen.getByText('South Center')).toBeInTheDocument();
     expect(screen.queryByText('Old Center Name')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Excel (1)' })).toBeInTheDocument();
+  });
+
+  it('shows active centers and CCTV details columns in the CCTV Details tab', () => {
+    mockData.tcCenters.push({
+      id: 'tc-center-inactive',
+      zone: 'South 1',
+      state: 'Karnataka',
+      city: 'Mysuru',
+      tcCode: 'TC-3003',
+      tcType: 'College',
+      tcName: 'Inactive Center',
+      tcStatus: 'Inactive',
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    });
+    mockData.cctvDetails.push({
+      id: 'cctv-detail-1',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'IP CCTV',
+      cameraCount: 24,
+      perCameraPerHourRequirementMb: 3.5,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    });
+    renderPage('/hdd-pendrive-requirement/cctv-details');
+
+    expect(screen.getByText('Old Center Name')).toBeInTheDocument();
+    expect(screen.queryByText('Inactive Center')).not.toBeInTheDocument();
+    expect(screen.getByText('IP CCTV')).toBeInTheDocument();
+    expect(screen.getByText('3.5')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'No. of Nodes' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'CCTV Setup Type' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: '# Camera Count' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Per Camera per hrs requirement (in MB)' })).toBeInTheDocument();
+  });
+
+  it('imports CCTV Details for an active TC Code', async () => {
+    vi.mocked(parseTCCenterCCTVFile).mockResolvedValue([{
+      zone: 'North 1',
+      state: 'Delhi',
+      city: 'New Delhi',
+      tcCode: 'TC-1001',
+      tcType: 'College',
+      tcName: 'Old Center Name',
+      nodes: '2',
+      cctvSetupType: 'IP CCTV',
+      cameraCount: '24',
+      perCameraPerHourRequirementMb: '3.5',
+    }]);
+    const file = new File(['data'], 'cctv-details.xlsx');
+    const { container } = renderPage('/hdd-pendrive-requirement/cctv-details');
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
+
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+
+    expect(await screen.findByText('NEW')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Import' }));
+
+    expect(updatedData?.cctvDetails).toMatchObject([{
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'IP CCTV',
+      cameraCount: 24,
+      perCameraPerHourRequirementMb: 3.5,
+    }]);
+  });
+
+  it('rejects CCTV uploads for inactive TC Codes', async () => {
+    mockData.tcCenters.push({
+      id: 'tc-center-inactive',
+      zone: 'South 1',
+      state: 'Karnataka',
+      city: 'Mysuru',
+      tcCode: 'TC-3003',
+      tcType: 'College',
+      tcName: 'Inactive Center',
+      tcStatus: 'Inactive',
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    });
+    vi.mocked(parseTCCenterCCTVFile).mockResolvedValue([{
+      zone: 'South 1',
+      state: 'Karnataka',
+      city: 'Mysuru',
+      tcCode: 'TC-3003',
+      tcType: 'College',
+      tcName: 'Inactive Center',
+      nodes: '1',
+      cctvSetupType: 'IP CCTV',
+      cameraCount: '8',
+      perCameraPerHourRequirementMb: '2',
+    }]);
+    const file = new File(['data'], 'cctv-details.xlsx');
+    const { container } = renderPage('/hdd-pendrive-requirement/cctv-details');
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
+
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+
+    expect(await screen.findByText('TC Code is not an active TC Center')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeDisabled();
   });
 
   it('updates existing TC Codes and adds new centers from a bulk upload', async () => {

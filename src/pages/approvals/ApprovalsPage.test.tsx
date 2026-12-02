@@ -17,6 +17,7 @@ const initialData: AppData = {
     createdBy: 'user-1', createdAt: '2026-01-01', updatedAt: '2026-01-01',
   }],
   tcCenters: [],
+  cctvDetails: [],
   vendors: [{
     id: 'vendor-1', zone: 'East 1', vendorName: 'Test Vendor',
     createdBy: 'user-1', createdAt: '2026-01-01', updatedAt: '2026-01-01',

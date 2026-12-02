@@ -16,6 +16,7 @@ const initialData: AppData = {
     createdBy: 'user-1', createdAt: '2026-01-01', updatedAt: '2026-01-01',
   }],
   tcCenters: [],
+  cctvDetails: [],
   vendors: [],
   installations: [{
     id: 'installation-1', requirementId: 'requirement-1', installationType: 'Full Vendor',

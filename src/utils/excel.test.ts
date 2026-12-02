@@ -6,6 +6,7 @@ import type {
   InstallationRecord,
   QuoteRevision,
   RequirementMaster,
+  TCCenterCCTVExcelRow,
   User,
   TCCenterMaster,
   VendorMaster,
@@ -13,13 +14,16 @@ import type {
 import {
   exportApprovalsToExcel,
   createInstallationTemplate,
+  downloadTCCenterCCTVTemplate,
   downloadTemplate,
+  exportTCCenterCCTVDataToExcel,
   exportRecordsToExcel,
   exportRequirementsToExcel,
   exportTCCentersToExcel,
   exportVendorsToExcel,
   parseBulkInstallationFile,
   parseRequirementFile,
+  parseTCCenterCCTVFile,
   parseTCCenterFile,
 } from './excel';
 
@@ -229,6 +233,92 @@ describe('TC Center Excel tools', () => {
       tcType: 'College',
       tcName: 'Central Test Center',
       tcStatus: 'Not in Use',
+    }]);
+  });
+});
+
+describe('TC Center CCTV Excel tools', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const headers = [
+    'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'No. of Nodes',
+    'CCTV Setup Type', '# Camera Count', 'Per Camera per hrs requirement (in MB)',
+  ];
+  const row: TCCenterCCTVExcelRow = {
+    zone: 'North 1',
+    state: 'Delhi',
+    city: 'New Delhi',
+    tcCode: 'TC-1001',
+    tcType: 'College',
+    tcName: 'Central Test Center',
+    nodes: 2,
+    cctvSetupType: 'IP CCTV',
+    cameraCount: 24,
+    perCameraPerHourRequirementMb: 3.5,
+  };
+
+  it('creates a prefilled CCTV Details template with all upload columns', () => {
+    const writeFile = vi.spyOn(XLSX, 'writeFile').mockImplementation(() => undefined);
+
+    downloadTCCenterCCTVTemplate([row]);
+
+    const workbook = writeFile.mock.calls[0][0];
+    expect(readHeaders(workbook, 'Template')).toEqual(headers);
+    expect(readRows(workbook, 'Template')[0]).toMatchObject({
+      'Zone': 'North 1',
+      'TC Code': 'TC-1001',
+      'No. of Nodes': 2,
+      'CCTV Setup Type': 'IP CCTV',
+      '# Camera Count': 24,
+      'Per Camera per hrs requirement (in MB)': 3.5,
+    });
+  });
+
+  it('exports CCTV Details data using the matching upload columns', () => {
+    const writeFile = vi.spyOn(XLSX, 'writeFile').mockImplementation(() => undefined);
+
+    exportTCCenterCCTVDataToExcel([row]);
+
+    const workbook = writeFile.mock.calls[0][0];
+    expect(readHeaders(workbook, 'CCTV Details')).toEqual(headers);
+    expect(readRows(workbook, 'CCTV Details')[0]).toMatchObject({
+      'Zone': 'North 1',
+      'State': 'Delhi',
+      'City': 'New Delhi',
+      'TC Code': 'TC-1001',
+      'TC Type': 'College',
+      'TC Name': 'Central Test Center',
+      'No. of Nodes': 2,
+      'CCTV Setup Type': 'IP CCTV',
+      '# Camera Count': 24,
+      'Per Camera per hrs requirement (in MB)': 3.5,
+    });
+  });
+
+  it('parses all CCTV Details upload columns', async () => {
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, [
+      'North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center', 2, 'IP CCTV', 24, 3.5,
+    ]]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'CCTV Details');
+    const output = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
+    const buffer = new ArrayBuffer(output.byteLength);
+    new Uint8Array(buffer).set(new Uint8Array(output));
+    const file = new File([buffer], 'cctv-details.xlsx');
+
+    await expect(parseTCCenterCCTVFile(file)).resolves.toMatchObject([{
+      zone: 'North 1',
+      state: 'Delhi',
+      city: 'New Delhi',
+      tcCode: 'TC-1001',
+      tcType: 'College',
+      tcName: 'Central Test Center',
+      nodes: '2',
+      cctvSetupType: 'IP CCTV',
+      cameraCount: '24',
+      perCameraPerHourRequirementMb: '3.5',
     }]);
   });
 });

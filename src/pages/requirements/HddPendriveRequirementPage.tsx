@@ -7,12 +7,42 @@ import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/FormFields';
 import { SortableTable } from '../../components/ui/SortableTable';
 import { TablePagination } from '../../components/ui/TablePagination';
-import { downloadTemplate, exportTCCentersToExcel, parseTCCenterFile } from '../../utils/excel';
-import { TC_CENTER_STATUSES, type TCCenterMaster, type TCCenterStatus } from '../../types';
+import {
+  downloadTCCenterCCTVTemplate,
+  downloadTemplate,
+  exportTCCenterCCTVDataToExcel,
+  exportTCCentersToExcel,
+  parseTCCenterCCTVFile,
+  parseTCCenterFile,
+  type TCCenterCCTVImportRow,
+} from '../../utils/excel';
+import {
+  TC_CENTER_STATUSES,
+  type TCCenterCCTVDetail,
+  type TCCenterCCTVExcelRow,
+  type TCCenterMaster,
+  type TCCenterStatus,
+} from '../../types';
 import { Download, Upload } from 'lucide-react';
 import { hddPendriveTabs } from './hddPendriveTabs';
 
 const PAGE_SIZE = 10;
+
+interface TCCenterFilters {
+  zone: string;
+  state: string;
+  city: string;
+  tcType: string;
+  tcStatus: string;
+}
+
+const FILTER_DEPENDENTS: Record<keyof TCCenterFilters, Array<keyof TCCenterFilters>> = {
+  zone: ['state', 'city', 'tcType', 'tcStatus'],
+  state: ['city', 'tcType', 'tcStatus'],
+  city: ['tcType', 'tcStatus'],
+  tcType: ['tcStatus'],
+  tcStatus: [],
+};
 
 interface TCCenterPreview extends Omit<Partial<TCCenterMaster>, 'tcStatus'> {
   tcStatus?: string;
@@ -24,6 +54,21 @@ type ValidTCCenterPreview = TCCenterPreview & Required<Pick<
   TCCenterMaster,
   'zone' | 'state' | 'city' | 'tcCode' | 'tcType' | 'tcName' | 'tcStatus'
 >>;
+
+interface TCCenterCCTVPreview extends TCCenterCCTVImportRow {
+  zone: string;
+  state: string;
+  city: string;
+  tcCode: string;
+  tcType: string;
+  tcName: string;
+  nodes: string;
+  cctvSetupType: string;
+  cameraCount: string;
+  perCameraPerHourRequirementMb: string;
+  status: 'NEW' | 'UPDATE' | 'ERROR';
+  error?: string;
+}
 
 function isValidTCCenterStatus(value: string): value is TCCenterStatus {
   return TC_CENTER_STATUSES.some(status => status === value);
@@ -37,13 +82,28 @@ function isValidTCCenterPreview(row: TCCenterPreview): row is ValidTCCenterPrevi
     isValidTCCenterStatus(row.tcStatus);
 }
 
+function parseNonNegativeNumber(value: string, integer: boolean): number | undefined {
+  if (!value.trim()) return undefined;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0 || (integer && !Number.isInteger(parsed))) return undefined;
+  return parsed;
+}
+
 export default function HddPendriveRequirementPage() {
   const { pathname } = useLocation();
   const { data, updateData, addAuditLog, currentUser, can } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cctvFileInputRef = useRef<HTMLInputElement>(null);
   const [activeSearch, setActiveSearch] = useState('');
-  const [filters, setFilters] = useState({ zone: '', state: '', city: '', tcType: '', tcStatus: '' });
+  const [filters, setFilters] = useState<TCCenterFilters>({
+    zone: '',
+    state: '',
+    city: '',
+    tcType: '',
+    tcStatus: '',
+  });
   const [preview, setPreview] = useState<TCCenterPreview[] | null>(null);
+  const [cctvPreview, setCctvPreview] = useState<TCCenterCCTVPreview[] | null>(null);
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
   const [page, setPage] = useState(1);
   const activeTab = hddPendriveTabs.find(tab => pathname.endsWith(`/${tab.slug}`));
@@ -54,12 +114,16 @@ export default function HddPendriveRequirementPage() {
 
   const getFilterOptions = (values: string[]) =>
     [...new Set(values)].sort((left, right) => left.localeCompare(right)).map(value => ({ value, label: value }));
+  const centersInSelectedZone = data.tcCenters.filter(center => !filters.zone || center.zone === filters.zone);
+  const centersInSelectedState = centersInSelectedZone.filter(center => !filters.state || center.state === filters.state);
+  const centersInSelectedCity = centersInSelectedState.filter(center => !filters.city || center.city === filters.city);
+  const centersInSelectedType = centersInSelectedCity.filter(center => !filters.tcType || center.tcType === filters.tcType);
   const filterOptions = {
     zone: getFilterOptions(data.tcCenters.map(center => center.zone)),
-    state: getFilterOptions(data.tcCenters.map(center => center.state)),
-    city: getFilterOptions(data.tcCenters.map(center => center.city)),
-    tcType: getFilterOptions(data.tcCenters.map(center => center.tcType)),
-    tcStatus: getFilterOptions(data.tcCenters.map(center => center.tcStatus)),
+    state: getFilterOptions(centersInSelectedZone.map(center => center.state)),
+    city: getFilterOptions(centersInSelectedState.map(center => center.city)),
+    tcType: getFilterOptions(centersInSelectedCity.map(center => center.tcType)),
+    tcStatus: getFilterOptions(centersInSelectedType.map(center => center.tcStatus)),
   };
   const visibleCenters = data.tcCenters.filter(center =>
     (!filters.zone || center.zone === filters.zone) &&
@@ -75,8 +139,15 @@ export default function HddPendriveRequirementPage() {
   const pageCount = Math.max(1, Math.ceil(visibleCenters.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageRows = visibleCenters.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const updateFilter = (key: keyof typeof filters, value: string) => {
-    setFilters(previous => ({ ...previous, [key]: value }));
+  const updateFilter = (key: keyof TCCenterFilters, value: string) => {
+    setFilters(previous => {
+      if (previous[key] === value) return previous;
+      const next = { ...previous, [key]: value };
+      FILTER_DEPENDENTS[key].forEach(dependent => {
+        next[dependent] = '';
+      });
+      return next;
+    });
     setPage(1);
   };
 
@@ -136,6 +207,140 @@ export default function HddPendriveRequirementPage() {
     } finally {
       event.target.value = '';
     }
+  };
+
+  const activeCenters = data.tcCenters.filter(center => center.tcStatus === 'Active');
+  const cctvRows: TCCenterCCTVExcelRow[] = activeCenters.map(center => {
+    const detail = data.cctvDetails.find(item =>
+      item.tcCode.trim().toLocaleLowerCase() === center.tcCode.trim().toLocaleLowerCase()
+    );
+    return {
+      zone: center.zone,
+      state: center.state,
+      city: center.city,
+      tcCode: center.tcCode,
+      tcType: center.tcType,
+      tcName: center.tcName,
+      nodes: detail?.nodes ?? '',
+      cctvSetupType: detail?.cctvSetupType ?? '',
+      cameraCount: detail?.cameraCount ?? '',
+      perCameraPerHourRequirementMb: detail?.perCameraPerHourRequirementMb ?? '',
+    };
+  });
+
+  const handleCCTVFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setCctvPreview(null);
+    try {
+      const rows = await parseTCCenterCCTVFile(file);
+      if (rows.length === 0) {
+        setAlert({ type: 'error', msg: 'The selected file contains no CCTV Details rows.' });
+        return;
+      }
+
+      const importedCodes = new Set<string>();
+      const previewRows = rows.map(row => {
+        const normalized = {
+          zone: row.zone?.trim() || '',
+          state: row.state?.trim() || '',
+          city: row.city?.trim() || '',
+          tcCode: row.tcCode?.trim() || '',
+          tcType: row.tcType?.trim() || '',
+          tcName: row.tcName?.trim() || '',
+          nodes: row.nodes?.trim() || '',
+          cctvSetupType: row.cctvSetupType?.trim() || '',
+          cameraCount: row.cameraCount?.trim() || '',
+          perCameraPerHourRequirementMb: row.perCameraPerHourRequirementMb?.trim() || '',
+        };
+        const codeKey = normalized.tcCode.toLocaleLowerCase();
+        const duplicate = Boolean(codeKey && importedCodes.has(codeKey));
+        if (codeKey) importedCodes.add(codeKey);
+        const errorRow = (error: string): TCCenterCCTVPreview => ({
+          ...normalized,
+          status: 'ERROR',
+          error,
+        });
+        if (duplicate) return errorRow('TC Code appears more than once in the upload file');
+        if (Object.values(normalized).some(value => !value)) {
+          return errorRow('All TC identity and CCTV Details fields are required');
+        }
+
+        const center = activeCenters.find(item =>
+          item.tcCode.trim().toLocaleLowerCase() === codeKey
+        );
+        if (!center) return errorRow('TC Code is not an active TC Center');
+        const identityMatches = [
+          [normalized.zone, center.zone],
+          [normalized.state, center.state],
+          [normalized.city, center.city],
+          [normalized.tcType, center.tcType],
+          [normalized.tcName, center.tcName],
+        ].every(([uploaded, master]) =>
+          uploaded.trim().toLocaleLowerCase() === master.trim().toLocaleLowerCase()
+        );
+        if (!identityMatches) {
+          return errorRow('TC identity details must match the active TC Center master');
+        }
+        const nodes = parseNonNegativeNumber(normalized.nodes, true);
+        const cameraCount = parseNonNegativeNumber(normalized.cameraCount, true);
+        const perCameraRequirement = parseNonNegativeNumber(normalized.perCameraPerHourRequirementMb, false);
+        if (nodes === undefined || cameraCount === undefined || perCameraRequirement === undefined) {
+          return errorRow('Nodes and camera count must be whole numbers; per-camera requirement must be a non-negative number');
+        }
+
+        const existing = data.cctvDetails.find(item =>
+          item.tcCode.trim().toLocaleLowerCase() === codeKey
+        );
+        return { ...normalized, status: existing ? 'UPDATE' as const : 'NEW' as const };
+      });
+      setCctvPreview(previewRows);
+    } catch {
+      setAlert({ type: 'error', msg: 'Failed to read the file. Please use the CCTV Details template.' });
+    } finally {
+      event.target.value = '';
+    }
+  };
+
+  const confirmCCTVImport = () => {
+    if (!cctvPreview) return;
+    if (!currentUser) {
+      setAlert({ type: 'error', msg: 'Your session has expired. Sign in again before importing CCTV Details.' });
+      return;
+    }
+    const importedDetails: TCCenterCCTVDetail[] = cctvPreview
+      .filter(row => row.status !== 'ERROR')
+      .map(row => {
+        const existing = data.cctvDetails.find(item =>
+          item.tcCode.trim().toLocaleLowerCase() === row.tcCode.toLocaleLowerCase()
+        );
+        const now = new Date().toISOString();
+        return {
+          id: existing?.id || uuidv4(),
+          tcCode: row.tcCode,
+          nodes: Number(row.nodes),
+          cctvSetupType: row.cctvSetupType,
+          cameraCount: Number(row.cameraCount),
+          perCameraPerHourRequirementMb: Number(row.perCameraPerHourRequirementMb),
+          createdBy: existing?.createdBy || currentUser.id,
+          createdAt: existing?.createdAt || now,
+          updatedAt: now,
+        };
+      });
+
+    updateData(previous => {
+      const importedById = new Map(importedDetails.map(detail => [detail.id, detail]));
+      const cctvDetails = previous.cctvDetails.map(detail => importedById.get(detail.id) || detail);
+      const existingIds = new Set(previous.cctvDetails.map(detail => detail.id));
+      cctvDetails.push(...importedDetails.filter(detail => !existingIds.has(detail.id)));
+      return { ...previous, cctvDetails };
+    });
+    importedDetails.forEach(detail => {
+      const before = data.cctvDetails.find(existing => existing.id === detail.id);
+      addAuditLog('IMPORT', 'TCCenterCCTVDetail', detail.id, before, detail);
+    });
+    setAlert({ type: 'success', msg: `Imported ${importedDetails.length} CCTV Details records.` });
+    setCctvPreview(null);
   };
 
   const confirmImport = () => {
@@ -350,6 +555,126 @@ export default function HddPendriveRequirementPage() {
               </SortableTable>
             </div>
             <TablePagination page={currentPage} pageSize={PAGE_SIZE} totalItems={visibleCenters.length} onPageChange={setPage} />
+          </div>
+        </section>
+      ) : activeTab.slug === 'cctv-details' ? (
+        <section
+          id="hdd-requirement-tab-panel"
+          role="tabpanel"
+          aria-labelledby={`hdd-requirement-tab-${activeTab.slug}`}
+        >
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">HDD/Pen Drive Requirement</p>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">CCTV Details</h1>
+              <p className="mt-1 text-sm text-slate-500">Showing active TC Centers only.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => downloadTCCenterCCTVTemplate(cctvRows)}>
+                <Download size={14} /> Template
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => exportTCCenterCCTVDataToExcel(cctvRows)}>
+                <Download size={14} /> Excel ({cctvRows.length})
+              </Button>
+              {can('upload_requirements') && (
+                <>
+                  <Button variant="secondary" size="sm" onClick={() => cctvFileInputRef.current?.click()}>
+                    <Upload size={14} /> Upload
+                  </Button>
+                  <input
+                    ref={cctvFileInputRef}
+                    type="file"
+                    accept=".xlsx,.csv"
+                    className="hidden"
+                    onChange={handleCCTVFileUpload}
+                  />
+                </>
+              )}
+            </div>
+          </div>
+
+          {alert && <div className="mb-4"><Alert type={alert.type} onClose={() => setAlert(null)}>{alert.msg}</Alert></div>}
+
+          {cctvPreview && (
+            <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <h2 className="mb-2 font-semibold text-slate-900">Import Preview</h2>
+              <div className="mb-3 flex flex-wrap gap-4 text-sm">
+                <span>Total: {cctvPreview.length}</span>
+                <span className="text-green-700">New: {cctvPreview.filter(row => row.status === 'NEW').length}</span>
+                <span className="text-blue-700">Update: {cctvPreview.filter(row => row.status === 'UPDATE').length}</span>
+                <span className="text-red-700">Errors: {cctvPreview.filter(row => row.status === 'ERROR').length}</span>
+              </div>
+              <div className="max-h-64 overflow-x-auto">
+                <SortableTable className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-gray-50">
+                      {['Status', 'TC Code', 'No. of Nodes', 'CCTV Setup Type', '# Camera Count', 'Per Camera per hrs requirement (in MB)', 'Error'].map(heading => (
+                        <th key={heading} className="px-2 py-1 text-left font-medium text-gray-600">{heading}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cctvPreview.map((row, index) => (
+                      <tr key={`${row.tcCode}-${index}`} className="border-t">
+                        <td className="px-2 py-1">
+                          <Badge variant={row.status === 'NEW' ? 'success' : row.status === 'UPDATE' ? 'info' : 'error'}>{row.status}</Badge>
+                        </td>
+                        <td className="px-2 py-1 font-mono">{row.tcCode}</td>
+                        <td className="px-2 py-1">{row.nodes}</td>
+                        <td className="px-2 py-1">{row.cctvSetupType}</td>
+                        <td className="px-2 py-1">{row.cameraCount}</td>
+                        <td className="px-2 py-1">{row.perCameraPerHourRequirementMb}</td>
+                        <td className="px-2 py-1 text-red-600">{row.error}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </SortableTable>
+              </div>
+              <div className="mt-3 flex gap-2">
+                <Button size="sm" onClick={confirmCCTVImport} disabled={cctvPreview.every(row => row.status === 'ERROR')}>
+                  Confirm Import
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => setCctvPreview(null)}>Cancel</Button>
+              </div>
+            </div>
+          )}
+
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-x-auto">
+              <SortableTable className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-gray-50">
+                    {['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'No. of Nodes', 'CCTV Setup Type', '# Camera Count', 'Per Camera per hrs requirement (in MB)'].map(heading => (
+                      <th key={heading} className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {cctvRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={10} className="px-4 py-8 text-center text-gray-400">
+                        No active TC Centers available.
+                      </td>
+                    </tr>
+                  ) : cctvRows.map(row => (
+                    <tr key={row.tcCode} className="border-t hover:bg-gray-50">
+                      <td className="px-4 py-3">{row.zone}</td>
+                      <td className="px-4 py-3">{row.state}</td>
+                      <td className="px-4 py-3">{row.city}</td>
+                      <td className="px-4 py-3 font-mono text-xs">{row.tcCode}</td>
+                      <td className="px-4 py-3">{row.tcType}</td>
+                      <td className="px-4 py-3">{row.tcName}</td>
+                      <td className="px-4 py-3">{row.nodes === '' ? '—' : row.nodes}</td>
+                      <td className="px-4 py-3">{row.cctvSetupType || '—'}</td>
+                      <td className="px-4 py-3">{row.cameraCount === '' ? '—' : row.cameraCount}</td>
+                      <td className="px-4 py-3">{row.perCameraPerHourRequirementMb === '' ? '—' : row.perCameraPerHourRequirementMb}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </SortableTable>
+            </div>
           </div>
         </section>
       ) : (

@@ -12,6 +12,7 @@ const initialData: AppData = {
   users: [],
   requirements: [],
   tcCenters: [],
+  cctvDetails: [],
   vendors: [],
   installations: [],
   examDates: [],
