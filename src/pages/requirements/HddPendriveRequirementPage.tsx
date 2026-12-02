@@ -27,6 +27,7 @@ import { Download, Upload } from 'lucide-react';
 import { hddPendriveTabs } from './hddPendriveTabs';
 
 const PAGE_SIZE = 10;
+const EMPTY_CCTV_FILTER_VALUE = '__empty__';
 
 const CCTV_DETAIL_COLUMNS: Array<{ key: keyof TCCenterCCTVExcelRow; label: string }> = [
   { key: 'zone', label: 'Zone' },
@@ -120,6 +121,7 @@ export default function HddPendriveRequirementPage() {
     cameraCount: '',
     perCameraPerHourRequirementMb: '',
   });
+  const [cctvPage, setCctvPage] = useState(1);
   const [filters, setFilters] = useState<TCCenterFilters>({
     zone: '',
     state: '',
@@ -252,15 +254,46 @@ export default function HddPendriveRequirementPage() {
       perCameraPerHourRequirementMb: detail?.perCameraPerHourRequirementMb ?? '',
     };
   });
-  const filteredCctvRows = cctvRows.filter(row =>
-    CCTV_DETAIL_COLUMNS.every(({ key }) => {
-      const filterValue = cctvColumnFilters[key].trim().toLocaleLowerCase();
-      return !filterValue || String(row[key]).toLocaleLowerCase().includes(filterValue);
-    })
-  );
   const updateCCTVColumnFilter = (key: keyof TCCenterCCTVExcelRow, value: string) => {
-    setCctvColumnFilters(previous => ({ ...previous, [key]: value }));
+    const columnIndex = CCTV_DETAIL_COLUMNS.findIndex(column => column.key === key);
+    setCctvColumnFilters(previous => {
+      if (previous[key] === value) return previous;
+      const next = { ...previous, [key]: value };
+      CCTV_DETAIL_COLUMNS.slice(columnIndex + 1).forEach(column => {
+        next[column.key] = '';
+      });
+      return next;
+    });
+    setCctvPage(1);
   };
+  const rowMatchesFilter = (row: TCCenterCCTVExcelRow, key: keyof TCCenterCCTVExcelRow) => {
+    const selected = cctvColumnFilters[key];
+    if (!selected) return true;
+    const value = String(row[key]);
+    return selected === EMPTY_CCTV_FILTER_VALUE ? value === '' : value === selected;
+  };
+  const filteredCctvRows = cctvRows.filter(row =>
+    CCTV_DETAIL_COLUMNS.every(({ key }) => rowMatchesFilter(row, key))
+  );
+  const getCCTVColumnOptions = (key: keyof TCCenterCCTVExcelRow) => {
+    const columnIndex = CCTV_DETAIL_COLUMNS.findIndex(column => column.key === key);
+    const relevantRows = cctvRows.filter(row =>
+      CCTV_DETAIL_COLUMNS.slice(0, columnIndex).every(column => rowMatchesFilter(row, column.key))
+    );
+    const values = [...new Set(relevantRows.map(row => String(row[key])))];
+    return values
+      .sort((left, right) => left.localeCompare(right))
+      .map(value => ({
+        value: value || EMPTY_CCTV_FILTER_VALUE,
+        label: value || '(Blank)',
+      }));
+  };
+  const cctvPageCount = Math.max(1, Math.ceil(filteredCctvRows.length / PAGE_SIZE));
+  const currentCCTVPage = Math.min(cctvPage, cctvPageCount);
+  const cctvPageRows = filteredCctvRows.slice(
+    (currentCCTVPage - 1) * PAGE_SIZE,
+    currentCCTVPage * PAGE_SIZE
+  );
 
   const handleCCTVFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -687,11 +720,12 @@ export default function HddPendriveRequirementPage() {
                   <tr className="border-b bg-white">
                     {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
                       <th key={key} className="px-2 py-2">
-                        <Input
+                        <Select
                           aria-label={`Filter ${label}`}
-                          placeholder="Filter..."
                           value={cctvColumnFilters[key]}
                           onChange={event => updateCCTVColumnFilter(key, event.target.value)}
+                          options={getCCTVColumnOptions(key)}
+                          placeholder={`All ${label}`}
                           className="min-w-[7rem] px-2 py-1 text-xs"
                         />
                       </th>
@@ -705,7 +739,7 @@ export default function HddPendriveRequirementPage() {
                         {cctvRows.length === 0 ? 'No active TC Centers available.' : 'No CCTV Details match the filters.'}
                       </td>
                     </tr>
-                  ) : filteredCctvRows.map(row => (
+                  ) : cctvPageRows.map(row => (
                     <tr key={row.tcCode} className="border-t hover:bg-gray-50">
                       <td className="px-4 py-3">{row.zone}</td>
                       <td className="px-4 py-3">{row.state}</td>
@@ -722,6 +756,12 @@ export default function HddPendriveRequirementPage() {
                 </tbody>
               </SortableTable>
             </div>
+            <TablePagination
+              page={currentCCTVPage}
+              pageSize={PAGE_SIZE}
+              totalItems={filteredCctvRows.length}
+              onPageChange={setCctvPage}
+            />
           </div>
         </section>
       ) : (

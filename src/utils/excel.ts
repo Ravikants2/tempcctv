@@ -68,7 +68,7 @@ function downloadWorkbookBytes(bytes: Uint8Array, filename: string): void {
 }
 
 function trimTCCode(value: string): string {
-  return value.replace(/^[\s\u200B\u2060\uFEFF]+|[\s\u200B\u2060\uFEFF]+$/g, '');
+  return value.replace(/^[\s\p{Cf}]+|[\s\p{Cf}]+$/gu, '');
 }
 
 export function createInstallationTemplate(

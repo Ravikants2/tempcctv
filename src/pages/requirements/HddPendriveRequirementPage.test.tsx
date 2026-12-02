@@ -159,10 +159,10 @@ describe('HddPendriveRequirementPage', () => {
     });
     renderPage('/hdd-pendrive-requirement/cctv-details');
 
-    expect(screen.getByText('Old Center Name')).toBeInTheDocument();
-    expect(screen.queryByText('Inactive Center')).not.toBeInTheDocument();
-    expect(screen.getByText('IP CCTV')).toBeInTheDocument();
-    expect(screen.getByText('3.5')).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Old Center Name' })).toBeInTheDocument();
+    expect(screen.queryByRole('cell', { name: 'Inactive Center' })).not.toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'IP CCTV' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: '3.5' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'No. of Nodes' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'CCTV Setup Type' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: '# Camera Count' })).toBeInTheDocument();
@@ -220,14 +220,39 @@ describe('HddPendriveRequirementPage', () => {
       'Per Camera per hrs requirement (in MB)': '3.5',
     };
     Object.entries(filterValues).forEach(([label, value]) => {
-      fireEvent.change(screen.getByRole('textbox', { name: `Filter ${label}` }), {
+      fireEvent.change(screen.getByRole('combobox', { name: `Filter ${label}` }), {
         target: { value },
       });
     });
 
-    expect(screen.getByText('Old Center Name')).toBeInTheDocument();
-    expect(screen.queryByText('South Center')).not.toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Old Center Name' })).toBeInTheDocument();
+    expect(screen.queryByRole('cell', { name: 'South Center' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Excel (1)' })).toBeInTheDocument();
+  });
+
+  it('shows ten CCTV Details per page and paginates the remaining records', () => {
+    mockData.tcCenters.push(...Array.from({ length: 10 }, (_, index) => ({
+      id: `tc-center-page-${index}`,
+      zone: 'South 1',
+      state: 'Karnataka',
+      city: 'Bengaluru',
+      tcCode: `TC-${2000 + index}`,
+      tcType: 'School',
+      tcName: `Pagination Center ${index + 1}`,
+      tcStatus: 'Active' as const,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    })));
+    renderPage('/hdd-pendrive-requirement/cctv-details');
+
+    expect(screen.getByText('Showing 1–10 of 11')).toBeInTheDocument();
+    expect(screen.queryByRole('cell', { name: 'Pagination Center 10' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+
+    expect(screen.getByRole('cell', { name: 'Pagination Center 10' })).toBeInTheDocument();
+    expect(screen.getByText('Showing 11–11 of 11')).toBeInTheDocument();
   });
 
   it('imports CCTV Details for an active TC Code', async () => {
