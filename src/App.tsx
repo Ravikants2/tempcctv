@@ -24,6 +24,7 @@ import InstallationStatusPage from './pages/installations/InstallationStatusPage
 import PostExamObservationPage from './pages/observations/PostExamObservationPage';
 import ReportsPage from './pages/reports/ReportsPage';
 import HddPendriveRequirementPage from './pages/requirements/HddPendriveRequirementPage';
+import { hddPendriveTabs } from './pages/requirements/hddPendriveTabs';
 
 function WorkspaceLoading() {
   return (
@@ -46,12 +47,13 @@ function WorkspaceLoading() {
   );
 }
 
-function ProtectedRoute({ children, viewerAllowed = false, zonalAllowed = false, approvalAllowed = false, permission }: {
+function ProtectedRoute({ children, viewerAllowed = false, zonalAllowed = false, approvalAllowed = false, permission, permissions }: {
   children: React.ReactNode;
   viewerAllowed?: boolean;
   zonalAllowed?: boolean;
   approvalAllowed?: boolean;
   permission?: string;
+  permissions?: string[];
 }) {
   const { currentUser, syncStatus, can } = useAuth();
   if (syncStatus === 'loading') return <WorkspaceLoading />;
@@ -68,7 +70,8 @@ function ProtectedRoute({ children, viewerAllowed = false, zonalAllowed = false,
   if (approvalAllowed && !can('view_approvals')) {
     return <Navigate to="/dashboard/executive" replace />;
   }
-  if (permission && !can(permission)) {
+  const hasPermission = permission ? can(permission) : permissions ? permissions.some(can) : true;
+  if (!hasPermission) {
     return (
       <Layout>
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900" role="alert">
@@ -85,6 +88,7 @@ function AppRoutes() {
 
   if (syncStatus === 'loading') return <WorkspaceLoading />;
 
+  const accessibleHddTab = hddPendriveTabs.find(tab => can(tab.permission));
   const landingPath = currentUser
     ? [
         ['/dashboard/executive', 'page:dashboard.executive'],
@@ -97,7 +101,10 @@ function AppRoutes() {
         ['/workorders', 'page:workorders'],
         ['/installation-status', 'page:installation-status'],
         ['/vendors', 'page:vendors'],
-      ].find(([, permission]) => can(permission))?.[0] || '/requirements'
+      ].find(([, permission]) => can(permission))?.[0] ||
+      (accessibleHddTab
+        ? `/hdd-pendrive-requirement/${accessibleHddTab.slug}`
+        : '/requirements')
     : '/login';
 
   return (
@@ -117,7 +124,7 @@ function AppRoutes() {
       <Route path="/approvals"            element={<ProtectedRoute approvalAllowed permission="page:approvals"><ApprovalsPage /></ProtectedRoute>} />
       <Route path="/post-exam-observations" element={<ProtectedRoute permission="page:post-exam-observations"><PostExamObservationPage /></ProtectedRoute>} />
       <Route path="/reports" element={<ProtectedRoute viewerAllowed zonalAllowed permission="page:reports"><ReportsPage /></ProtectedRoute>} />
-      <Route path="/hdd-pendrive-requirement/*" element={<ProtectedRoute viewerAllowed zonalAllowed><HddPendriveRequirementPage /></ProtectedRoute>} />
+      <Route path="/hdd-pendrive-requirement/*" element={<ProtectedRoute viewerAllowed zonalAllowed permissions={hddPendriveTabs.map(tab => tab.permission)}><HddPendriveRequirementPage /></ProtectedRoute>} />
       <Route path="/users"                element={<ProtectedRoute permission="manage_users"><UserManagementPage /></ProtectedRoute>} />
       <Route path="/approval-alert-criteria" element={<ProtectedRoute permission="manage_users"><ApprovalAlertCriteriaPage /></ProtectedRoute>} />
       <Route path="/installation/new"     element={<ProtectedRoute zonalAllowed permission="records:create"><InstallationFormPage /></ProtectedRoute>} />

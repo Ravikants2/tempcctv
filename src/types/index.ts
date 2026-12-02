@@ -80,6 +80,10 @@ export interface TCCenterCCTVDetail {
   cctvSetupType: string;
   cameraCount: number;
   perCameraPerHourRequirementMb: number;
+  approvalStatus: ApprovalStatus;
+  approvalRemarks?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
   createdBy: string;
   createdAt: string;
   updatedAt: string;

@@ -16,8 +16,15 @@ vi.mock('../../utils/excel', async importOriginal => {
 describe('HddPendriveRequirementPage', () => {
   let mockData: AppData;
   let updatedData: AppData | undefined;
+  let allowedPermissions: string[];
 
   beforeEach(() => {
+    allowedPermissions = [
+      'upload_requirements',
+      'hdd:tc-centers:view', 'hdd:tc-centers:upload',
+      'hdd:cctv-details:view', 'hdd:cctv-details:upload',
+      'hdd:approval:view', 'hdd:master-data:view',
+    ];
     mockData = {
       ...getInitialData(),
       tcCenters: [{
@@ -69,7 +76,7 @@ describe('HddPendriveRequirementPage', () => {
         updatedData = updater(mockData);
       }),
       addAuditLog: vi.fn(),
-      can: permission => permission === 'upload_requirements',
+      can: permission => allowedPermissions.includes(permission),
       reloadFromGitHub: async () => undefined,
     });
   });
@@ -92,6 +99,14 @@ describe('HddPendriveRequirementPage', () => {
     renderPage('/hdd-pendrive-requirement/cctv-details');
 
     expect(screen.getByRole('heading', { name: 'CCTV Details' })).toBeInTheDocument();
+  });
+
+  it('redirects users to their first permitted sub-tab', async () => {
+    allowedPermissions = ['hdd:cctv-details:view'];
+
+    renderPage('/hdd-pendrive-requirement/tc-center-details');
+
+    expect(await screen.findByRole('heading', { name: 'CCTV Details' })).toBeInTheDocument();
   });
 
   it('cascades TC Center filter options by zone, state, city, and TC Type', () => {
@@ -153,6 +168,7 @@ describe('HddPendriveRequirementPage', () => {
       cctvSetupType: 'IP CCTV',
       cameraCount: 24,
       perCameraPerHourRequirementMb: 3.5,
+      approvalStatus: 'pending',
       createdBy: 'admin',
       createdAt: '2026-01-01',
       updatedAt: '2026-01-01',
@@ -177,6 +193,7 @@ describe('HddPendriveRequirementPage', () => {
       cctvSetupType: 'IP CCTV',
       cameraCount: 24,
       perCameraPerHourRequirementMb: 3.5,
+      approvalStatus: 'pending',
       createdBy: 'admin',
       createdAt: '2026-01-01',
       updatedAt: '2026-01-01',
@@ -201,6 +218,7 @@ describe('HddPendriveRequirementPage', () => {
       cctvSetupType: 'Analog',
       cameraCount: 8,
       perCameraPerHourRequirementMb: 2,
+      approvalStatus: 'pending',
       createdBy: 'admin',
       createdAt: '2026-01-01',
       updatedAt: '2026-01-01',
@@ -283,7 +301,55 @@ describe('HddPendriveRequirementPage', () => {
       cctvSetupType: 'IP CCTV',
       cameraCount: 24,
       perCameraPerHourRequirementMb: 3.5,
+      approvalStatus: 'pending',
     }]);
+  });
+
+  it('resubmits returned CCTV Details as pending and clears prior review metadata', async () => {
+    mockData.cctvDetails = [{
+      id: 'cctv-detail-1',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'IP CCTV',
+      cameraCount: 24,
+      perCameraPerHourRequirementMb: 3.5,
+      approvalStatus: 'returned',
+      approvalRemarks: 'Update the camera count',
+      reviewedBy: 'reviewer',
+      reviewedAt: '2026-01-02T00:00:00.000Z',
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-02',
+    }];
+    vi.mocked(parseTCCenterCCTVFile).mockResolvedValue([{
+      zone: 'North 1',
+      state: 'Delhi',
+      city: 'New Delhi',
+      tcCode: 'TC-1001',
+      tcType: 'College',
+      tcName: 'Old Center Name',
+      nodes: '3',
+      cctvSetupType: 'IP CCTV',
+      cameraCount: '28',
+      perCameraPerHourRequirementMb: '4',
+    }]);
+    const file = new File(['data'], 'cctv-details.xlsx');
+    const { container } = renderPage('/hdd-pendrive-requirement/cctv-details');
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
+
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+    expect(await screen.findByText('UPDATE')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Import' }));
+
+    expect(updatedData?.cctvDetails[0]).toMatchObject({
+      id: 'cctv-detail-1',
+      approvalStatus: 'pending',
+      approvalRemarks: '',
+      reviewedBy: undefined,
+      reviewedAt: undefined,
+      nodes: 3,
+      cameraCount: 28,
+    });
   });
 
   it('rejects CCTV uploads for inactive TC Codes', async () => {

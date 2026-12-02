@@ -1,0 +1,312 @@
+import { useState } from 'react';
+import { CheckCircle2, CornerUpLeft } from 'lucide-react';
+import { Alert, Badge, Modal } from '../../components/ui/index';
+import { Button } from '../../components/ui/Button';
+import { Select, Textarea } from '../../components/ui/FormFields';
+import { TablePagination } from '../../components/ui/TablePagination';
+import { useAuth } from '../../context/AuthContext';
+import {
+  CCTV_DETAIL_COLUMNS,
+  createEmptyCCTVDetailsFilters,
+  filterCCTVDetails,
+  getCCTVDetailsFilterOptions,
+  updateCCTVDetailsFilter,
+} from '../../utils/cctvDetails';
+import type { ApprovalStatus, TCCenterCCTVExcelRow } from '../../types';
+
+const PAGE_SIZE = 10;
+
+const approvalStatusLabels: Record<ApprovalStatus, string> = {
+  pending: 'Pending',
+  approved: 'Approved',
+  returned: 'Sent back',
+};
+
+const approvalStatusVariants: Record<ApprovalStatus, 'warning' | 'success' | 'error'> = {
+  pending: 'warning',
+  approved: 'success',
+  returned: 'error',
+};
+
+export default function HddPendriveApprovalPage() {
+  const { data, updateData, addAuditLog, currentUser, can } = useAuth();
+  const [filters, setFilters] = useState(createEmptyCCTVDetailsFilters);
+  const [statusFilter, setStatusFilter] = useState<ApprovalStatus | ''>('pending');
+  const [page, setPage] = useState(1);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [returnTargetIds, setReturnTargetIds] = useState<string[]>([]);
+  const [returnRemarks, setReturnRemarks] = useState('');
+  const [returnError, setReturnError] = useState('');
+  const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  const centerByCode = new Map(data.tcCenters.map(center => [center.tcCode.trim().toLocaleLowerCase(), center]));
+  const rows = data.cctvDetails
+    .filter(detail => !statusFilter || detail.approvalStatus === statusFilter)
+    .map(detail => {
+      const center = centerByCode.get(detail.tcCode.trim().toLocaleLowerCase());
+      return {
+        id: detail.id,
+        detail,
+        row: {
+          zone: center?.zone || '',
+          state: center?.state || '',
+          city: center?.city || '',
+          tcCode: detail.tcCode,
+          tcType: center?.tcType || '',
+          tcName: center?.tcName || '',
+          nodes: detail.nodes,
+          cctvSetupType: detail.cctvSetupType,
+          cameraCount: detail.cameraCount,
+          perCameraPerHourRequirementMb: detail.perCameraPerHourRequirementMb,
+        } satisfies TCCenterCCTVExcelRow,
+      };
+    })
+    .sort((left, right) => right.detail.createdAt.localeCompare(left.detail.createdAt));
+  const filteredRows = new Set(filterCCTVDetails(rows.map(item => item.row), filters));
+  const matchingRows = rows.filter(({ row }) => filteredRows.has(row));
+  const pageCount = Math.max(1, Math.ceil(matchingRows.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = matchingRows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const canDecide = can('hdd:approval:decide');
+  const hasSelectionColumn = canDecide && statusFilter === 'pending';
+  const pendingPageRows = pageRows.filter(item => item.detail.approvalStatus === 'pending');
+  const selectedPendingIds = selectedIds.filter(id =>
+    matchingRows.some(item => item.id === id && item.detail.approvalStatus === 'pending')
+  );
+
+  const changeFilter = (key: keyof TCCenterCCTVExcelRow, value: string) => {
+    setFilters(previous => updateCCTVDetailsFilter(previous, key, value));
+    setSelectedIds([]);
+    setPage(1);
+  };
+
+  const updateStatusFilter = (value: string) => {
+    setStatusFilter(value as ApprovalStatus | '');
+    setSelectedIds([]);
+    setPage(1);
+  };
+
+  const makeDecision = (ids: string[], status: ApprovalStatus, remarks = '') => {
+    const now = new Date().toISOString();
+    const beforeById = new Map(data.cctvDetails.map(detail => [detail.id, detail]));
+    updateData(previous => ({
+      ...previous,
+      cctvDetails: previous.cctvDetails.map(detail =>
+        ids.includes(detail.id) && detail.approvalStatus === 'pending'
+          ? {
+              ...detail,
+              approvalStatus: status,
+              approvalRemarks: status === 'returned' ? remarks.trim() : '',
+              reviewedBy: currentUser?.id,
+              reviewedAt: now,
+              updatedAt: now,
+            }
+          : detail
+      ),
+    }));
+    ids.forEach(id => {
+      const before = beforeById.get(id);
+      if (!before || before.approvalStatus !== 'pending') return;
+      addAuditLog('UPDATE', 'TCCenterCCTVDetail', id, before, {
+        ...before,
+        approvalStatus: status,
+        approvalRemarks: status === 'returned' ? remarks.trim() : '',
+        reviewedBy: currentUser?.id,
+        reviewedAt: now,
+        updatedAt: now,
+      });
+    });
+    setSelectedIds([]);
+    setAlert({
+      type: 'success',
+      message: `${ids.length} CCTV Details record${ids.length === 1 ? '' : 's'} ${status === 'approved' ? 'approved' : 'sent back'}.`,
+    });
+  };
+
+  const approve = (ids: string[]) => makeDecision(ids, 'approved');
+
+  const openReturnDialog = (ids: string[]) => {
+    setReturnTargetIds(ids);
+    setReturnRemarks('');
+    setReturnError('');
+  };
+
+  const submitReturn = () => {
+    if (!returnRemarks.trim()) {
+      setReturnError('Remarks are required when sending records back.');
+      return;
+    }
+    makeDecision(returnTargetIds, 'returned', returnRemarks);
+    setReturnTargetIds([]);
+    setReturnRemarks('');
+    setReturnError('');
+  };
+
+  const allPendingSelected = pendingPageRows.length > 0 &&
+    pendingPageRows.every(item => selectedPendingIds.includes(item.id));
+
+  return (
+    <section
+      id="hdd-requirement-tab-panel"
+      role="tabpanel"
+      aria-labelledby="hdd-requirement-tab-approval"
+    >
+      <div className="mb-6">
+        <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">HDD/Pen Drive Requirement</p>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Approval</h1>
+        <p className="mt-1 text-sm text-slate-500">Review uploaded CCTV Details and approve them or send them back with remarks.</p>
+      </div>
+
+      {alert && (
+        <div className="mb-4">
+          <Alert type={alert.type} onClose={() => setAlert(null)}>{alert.message}</Alert>
+        </div>
+      )}
+
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Select
+          label="Approval status"
+          value={statusFilter}
+          onChange={event => updateStatusFilter(event.target.value)}
+          options={[
+            { value: 'pending', label: 'Pending' },
+            { value: 'approved', label: 'Approved' },
+            { value: 'returned', label: 'Sent back' },
+          ]}
+          placeholder="All statuses"
+        />
+        {CCTV_DETAIL_COLUMNS.slice(0, 4).map(({ key, label }) => (
+          <Select
+            key={key}
+            label={label}
+            value={filters[key]}
+            onChange={event => changeFilter(key, event.target.value)}
+            options={getCCTVDetailsFilterOptions(rows.map(item => item.row), filters, key)}
+            placeholder={`All ${label}`}
+          />
+        ))}
+        {CCTV_DETAIL_COLUMNS.slice(4).map(({ key, label }) => (
+          <Select
+            key={key}
+            label={label}
+            value={filters[key]}
+            onChange={event => changeFilter(key, event.target.value)}
+            options={getCCTVDetailsFilterOptions(rows.map(item => item.row), filters, key)}
+            placeholder={`All ${label}`}
+          />
+        ))}
+      </div>
+
+      {canDecide && statusFilter === 'pending' && pendingPageRows.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!selectedPendingIds.length}
+            onClick={() => approve(selectedPendingIds)}
+          >
+            <CheckCircle2 size={14} />Approve selected ({selectedPendingIds.length})
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!selectedPendingIds.length}
+            onClick={() => openReturnDialog(selectedPendingIds)}
+          >
+            <CornerUpLeft size={14} />Send back selected
+          </Button>
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <tr>
+              {hasSelectionColumn && (
+                <th scope="col" className="px-3 py-3">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all pending rows on this page"
+                    checked={allPendingSelected}
+                    onChange={event => setSelectedIds(previous => event.target.checked
+                      ? [...new Set([...previous, ...pendingPageRows.map(item => item.id)])]
+                      : previous.filter(id => !pendingPageRows.some(item => item.id === id)))}
+                  />
+                </th>
+              )}
+              {CCTV_DETAIL_COLUMNS.map(column => <th key={column.key} scope="col" className="whitespace-nowrap px-3 py-3">{column.label}</th>)}
+              <th scope="col" className="px-3 py-3">Status</th>
+              <th scope="col" className="px-3 py-3">Remarks</th>
+              {canDecide && <th scope="col" className="px-3 py-3">Actions</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {pageRows.map(({ id, detail, row }) => (
+              <tr key={id} className="text-slate-700">
+                {hasSelectionColumn && (
+                  <td className="px-3 py-3">
+                    {detail.approvalStatus === 'pending' && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${detail.tcCode}`}
+                        checked={selectedPendingIds.includes(id)}
+                        onChange={event => setSelectedIds(previous => event.target.checked
+                          ? [...new Set([...previous, id])]
+                          : previous.filter(selectedId => selectedId !== id))}
+                      />
+                    )}
+                  </td>
+                )}
+                {CCTV_DETAIL_COLUMNS.map(({ key }) => <td key={key} className="whitespace-nowrap px-3 py-3">{row[key]}</td>)}
+                <td className="whitespace-nowrap px-3 py-3">
+                  <Badge variant={approvalStatusVariants[detail.approvalStatus]}>{approvalStatusLabels[detail.approvalStatus]}</Badge>
+                </td>
+                <td className="max-w-xs px-3 py-3">{detail.approvalRemarks || '—'}</td>
+                {canDecide && (
+                  <td className="whitespace-nowrap px-3 py-3">
+                    {detail.approvalStatus === 'pending' && (
+                      <div className="flex gap-2">
+                        <Button variant="primary" size="sm" onClick={() => approve([id])}>Approve</Button>
+                        <Button variant="outline" size="sm" onClick={() => openReturnDialog([id])}>Send back</Button>
+                      </div>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+            {pageRows.length === 0 && (
+              <tr>
+                <td colSpan={CCTV_DETAIL_COLUMNS.length + 2 + Number(hasSelectionColumn) + Number(canDecide)} className="px-4 py-10 text-center text-sm text-slate-500">
+                  No CCTV Details match the selected filters.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+        <TablePagination page={currentPage} pageSize={PAGE_SIZE} totalItems={matchingRows.length} onPageChange={setPage} />
+      </div>
+
+      <Modal
+        open={returnTargetIds.length > 0}
+        onClose={() => setReturnTargetIds([])}
+        title={returnTargetIds.length > 1 ? `Send back ${returnTargetIds.length} records` : 'Send back CCTV Details'}
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600">Provide mandatory remarks explaining what needs to be corrected.</p>
+          <Textarea
+            label="Remarks"
+            value={returnRemarks}
+            onChange={event => setReturnRemarks(event.target.value)}
+            error={returnError}
+            rows={4}
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setReturnTargetIds([])}>Cancel</Button>
+            <Button variant="danger" onClick={submitReturn}>Send back</Button>
+          </div>
+        </div>
+      </Modal>
+    </section>
+  );
+}

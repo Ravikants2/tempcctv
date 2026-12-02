@@ -1,6 +1,6 @@
 export const hddPendriveTabs = [
-  { slug: 'tc-center-details', label: 'TC Center details' },
-  { slug: 'cctv-details', label: 'CCTV Details' },
-  { slug: 'approval', label: 'Approval' },
-  { slug: 'master-data', label: 'Master Data' },
+  { slug: 'tc-center-details', label: 'TC Center details', permission: 'hdd:tc-centers:view' },
+  { slug: 'cctv-details', label: 'CCTV Details', permission: 'hdd:cctv-details:view' },
+  { slug: 'approval', label: 'Approval', permission: 'hdd:approval:view' },
+  { slug: 'master-data', label: 'Master Data', permission: 'hdd:master-data:view' },
 ] as const;

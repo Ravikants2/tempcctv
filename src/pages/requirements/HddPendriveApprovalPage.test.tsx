@@ -1,0 +1,125 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AppData, TCCenterCCTVDetail, TCCenterMaster } from '../../types';
+import { useAuth } from '../../context/AuthContext';
+import { getInitialData } from '../../utils/storage';
+import HddPendriveApprovalPage from './HddPendriveApprovalPage';
+
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+
+const makeCenter = (index: number): TCCenterMaster => ({
+  id: `center-${index}`,
+  zone: index % 2 ? 'North 1' : 'South 1',
+  state: index % 2 ? 'Delhi' : 'Karnataka',
+  city: index % 2 ? 'New Delhi' : 'Bengaluru',
+  tcCode: `TC-${index}`,
+  tcType: 'College',
+  tcName: `Test Center ${index}`,
+  tcStatus: 'Active',
+  createdBy: 'uploader',
+  createdAt: '2026-01-01',
+  updatedAt: '2026-01-01',
+});
+
+const makeDetail = (index: number, approvalStatus: TCCenterCCTVDetail['approvalStatus'] = 'pending'): TCCenterCCTVDetail => ({
+  id: `detail-${index}`,
+  tcCode: `TC-${index}`,
+  nodes: 1,
+  cctvSetupType: 'IP CCTV',
+  cameraCount: 20,
+  perCameraPerHourRequirementMb: 3,
+  approvalStatus,
+  createdBy: 'uploader',
+  createdAt: '2026-01-01',
+  updatedAt: '2026-01-01',
+});
+
+describe('HddPendriveApprovalPage', () => {
+  let mockData: AppData;
+  let updatedData: AppData | undefined;
+  let addAuditLog: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    mockData = {
+      ...getInitialData(),
+      tcCenters: [makeCenter(1), makeCenter(2)],
+      cctvDetails: [makeDetail(1), makeDetail(2)],
+    };
+    updatedData = undefined;
+    addAuditLog = vi.fn();
+    vi.mocked(useAuth).mockReturnValue({
+      currentUser: { id: 'reviewer', name: 'Reviewer', email: 'reviewer@example.com', role: 'super_admin' },
+      data: mockData,
+      syncStatus: 'idle',
+      syncError: '',
+      isApiConfigured: false,
+      login: async () => false,
+      logout: async () => undefined,
+      createUserAccount: async user => user,
+      changeUserPassword: async () => undefined,
+      updateData: vi.fn(updater => {
+        updatedData = updater(mockData);
+        mockData = updatedData;
+      }),
+      addAuditLog,
+      can: permission => permission === 'hdd:approval:view' || permission === 'hdd:approval:decide',
+      reloadFromGitHub: async () => undefined,
+    });
+  });
+
+  it('requires remarks before sending a record back and audits the decision', () => {
+    render(<HddPendriveApprovalPage />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Send back' })[0]);
+    const buttonsWithDialog = screen.getAllByRole('button', { name: 'Send back' });
+    fireEvent.click(buttonsWithDialog[buttonsWithDialog.length - 1]);
+
+    expect(screen.getByText('Remarks are required when sending records back.')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Remarks' }), {
+      target: { value: 'Please correct the camera count.' },
+    });
+    const buttonsWithValidation = screen.getAllByRole('button', { name: 'Send back' });
+    fireEvent.click(buttonsWithValidation[buttonsWithValidation.length - 1]);
+
+    expect(updatedData?.cctvDetails[0]).toMatchObject({
+      approvalStatus: 'returned',
+      approvalRemarks: 'Please correct the camera count.',
+      reviewedBy: 'reviewer',
+    });
+    expect(addAuditLog).toHaveBeenCalledWith(
+      'UPDATE',
+      'TCCenterCCTVDetail',
+      'detail-1',
+      expect.objectContaining({ approvalStatus: 'pending' }),
+      expect.objectContaining({ approvalStatus: 'returned', approvalRemarks: 'Please correct the camera count.' })
+    );
+  });
+
+  it('approves all selected pending records in bulk', () => {
+    render(<HddPendriveApprovalPage />);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all pending rows on this page' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve selected (2)' }));
+
+    expect(updatedData?.cctvDetails.map(detail => detail.approvalStatus)).toEqual(['approved', 'approved']);
+    expect(addAuditLog).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses cascading location filters and ten-row pagination', () => {
+    mockData.tcCenters = Array.from({ length: 11 }, (_, index) => makeCenter(index + 1));
+    mockData.cctvDetails = Array.from({ length: 11 }, (_, index) => makeDetail(index + 1));
+    render(<HddPendriveApprovalPage />);
+
+    expect(screen.getByText('Showing 1–10 of 11')).toBeInTheDocument();
+    const stateFilter = screen.getByRole('combobox', { name: 'State' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Zone' }), { target: { value: 'South 1' } });
+    expect(stateFilter).toHaveValue('');
+    expect(within(stateFilter).getByRole('option', { name: 'Karnataka' })).toBeInTheDocument();
+    expect(within(stateFilter).queryByRole('option', { name: 'Delhi' })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Zone' }), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Showing 11–11 of 11')).toBeInTheDocument();
+  });
+});

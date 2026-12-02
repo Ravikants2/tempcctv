@@ -87,6 +87,20 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       { key: 'workspace:backup', label: 'Download backup', description: 'Download accessible workspace data; restore is Super Admin-only' },
     ],
   },
+  {
+    id: 'hdd-pendrive',
+    label: 'HDD/Pen Drive Requirement',
+    options: [
+      { key: 'hdd:tc-centers:view', label: 'TC Center Details', description: 'View TC Center locations and statuses' },
+      { key: 'hdd:tc-centers:upload', label: 'Upload TC Center Details', description: 'Import or update TC Center records' },
+      { key: 'hdd:cctv-details:view', label: 'CCTV Details', description: 'View active TC Center CCTV requirements' },
+      { key: 'hdd:cctv-details:upload', label: 'Upload CCTV Details', description: 'Import or resubmit CCTV details for active centers' },
+      { key: 'hdd:approval:view', label: 'Approval queue', description: 'View pending CCTV detail approvals' },
+      { key: 'hdd:approval:decide', label: 'Approve or send back CCTV details', description: 'Make individual or bulk approval decisions' },
+      { key: 'hdd:master-data:view', label: 'Master Data', description: 'View HDD/Pen Drive master data' },
+      { key: 'hdd:master-data:manage', label: 'Manage Master Data', description: 'Add or update HDD/Pen Drive master data' },
+    ],
+  },
 ];
 
 export const PERMISSION_OPTIONS = PERMISSION_SECTIONS.flatMap(section => section.options);

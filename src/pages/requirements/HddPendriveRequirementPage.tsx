@@ -23,24 +23,18 @@ import {
   type TCCenterMaster,
   type TCCenterStatus,
 } from '../../types';
+import {
+  CCTV_DETAIL_COLUMNS,
+  createEmptyCCTVDetailsFilters,
+  filterCCTVDetails,
+  getCCTVDetailsFilterOptions,
+  updateCCTVDetailsFilter,
+} from '../../utils/cctvDetails';
 import { Download, Upload } from 'lucide-react';
+import HddPendriveApprovalPage from './HddPendriveApprovalPage';
 import { hddPendriveTabs } from './hddPendriveTabs';
 
 const PAGE_SIZE = 10;
-const EMPTY_CCTV_FILTER_VALUE = '__empty__';
-
-const CCTV_DETAIL_COLUMNS: Array<{ key: keyof TCCenterCCTVExcelRow; label: string }> = [
-  { key: 'zone', label: 'Zone' },
-  { key: 'state', label: 'State' },
-  { key: 'city', label: 'City' },
-  { key: 'tcCode', label: 'TC Code' },
-  { key: 'tcType', label: 'TC Type' },
-  { key: 'tcName', label: 'TC Name' },
-  { key: 'nodes', label: 'No. of Nodes' },
-  { key: 'cctvSetupType', label: 'CCTV Setup Type' },
-  { key: 'cameraCount', label: '# Camera Count' },
-  { key: 'perCameraPerHourRequirementMb', label: 'Per Camera per hrs requirement (in MB)' },
-];
 
 interface TCCenterFilters {
   zone: string;
@@ -109,18 +103,7 @@ export default function HddPendriveRequirementPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cctvFileInputRef = useRef<HTMLInputElement>(null);
   const [activeSearch, setActiveSearch] = useState('');
-  const [cctvColumnFilters, setCctvColumnFilters] = useState<Record<keyof TCCenterCCTVExcelRow, string>>({
-    zone: '',
-    state: '',
-    city: '',
-    tcCode: '',
-    tcType: '',
-    tcName: '',
-    nodes: '',
-    cctvSetupType: '',
-    cameraCount: '',
-    perCameraPerHourRequirementMb: '',
-  });
+  const [cctvColumnFilters, setCctvColumnFilters] = useState(createEmptyCCTVDetailsFilters);
   const [cctvPage, setCctvPage] = useState(1);
   const [filters, setFilters] = useState<TCCenterFilters>({
     zone: '',
@@ -134,9 +117,13 @@ export default function HddPendriveRequirementPage() {
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
   const [page, setPage] = useState(1);
   const activeTab = hddPendriveTabs.find(tab => pathname.endsWith(`/${tab.slug}`));
+  const accessibleTabs = hddPendriveTabs.filter(tab => can(tab.permission));
 
-  if (!activeTab) {
-    return <Navigate to={`/hdd-pendrive-requirement/${hddPendriveTabs[0].slug}`} replace />;
+  if (!accessibleTabs.length) {
+    return <Alert type="error">You do not have access to any HDD/Pen Drive Requirement section.</Alert>;
+  }
+  if (!activeTab || !can(activeTab.permission)) {
+    return <Navigate to={`/hdd-pendrive-requirement/${accessibleTabs[0].slug}`} replace />;
   }
 
   const getFilterOptions = (values: string[]) =>
@@ -255,39 +242,13 @@ export default function HddPendriveRequirementPage() {
     };
   });
   const updateCCTVColumnFilter = (key: keyof TCCenterCCTVExcelRow, value: string) => {
-    const columnIndex = CCTV_DETAIL_COLUMNS.findIndex(column => column.key === key);
-    setCctvColumnFilters(previous => {
-      if (previous[key] === value) return previous;
-      const next = { ...previous, [key]: value };
-      CCTV_DETAIL_COLUMNS.slice(columnIndex + 1).forEach(column => {
-        next[column.key] = '';
-      });
-      return next;
-    });
+    setCctvColumnFilters(previous => updateCCTVDetailsFilter(previous, key, value));
     setCctvPage(1);
   };
-  const rowMatchesFilter = (row: TCCenterCCTVExcelRow, key: keyof TCCenterCCTVExcelRow) => {
-    const selected = cctvColumnFilters[key];
-    if (!selected) return true;
-    const value = String(row[key]);
-    return selected === EMPTY_CCTV_FILTER_VALUE ? value === '' : value === selected;
-  };
-  const filteredCctvRows = cctvRows.filter(row =>
-    CCTV_DETAIL_COLUMNS.every(({ key }) => rowMatchesFilter(row, key))
-  );
   const getCCTVColumnOptions = (key: keyof TCCenterCCTVExcelRow) => {
-    const columnIndex = CCTV_DETAIL_COLUMNS.findIndex(column => column.key === key);
-    const relevantRows = cctvRows.filter(row =>
-      CCTV_DETAIL_COLUMNS.slice(0, columnIndex).every(column => rowMatchesFilter(row, column.key))
-    );
-    const values = [...new Set(relevantRows.map(row => String(row[key])))];
-    return values
-      .sort((left, right) => left.localeCompare(right))
-      .map(value => ({
-        value: value || EMPTY_CCTV_FILTER_VALUE,
-        label: value || '(Blank)',
-      }));
+    return getCCTVDetailsFilterOptions(cctvRows, cctvColumnFilters, key);
   };
+  const filteredCctvRows = filterCCTVDetails(cctvRows, cctvColumnFilters);
   const cctvPageCount = Math.max(1, Math.ceil(filteredCctvRows.length / PAGE_SIZE));
   const currentCCTVPage = Math.min(cctvPage, cctvPageCount);
   const cctvPageRows = filteredCctvRows.slice(
@@ -389,6 +350,10 @@ export default function HddPendriveRequirementPage() {
           cctvSetupType: row.cctvSetupType,
           cameraCount: Number(row.cameraCount),
           perCameraPerHourRequirementMb: Number(row.perCameraPerHourRequirementMb),
+          approvalStatus: 'pending',
+          approvalRemarks: '',
+          reviewedBy: undefined,
+          reviewedAt: undefined,
           createdBy: existing?.createdBy || currentUser.id,
           createdAt: existing?.createdAt || now,
           updatedAt: now,
@@ -471,7 +436,7 @@ export default function HddPendriveRequirementPage() {
               <Button variant="outline" size="sm" onClick={() => exportTCCentersToExcel(visibleCenters)}>
                 <Download size={14} /> Excel ({visibleCenters.length})
               </Button>
-              {can('upload_requirements') && (
+              {can('hdd:tc-centers:upload') && (
                 <>
                   <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
                     <Upload size={14} /> Upload
@@ -643,7 +608,7 @@ export default function HddPendriveRequirementPage() {
               <Button variant="outline" size="sm" onClick={() => exportTCCenterCCTVDataToExcel(filteredCctvRows)}>
                 <Download size={14} /> Excel ({filteredCctvRows.length})
               </Button>
-              {can('upload_requirements') && (
+              {can('hdd:cctv-details:upload') && (
                 <>
                   <Button variant="secondary" size="sm" onClick={() => cctvFileInputRef.current?.click()}>
                     <Upload size={14} /> Upload
@@ -764,6 +729,8 @@ export default function HddPendriveRequirementPage() {
             />
           </div>
         </section>
+      ) : activeTab.slug === 'approval' ? (
+        <HddPendriveApprovalPage />
       ) : (
         <section
           id="hdd-requirement-tab-panel"

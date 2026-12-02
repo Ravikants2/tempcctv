@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { exportBackup, importBackup } from '../../utils/storage';
 import { PageExportActions } from './PageExportActions';
 import { hddPendriveTabs } from '../../pages/requirements/hddPendriveTabs';
+import { PERMISSION_SECTIONS } from '../../utils/permissions';
 import { clsx } from 'clsx';
 import {
   LayoutDashboard, FileText, Users, ClipboardList, TrendingUp,
@@ -39,9 +40,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const restoreRef = useRef<HTMLInputElement>(null);
   const visibleNavItems = navItems.filter(item => can(item.permission));
+  const visibleHddTabs = hddPendriveTabs.filter(tab => can(tab.permission));
+  const canAccessTempCctv = PERMISSION_SECTIONS
+    .filter(section => section.id !== 'hdd-pendrive')
+    .some(section => section.options.some(option => option.key.startsWith('page:') && can(option.key)));
   const currentPath = location.pathname.replace(/\/+$/, '');
   const isHddRequirementPage = currentPath.startsWith('/hdd-pendrive-requirement');
-  const showTempCctvSubnav = !isHddRequirementPage && currentPath !== '/users';
+  const showTempCctvSubnav = canAccessTempCctv && !isHddRequirementPage && currentPath !== '/users';
   const pageHasDedicatedExcelExport = currentPath.startsWith('/hdd-pendrive-requirement') || [
     '/requirements',
     '/vendors',
@@ -101,28 +106,32 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
 
           <nav className="hidden min-w-0 flex-1 items-center gap-1.5 md:flex" aria-label="Main navigation">
-            <NavLink
-              to="/dashboard/executive"
-              className={() => clsx(
-                'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
-                showTempCctvSubnav
-                  ? 'bg-sky-400/15 text-sky-100 ring-1 ring-inset ring-sky-300/30'
-                  : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-              )}
-            >
-              <LayoutDashboard size={15} />Temp. CCTV
-            </NavLink>
-            <NavLink
-              to={`/hdd-pendrive-requirement/${hddPendriveTabs[0].slug}`}
-              className={({ isActive }) => clsx(
-                'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
-                isActive || isHddRequirementPage
-                  ? 'bg-sky-400/15 text-sky-100 ring-1 ring-inset ring-sky-300/30'
-                  : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-              )}
-            >
-              <HardDrive size={15} />HDD/Pen Drive Requirement
-            </NavLink>
+            {canAccessTempCctv && (
+              <NavLink
+                to="/dashboard/executive"
+                className={() => clsx(
+                  'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                  showTempCctvSubnav
+                    ? 'bg-sky-400/15 text-sky-100 ring-1 ring-inset ring-sky-300/30'
+                    : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
+                )}
+              >
+                <LayoutDashboard size={15} />Temp. CCTV
+              </NavLink>
+            )}
+            {visibleHddTabs.length > 0 && (
+              <NavLink
+                to={`/hdd-pendrive-requirement/${visibleHddTabs[0].slug}`}
+                className={({ isActive }) => clsx(
+                  'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                  isActive || isHddRequirementPage
+                    ? 'bg-sky-400/15 text-sky-100 ring-1 ring-inset ring-sky-300/30'
+                    : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
+                )}
+              >
+                <HardDrive size={15} />HDD/Pen Drive Requirement
+              </NavLink>
+            )}
             {can('manage_users') && (
               <NavLink
                 to="/users"
@@ -187,7 +196,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {(showTempCctvSubnav || isHddRequirementPage) && (
+        {(showTempCctvSubnav || (isHddRequirementPage && visibleHddTabs.length > 0)) && (
           <div className="border-t border-white/10 bg-slate-900/80">
             <nav
               className="mx-auto flex max-w-screen-2xl items-center gap-1 overflow-x-auto px-4 py-2"
@@ -195,9 +204,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
               role={isHddRequirementPage ? 'tablist' : undefined}
             >
               {isHddRequirementPage
-                ? hddPendriveTabs.map(tab => {
+                ? visibleHddTabs.map(tab => {
                     const tabPath = `/hdd-pendrive-requirement/${tab.slug}`;
-                    const isActive = currentPath === tabPath || (currentPath === '/hdd-pendrive-requirement' && tab === hddPendriveTabs[0]);
+                    const isActive = currentPath === tabPath || (currentPath === '/hdd-pendrive-requirement' && tab === visibleHddTabs[0]);
                     return (
                       <NavLink
                         key={tab.slug}
@@ -235,20 +244,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* Mobile nav */}
         {mobileOpen && (
           <nav className="md:hidden border-t border-white/20 px-3 py-2 flex flex-col gap-0.5" aria-label="Mobile navigation">
-            <NavLink to="/dashboard/executive" onClick={() => setMobileOpen(false)}
+            {canAccessTempCctv && <NavLink to="/dashboard/executive" onClick={() => setMobileOpen(false)}
               className={() => clsx(
                 'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
                 showTempCctvSubnav ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
               )}>
               <LayoutDashboard size={15} />Temp. CCTV
-            </NavLink>
-            <NavLink to={`/hdd-pendrive-requirement/${hddPendriveTabs[0].slug}`} onClick={() => setMobileOpen(false)}
+            </NavLink>}
+            {visibleHddTabs.length > 0 && <NavLink to={`/hdd-pendrive-requirement/${visibleHddTabs[0].slug}`} onClick={() => setMobileOpen(false)}
               className={() => clsx(
                 'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
                 isHddRequirementPage ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
               )}>
               <HardDrive size={15} />HDD/Pen Drive Requirement
-            </NavLink>
+            </NavLink>}
             {can('manage_users') && (
               <NavLink to="/users" onClick={() => setMobileOpen(false)}
                 className={() => clsx(
@@ -279,7 +288,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <p className="mt-1 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
                   HDD/Pen Drive Requirement
                 </p>
-                {hddPendriveTabs.map(tab => (
+                {visibleHddTabs.map(tab => (
                   <NavLink
                     key={tab.slug}
                     to={`/hdd-pendrive-requirement/${tab.slug}`}

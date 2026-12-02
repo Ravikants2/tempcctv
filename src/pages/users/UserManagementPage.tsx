@@ -126,10 +126,31 @@ function PermissionEditor({
   onAllZonesChange: (checked: boolean) => void;
   onZoneChange: (zone: string, checked: boolean) => void;
 }) {
+  const tempCctvSections = PERMISSION_SECTIONS.filter(section => section.id !== 'hdd-pendrive');
+  const hddSections = PERMISSION_SECTIONS.filter(section => section.id === 'hdd-pendrive');
+  const renderSections = (sections: typeof PERMISSION_SECTIONS) => sections.map(section => (
+    <div key={section.id}>
+      <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{section.label}</h4>
+      <div className="space-y-1">
+        {section.options.map(option => (
+          <label key={option.key} className="flex items-start gap-2 rounded px-1 py-1 text-sm hover:bg-slate-50">
+            <input type="checkbox" checked={permissions.includes(option.key)}
+              onChange={event => onPermissionChange(option.key, event.target.checked)}
+              className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+            <span><strong className="font-medium text-slate-700">{option.label}</strong>
+              <span className="block text-xs text-slate-500">{option.description}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </div>
+  ));
+
   return (
     <div className="space-y-4">
       <fieldset className="rounded-lg border border-slate-200 p-3">
         <legend className="px-1 text-sm font-semibold text-slate-800">Zone scope</legend>
+        <p className="mb-2 text-xs text-slate-500">The same zone scope applies to both Temp. CCTV and HDD/Pen Drive data.</p>
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={allZones} onChange={event => onAllZonesChange(event.target.checked)}
             className="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
@@ -150,25 +171,16 @@ function PermissionEditor({
         {!allZones && zones.length === 0 && <p className="mt-2 text-xs text-amber-700">No zones selected means no venue data is accessible.</p>}
       </fieldset>
       <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3">
-        <legend className="px-1 text-sm font-semibold text-slate-800">Workspace and feature access</legend>
-        <p className="text-xs text-slate-500">Access is off by default. Choose only the pages and actions needed for this role/group.</p>
-        {PERMISSION_SECTIONS.map(section => (
-          <div key={section.id}>
-            <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{section.label}</h4>
-            <div className="space-y-1">
-              {section.options.map(option => (
-                <label key={option.key} className="flex items-start gap-2 rounded px-1 py-1 text-sm hover:bg-slate-50">
-                  <input type="checkbox" checked={permissions.includes(option.key)}
-                    onChange={event => onPermissionChange(option.key, event.target.checked)}
-                    className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
-                  <span><strong className="font-medium text-slate-700">{option.label}</strong>
-                    <span className="block text-xs text-slate-500">{option.description}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-        ))}
+        <legend className="px-1 text-sm font-semibold text-slate-800">Workspace access types and sub-access</legend>
+        <p className="text-xs text-slate-500">Assign Temp. CCTV and HDD/Pen Drive pages and actions independently.</p>
+        <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3">
+          <legend className="px-1 text-sm font-medium text-slate-700">Temp. CCTV</legend>
+          {renderSections(tempCctvSections)}
+        </fieldset>
+        <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3">
+          <legend className="px-1 text-sm font-medium text-slate-700">HDD/Pen Drive Requirement</legend>
+          {renderSections(hddSections)}
+        </fieldset>
       </fieldset>
     </div>
   );

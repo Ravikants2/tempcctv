@@ -69,13 +69,19 @@ export function normalizeAppData(data: Partial<AppData>): AppData {
     ...center,
     tcStatus: TC_CENTER_STATUSES.find(status => status === center.tcStatus) || TC_CENTER_STATUSES[0],
   }));
+  const cctvDetails = (Array.isArray(data.cctvDetails) ? data.cctvDetails : []).map(detail => ({
+    ...detail,
+    approvalStatus: ['pending', 'returned', 'approved'].includes(detail.approvalStatus)
+      ? detail.approvalStatus
+      : 'pending' as const,
+  }));
   return {
     ...initial,
     ...data,
     users,
     requirements: Array.isArray(data.requirements) ? data.requirements : [],
     tcCenters,
-    cctvDetails: Array.isArray(data.cctvDetails) ? data.cctvDetails : [],
+    cctvDetails,
     vendors: Array.isArray(data.vendors) ? data.vendors : [],
     installations,
     examDates: Array.isArray(data.examDates) ? data.examDates : [],

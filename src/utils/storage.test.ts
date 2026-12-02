@@ -122,6 +122,7 @@ describe('Cloudflare Worker API client', () => {
       cctvSetupType: 'IP CCTV',
       cameraCount: 24,
       perCameraPerHourRequirementMb: 3.5,
+      approvalStatus: 'approved' as const,
       createdBy: 'admin',
       createdAt: '2026-01-01',
       updatedAt: '2026-01-01',
@@ -132,6 +133,9 @@ describe('Cloudflare Worker API client', () => {
     expect(normalizeAppData({ tcCenters: [tcCenter] }).tcCenters).toEqual([tcCenter]);
     expect(normalizeAppData({ tcCenters: [tcCenter] }).cctvDetails).toEqual([]);
     expect(normalizeAppData({ cctvDetails: [cctvDetail] }).cctvDetails).toEqual([cctvDetail]);
+    const legacyCctvData = JSON.parse(JSON.stringify({ cctvDetails: [cctvDetail] }));
+    delete legacyCctvData.cctvDetails[0].approvalStatus;
+    expect(normalizeAppData(legacyCctvData).cctvDetails[0].approvalStatus).toBe('pending');
     expect(normalizeAppData({}).tcCenters).toEqual([]);
     const legacyData = JSON.parse(JSON.stringify({ tcCenters: [tcCenter] }));
     delete legacyData.tcCenters[0].tcStatus;
