@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { CheckCircle2, CornerUpLeft } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, CornerUpLeft } from 'lucide-react';
 import { Alert, Badge, Modal } from '../../components/ui/index';
 import { Button } from '../../components/ui/Button';
 import { Select, Textarea } from '../../components/ui/FormFields';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { useAuth } from '../../context/AuthContext';
+import { hasHddPermission } from './hddPendriveTabs';
 import {
   CCTV_DETAIL_COLUMNS,
   createEmptyCCTVDetailsFilters,
   filterCCTVDetails,
+  getLatestCCTVDetails,
   getCCTVDetailsFilterOptions,
   updateCCTVDetailsFilter,
 } from '../../utils/cctvDetails';
@@ -17,9 +19,9 @@ import type { ApprovalStatus, TCCenterCCTVExcelRow } from '../../types';
 const PAGE_SIZE = 10;
 
 const approvalStatusLabels: Record<ApprovalStatus, string> = {
-  pending: 'Pending',
+  pending: 'Sent for Approval',
   approved: 'Approved',
-  returned: 'Sent back',
+  returned: 'Sent Back',
 };
 
 const approvalStatusVariants: Record<ApprovalStatus, 'warning' | 'success' | 'error'> = {
@@ -27,6 +29,8 @@ const approvalStatusVariants: Record<ApprovalStatus, 'warning' | 'success' | 'er
   approved: 'success',
   returned: 'error',
 };
+
+type ApprovalSortKey = keyof TCCenterCCTVExcelRow | 'revision' | 'status' | 'remarks' | 'submittedAt';
 
 export default function HddPendriveApprovalPage() {
   const { data, updateData, addAuditLog, currentUser, can } = useAuth();
@@ -38,9 +42,13 @@ export default function HddPendriveApprovalPage() {
   const [returnRemarks, setReturnRemarks] = useState('');
   const [returnError, setReturnError] = useState('');
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [sort, setSort] = useState<{ key: ApprovalSortKey; direction: 'asc' | 'desc' }>({
+    key: 'submittedAt',
+    direction: 'desc',
+  });
 
   const centerByCode = new Map(data.tcCenters.map(center => [center.tcCode.trim().toLocaleLowerCase(), center]));
-  const rows = data.cctvDetails
+  const rows = getLatestCCTVDetails(data.cctvDetails)
     .filter(detail => !statusFilter || detail.approvalStatus === statusFilter)
     .map(detail => {
       const center = centerByCode.get(detail.tcCode.trim().toLocaleLowerCase());
@@ -60,14 +68,29 @@ export default function HddPendriveApprovalPage() {
           perCameraPerHourRequirementMb: detail.perCameraPerHourRequirementMb,
         } satisfies TCCenterCCTVExcelRow,
       };
-    })
-    .sort((left, right) => right.detail.createdAt.localeCompare(left.detail.createdAt));
+    });
   const filteredRows = new Set(filterCCTVDetails(rows.map(item => item.row), filters));
-  const matchingRows = rows.filter(({ row }) => filteredRows.has(row));
+  const matchingRows = rows
+    .filter(({ row }) => filteredRows.has(row))
+    .sort((left, right) => {
+      const getValue = (item: typeof left): string | number => {
+        if (sort.key === 'revision') return item.detail.revision || 1;
+        if (sort.key === 'status') return approvalStatusLabels[item.detail.approvalStatus];
+        if (sort.key === 'remarks') return item.detail.approvalRemarks || item.detail.submissionRemarks || '';
+        if (sort.key === 'submittedAt') return item.detail.createdAt;
+        return item.row[sort.key];
+      };
+      const leftValue = getValue(left);
+      const rightValue = getValue(right);
+      const comparison = typeof leftValue === 'number' && typeof rightValue === 'number'
+        ? leftValue - rightValue
+        : String(leftValue).localeCompare(String(rightValue), undefined, { numeric: true, sensitivity: 'base' });
+      return sort.direction === 'asc' ? comparison : -comparison;
+    });
   const pageCount = Math.max(1, Math.ceil(matchingRows.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageRows = matchingRows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const canDecide = can('hdd:approval:decide');
+  const canDecide = hasHddPermission(currentUser?.role, can, 'hdd:approval:decide');
   const hasSelectionColumn = canDecide && statusFilter === 'pending';
   const pendingPageRows = pageRows.filter(item => item.detail.approvalStatus === 'pending');
   const selectedPendingIds = selectedIds.filter(id =>
@@ -75,10 +98,36 @@ export default function HddPendriveApprovalPage() {
   );
 
   const changeFilter = (key: keyof TCCenterCCTVExcelRow, value: string) => {
-    setFilters(previous => updateCCTVDetailsFilter(previous, key, value));
-    setSelectedIds([]);
+    const nextFilters = updateCCTVDetailsFilter(filters, key, value);
+    setFilters(nextFilters);
+    setSelectedIds(key === 'zone' && value && statusFilter === 'pending'
+      ? rows
+          .filter(item => item.detail.approvalStatus === 'pending' && item.row.zone === value)
+          .map(item => item.id)
+      : []);
     setPage(1);
   };
+
+  const changeSort = (key: ApprovalSortKey) => {
+    setSort(previous => ({
+      key,
+      direction: previous.key === key && previous.direction === 'asc' ? 'desc' : 'asc',
+    }));
+  };
+
+  const sortableHeader = (label: string, key: ApprovalSortKey) => (
+    <th
+      key={key}
+      scope="col"
+      aria-sort={sort.key === key ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
+      className="whitespace-nowrap px-3 py-3"
+    >
+      <button type="button" className="inline-flex items-center gap-1" onClick={() => changeSort(key)}>
+        {label}
+        {sort.key !== key ? <ArrowUpDown size={13} /> : sort.direction === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+      </button>
+    </th>
+  );
 
   const updateStatusFilter = (value: string) => {
     setStatusFilter(value as ApprovalStatus | '');
@@ -234,9 +283,11 @@ export default function HddPendriveApprovalPage() {
                   />
                 </th>
               )}
-              {CCTV_DETAIL_COLUMNS.map(column => <th key={column.key} scope="col" className="whitespace-nowrap px-3 py-3">{column.label}</th>)}
-              <th scope="col" className="px-3 py-3">Status</th>
-              <th scope="col" className="px-3 py-3">Remarks</th>
+              {CCTV_DETAIL_COLUMNS.map(column => sortableHeader(column.label, column.key))}
+              {sortableHeader('Version', 'revision')}
+              {sortableHeader('Status', 'status')}
+              {sortableHeader('Remarks', 'remarks')}
+              {sortableHeader('Submitted', 'submittedAt')}
               {canDecide && <th scope="col" className="px-3 py-3">Actions</th>}
             </tr>
           </thead>
@@ -258,10 +309,12 @@ export default function HddPendriveApprovalPage() {
                   </td>
                 )}
                 {CCTV_DETAIL_COLUMNS.map(({ key }) => <td key={key} className="whitespace-nowrap px-3 py-3">{row[key]}</td>)}
+                <td className="whitespace-nowrap px-3 py-3">{detail.revision || 1}</td>
                 <td className="whitespace-nowrap px-3 py-3">
                   <Badge variant={approvalStatusVariants[detail.approvalStatus]}>{approvalStatusLabels[detail.approvalStatus]}</Badge>
                 </td>
-                <td className="max-w-xs px-3 py-3">{detail.approvalRemarks || '—'}</td>
+                <td className="max-w-xs px-3 py-3">{detail.approvalRemarks || detail.submissionRemarks || '—'}</td>
+                <td className="whitespace-nowrap px-3 py-3">{new Date(detail.createdAt).toLocaleString()}</td>
                 {canDecide && (
                   <td className="whitespace-nowrap px-3 py-3">
                     {detail.approvalStatus === 'pending' && (
@@ -276,7 +329,7 @@ export default function HddPendriveApprovalPage() {
             ))}
             {pageRows.length === 0 && (
               <tr>
-                <td colSpan={CCTV_DETAIL_COLUMNS.length + 2 + Number(hasSelectionColumn) + Number(canDecide)} className="px-4 py-10 text-center text-sm text-slate-500">
+                <td colSpan={CCTV_DETAIL_COLUMNS.length + 4 + Number(hasSelectionColumn) + Number(canDecide)} className="px-4 py-10 text-center text-sm text-slate-500">
                   No CCTV Details match the selected filters.
                 </td>
               </tr>

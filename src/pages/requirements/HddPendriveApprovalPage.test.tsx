@@ -106,6 +106,29 @@ describe('HddPendriveApprovalPage', () => {
     expect(addAuditLog).toHaveBeenCalledTimes(2);
   });
 
+  it('auto-selects every pending TC Code when a zone is selected', () => {
+    mockData.tcCenters = Array.from({ length: 11 }, (_, index) => makeCenter(index + 1));
+    mockData.cctvDetails = Array.from({ length: 11 }, (_, index) => makeDetail(index + 1));
+    render(<HddPendriveApprovalPage />);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Zone' }), { target: { value: 'South 1' } });
+
+    expect(screen.getByRole('button', { name: 'Approve selected (5)' })).toBeEnabled();
+    expect(screen.getByRole('checkbox', { name: 'Select all pending rows on this page' })).toBeChecked();
+  });
+
+  it('sorts approval rows by selected CCTV columns', () => {
+    mockData.cctvDetails[0].cameraCount = 50;
+    mockData.cctvDetails[1].cameraCount = 10;
+    render(<HddPendriveApprovalPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: '# Camera Count' }));
+
+    const bodyRows = screen.getAllByRole('row').slice(1);
+    expect(within(bodyRows[0]).getByRole('cell', { name: 'TC-2' })).toBeInTheDocument();
+    expect(within(bodyRows[1]).getByRole('cell', { name: 'TC-1' })).toBeInTheDocument();
+  });
+
   it('uses cascading location filters and ten-row pagination', () => {
     mockData.tcCenters = Array.from({ length: 11 }, (_, index) => makeCenter(index + 1));
     mockData.cctvDetails = Array.from({ length: 11 }, (_, index) => makeDetail(index + 1));

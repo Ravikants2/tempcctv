@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from './AuthContext';
+import type { AppData, TCCenterCCTVDetail, TCCenterMaster, User } from '../types';
+import { getInitialData } from '../utils/storage';
 
 const storageMocks = vi.hoisted(() => ({
   loginUser: vi.fn(),
@@ -27,6 +29,16 @@ function LoginProbe() {
   </button>;
 }
 
+function HddDataProbe() {
+  const { data } = useAuth();
+  return (
+    <output data-testid="hdd-data">
+      {data.tcCenters.map(center => center.tcCode).join(',')}|
+      {data.cctvDetails.map(detail => detail.tcCode).join(',')}
+    </output>
+  );
+}
+
 describe('AuthProvider login failures', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -48,5 +60,88 @@ describe('AuthProvider login failures', () => {
     await waitFor(() => expect(storageMocks.loginUser).toHaveBeenCalled());
     expect(storageMocks.logoutUser).not.toHaveBeenCalled();
     expect(sessionStorage.getItem('ion_session')).toBe('existing-session');
+  });
+});
+
+describe('HDD zone data access', () => {
+  const centers: TCCenterMaster[] = ['North 1', 'South 1'].map((zone, index) => ({
+    id: `center-${index}`,
+    zone,
+    state: index ? 'Karnataka' : 'Delhi',
+    city: index ? 'Bengaluru' : 'New Delhi',
+    tcCode: `TC-${index + 1}`,
+    tcType: 'College',
+    tcName: `Test Center ${index + 1}`,
+    tcStatus: 'Active',
+    createdBy: 'admin',
+    createdAt: '2026-01-01',
+    updatedAt: '2026-01-01',
+  }));
+  const details: TCCenterCCTVDetail[] = centers.map(center => ({
+    id: `detail-${center.id}`,
+    tcCode: center.tcCode,
+    nodes: 1,
+    cctvSetupType: 'IP CCTV',
+    cameraCount: 20,
+    perCameraPerHourRequirementMb: 3,
+    approvalStatus: 'pending',
+    createdBy: 'admin',
+    createdAt: '2026-01-01',
+    updatedAt: '2026-01-01',
+  }));
+
+  it('keeps all HDD TC data visible to Sub Admin despite group zone restrictions', async () => {
+    const user: User = { id: 'sub-admin', name: 'Sub Admin', email: 'sub@example.com', role: 'sub_admin', groupIds: ['north'] };
+    const data: AppData = {
+      ...getInitialData(),
+      users: [user],
+      tcCenters: centers,
+      cctvDetails: details,
+      userGroups: [{
+        id: 'north',
+        name: 'North zone',
+        permissions: [],
+        allZones: false,
+        zones: ['North 1'],
+        userIds: [user.id],
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      }],
+    };
+    storageMocks.restoreSession.mockResolvedValue({ user, data });
+
+    render(<AuthProvider><HddDataProbe /></AuthProvider>);
+
+    await waitFor(() => expect(screen.getByTestId('hdd-data')).toHaveTextContent('TC-1,TC-2|TC-1,TC-2'));
+  });
+
+  it('limits custom HDD users to their assigned zones', async () => {
+    const user: User = {
+      id: 'rom',
+      name: 'ROM',
+      email: 'rom@example.com',
+      role: 'custom',
+      customRoleId: 'rom-north',
+    };
+    const data: AppData = {
+      ...getInitialData(),
+      users: [user],
+      tcCenters: centers,
+      cctvDetails: details,
+      accessRoles: [{
+        id: 'rom-north',
+        name: 'ROM North',
+        permissions: ['hdd:cctv-details:view', 'hdd:approval:view', 'hdd:approval:decide'],
+        allZones: false,
+        zones: ['North 1'],
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      }],
+    };
+    storageMocks.restoreSession.mockResolvedValue({ user, data });
+
+    render(<AuthProvider><HddDataProbe /></AuthProvider>);
+
+    await waitFor(() => expect(screen.getByTestId('hdd-data')).toHaveTextContent('TC-1|TC-1'));
   });
 });

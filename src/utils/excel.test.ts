@@ -244,7 +244,7 @@ describe('TC Center CCTV Excel tools', () => {
 
   const headers = [
     'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'No. of Nodes',
-    'CCTV Setup Type', '# Camera Count', 'Per Camera per hrs requirement (in MB)',
+    'CCTV Setup Type', '# Camera Count', 'Per Camera per hrs requirement (in MB)', 'Resubmission Remarks',
   ];
   const row: TCCenterCCTVExcelRow = {
     zone: 'North 1',
@@ -273,6 +273,7 @@ describe('TC Center CCTV Excel tools', () => {
       'CCTV Setup Type': 'IP CCTV',
       '# Camera Count': 24,
       'Per Camera per hrs requirement (in MB)': 3.5,
+      'Resubmission Remarks': '',
     });
   });
 
@@ -294,12 +295,13 @@ describe('TC Center CCTV Excel tools', () => {
       'CCTV Setup Type': 'IP CCTV',
       '# Camera Count': 24,
       'Per Camera per hrs requirement (in MB)': 3.5,
+      'Resubmission Remarks': '',
     });
   });
 
   it('parses all CCTV Details upload columns', async () => {
     const worksheet = XLSX.utils.aoa_to_sheet([headers, [
-      'North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center', 2, 'IP CCTV', 24, 3.5,
+      'North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center', 2, 'IP CCTV', 24, 3.5, 'Corrected setup',
     ]]);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'CCTV Details');
@@ -319,6 +321,7 @@ describe('TC Center CCTV Excel tools', () => {
       cctvSetupType: 'IP CCTV',
       cameraCount: '24',
       perCameraPerHourRequirementMb: '3.5',
+      resubmissionRemarks: 'Corrected setup',
     }]);
   });
 });

@@ -330,22 +330,27 @@ const tcCenterCCTVColumns: Array<[string, keyof TCCenterCCTVExcelRow]> = [
   ['Per Camera per hrs requirement (in MB)', 'perCameraPerHourRequirementMb'],
 ];
 
-function createTCCenterCCTVWorksheet(rows: TCCenterCCTVExcelRow[]): XLSX.WorkSheet {
+type TCCenterCCTVExportRow = TCCenterCCTVExcelRow & { resubmissionRemarks?: string };
+
+function createTCCenterCCTVWorksheet(rows: TCCenterCCTVExportRow[]): XLSX.WorkSheet {
   return XLSX.utils.aoa_to_sheet([
-    tcCenterCCTVColumns.map(([header]) => header),
-    ...rows.map(row => tcCenterCCTVColumns.map(([, key]) =>
-      key === 'tcCode' ? trimTCCode(row.tcCode) : row[key]
-    )),
+    [...tcCenterCCTVColumns.map(([header]) => header), 'Resubmission Remarks'],
+    ...rows.map(row => [
+      ...tcCenterCCTVColumns.map(([, key]) =>
+        key === 'tcCode' ? trimTCCode(row.tcCode) : row[key]
+      ),
+      row.resubmissionRemarks || '',
+    ]),
   ]);
 }
 
-export function downloadTCCenterCCTVTemplate(rows: TCCenterCCTVExcelRow[]): void {
+export function downloadTCCenterCCTVTemplate(rows: TCCenterCCTVExportRow[]): void {
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, createTCCenterCCTVWorksheet(rows), 'Template');
   XLSX.writeFile(workbook, 'tc-cctv-details-template.xlsx');
 }
 
-export function exportTCCenterCCTVDataToExcel(rows: TCCenterCCTVExcelRow[]): void {
+export function exportTCCenterCCTVDataToExcel(rows: TCCenterCCTVExportRow[]): void {
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, createTCCenterCCTVWorksheet(rows), 'CCTV Details');
   XLSX.writeFile(workbook, `ion-cctv-details-${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -362,6 +367,7 @@ export interface TCCenterCCTVImportRow {
   cctvSetupType?: string;
   cameraCount?: string;
   perCameraPerHourRequirementMb?: string;
+  resubmissionRemarks?: string;
 }
 
 export function parseTCCenterCCTVFile(file: File): Promise<TCCenterCCTVImportRow[]> {
@@ -374,9 +380,12 @@ export function parseTCCenterCCTVFile(file: File): Promise<TCCenterCCTVImportRow
         const worksheet = worksheetName ? workbook.Sheets[worksheetName] : undefined;
         if (!worksheet) throw new Error('Workbook contains no worksheet');
         const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, { defval: '' });
-        const headerByKey = new Map(tcCenterCCTVColumns.map(([header, key]) => [key, header]));
+        const importColumns: Array<[string, string]> = [
+          ...tcCenterCCTVColumns.map(([header, key]): [string, string] => [header, key]),
+          ['Resubmission Remarks', 'resubmissionRemarks'],
+        ];
         resolve(rows.map(row => Object.fromEntries(
-          tcCenterCCTVColumns.map(([, key]) => [key, String(row[headerByKey.get(key)!] ?? '').trim()])
+          importColumns.map(([header, key]) => [key, String(row[header] ?? '').trim()])
         )));
       } catch (error) {
         reject(error);

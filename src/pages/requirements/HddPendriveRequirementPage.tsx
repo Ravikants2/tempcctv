@@ -2,9 +2,9 @@ import React, { useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Alert, Badge } from '../../components/ui/index';
+import { Alert, Badge, Modal } from '../../components/ui/index';
 import { Button } from '../../components/ui/Button';
-import { Input, Select } from '../../components/ui/FormFields';
+import { Input, Select, Textarea } from '../../components/ui/FormFields';
 import { SortableTable } from '../../components/ui/SortableTable';
 import { TablePagination } from '../../components/ui/TablePagination';
 import {
@@ -18,6 +18,7 @@ import {
 } from '../../utils/excel';
 import {
   TC_CENTER_STATUSES,
+  ZONES,
   type TCCenterCCTVDetail,
   type TCCenterCCTVExcelRow,
   type TCCenterMaster,
@@ -27,12 +28,13 @@ import {
   CCTV_DETAIL_COLUMNS,
   createEmptyCCTVDetailsFilters,
   filterCCTVDetails,
+  getLatestCCTVDetails,
   getCCTVDetailsFilterOptions,
   updateCCTVDetailsFilter,
 } from '../../utils/cctvDetails';
 import { Download, Upload } from 'lucide-react';
 import HddPendriveApprovalPage from './HddPendriveApprovalPage';
-import { hddPendriveTabs } from './hddPendriveTabs';
+import { getAccessibleHddTabs, hasHddPermission, hddPendriveTabs } from './hddPendriveTabs';
 
 const PAGE_SIZE = 10;
 
@@ -74,8 +76,29 @@ interface TCCenterCCTVPreview extends TCCenterCCTVImportRow {
   cctvSetupType: string;
   cameraCount: string;
   perCameraPerHourRequirementMb: string;
+  resubmissionRemarks: string;
   status: 'NEW' | 'UPDATE' | 'ERROR';
   error?: string;
+}
+
+interface TCCenterFormDraft {
+  id?: string;
+  zone: string;
+  state: string;
+  city: string;
+  tcCode: string;
+  tcType: string;
+  tcName: string;
+  tcStatus: TCCenterStatus;
+}
+
+interface CCTVEditorDraft {
+  centerCode: string;
+  nodes: string;
+  cctvSetupType: string;
+  cameraCount: string;
+  perCameraPerHourRequirementMb: string;
+  resubmissionRemarks: string;
 }
 
 function isValidTCCenterStatus(value: string): value is TCCenterStatus {
@@ -115,14 +138,21 @@ export default function HddPendriveRequirementPage() {
   const [preview, setPreview] = useState<TCCenterPreview[] | null>(null);
   const [cctvPreview, setCctvPreview] = useState<TCCenterCCTVPreview[] | null>(null);
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
+  const [centerDraft, setCenterDraft] = useState<TCCenterFormDraft | null>(null);
+  const [centerFormError, setCenterFormError] = useState('');
+  const [cctvEditor, setCctvEditor] = useState<CCTVEditorDraft | null>(null);
+  const [cctvEditorError, setCctvEditorError] = useState('');
+  const [historyCenterCode, setHistoryCenterCode] = useState('');
   const [page, setPage] = useState(1);
   const activeTab = hddPendriveTabs.find(tab => pathname.endsWith(`/${tab.slug}`));
-  const accessibleTabs = hddPendriveTabs.filter(tab => can(tab.permission));
+  const canHdd = (permission: string) => hasHddPermission(currentUser?.role, can, permission);
+  const accessibleTabs = getAccessibleHddTabs(currentUser?.role, can);
+  const canManageTCCenters = currentUser?.role === 'super_admin' || currentUser?.role === 'sub_admin';
 
   if (!accessibleTabs.length) {
     return <Alert type="error">You do not have access to any HDD/Pen Drive Requirement section.</Alert>;
   }
-  if (!activeTab || !can(activeTab.permission)) {
+  if (!activeTab || !accessibleTabs.some(tab => tab.slug === activeTab.slug)) {
     return <Navigate to={`/hdd-pendrive-requirement/${accessibleTabs[0].slug}`} replace />;
   }
 
@@ -224,10 +254,13 @@ export default function HddPendriveRequirementPage() {
   };
 
   const activeCenters = data.tcCenters.filter(center => center.tcStatus === 'Active');
-  const cctvRows: TCCenterCCTVExcelRow[] = activeCenters.map(center => {
-    const detail = data.cctvDetails.find(item =>
-      item.tcCode.trim().toLocaleLowerCase() === center.tcCode.trim().toLocaleLowerCase()
-    );
+  const latestCCTVDetails = getLatestCCTVDetails(data.cctvDetails);
+  const latestDetailByCode = new Map(latestCCTVDetails.map(detail => [
+    detail.tcCode.trim().toLocaleLowerCase(),
+    detail,
+  ]));
+  const cctvRows: Array<TCCenterCCTVExcelRow & { resubmissionRemarks?: string }> = activeCenters.map(center => {
+    const detail = latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase());
     return {
       zone: center.zone,
       state: center.state,
@@ -239,6 +272,7 @@ export default function HddPendriveRequirementPage() {
       cctvSetupType: detail?.cctvSetupType ?? '',
       cameraCount: detail?.cameraCount ?? '',
       perCameraPerHourRequirementMb: detail?.perCameraPerHourRequirementMb ?? '',
+      resubmissionRemarks: detail?.submissionRemarks || '',
     };
   });
   const updateCCTVColumnFilter = (key: keyof TCCenterCCTVExcelRow, value: string) => {
@@ -280,6 +314,7 @@ export default function HddPendriveRequirementPage() {
           cctvSetupType: row.cctvSetupType?.trim() || '',
           cameraCount: row.cameraCount?.trim() || '',
           perCameraPerHourRequirementMb: row.perCameraPerHourRequirementMb?.trim() || '',
+          resubmissionRemarks: row.resubmissionRemarks?.trim() || '',
         };
         const codeKey = normalized.tcCode.toLocaleLowerCase();
         const duplicate = Boolean(codeKey && importedCodes.has(codeKey));
@@ -290,7 +325,11 @@ export default function HddPendriveRequirementPage() {
           error,
         });
         if (duplicate) return errorRow('TC Code appears more than once in the upload file');
-        if (Object.values(normalized).some(value => !value)) {
+        if ([
+          normalized.zone, normalized.state, normalized.city, normalized.tcCode, normalized.tcType,
+          normalized.tcName, normalized.nodes, normalized.cctvSetupType, normalized.cameraCount,
+          normalized.perCameraPerHourRequirementMb,
+        ].some(value => !value)) {
           return errorRow('All TC identity and CCTV Details fields are required');
         }
 
@@ -317,9 +356,16 @@ export default function HddPendriveRequirementPage() {
           return errorRow('Nodes and camera count must be whole numbers; per-camera requirement must be a non-negative number');
         }
 
-        const existing = data.cctvDetails.find(item =>
-          item.tcCode.trim().toLocaleLowerCase() === codeKey
-        );
+        const existing = latestDetailByCode.get(codeKey);
+        if (existing && !canHdd('hdd:cctv-details:edit')) {
+          return errorRow('You do not have permission to edit existing CCTV Details');
+        }
+        if (existing?.approvalStatus === 'returned' && !normalized.resubmissionRemarks) {
+          return errorRow('Resubmission remarks are required for sent-back CCTV Details');
+        }
+        if (existing?.approvalStatus === 'approved' && !center.cctvEditEnabled) {
+          return errorRow('Approved CCTV Details are locked; a Super Admin or Sub Admin must enable editing');
+        }
         return { ...normalized, status: existing ? 'UPDATE' as const : 'NEW' as const };
       });
       setCctvPreview(previewRows);
@@ -339,37 +385,58 @@ export default function HddPendriveRequirementPage() {
     const importedDetails: TCCenterCCTVDetail[] = cctvPreview
       .filter(row => row.status !== 'ERROR')
       .map(row => {
-        const existing = data.cctvDetails.find(item =>
-          item.tcCode.trim().toLocaleLowerCase() === row.tcCode.toLocaleLowerCase()
-        );
+        const codeKey = row.tcCode.trim().toLocaleLowerCase();
+        const existing = latestDetailByCode.get(codeKey);
         const now = new Date().toISOString();
         return {
-          id: existing?.id || uuidv4(),
+          id: uuidv4(),
           tcCode: row.tcCode,
           nodes: Number(row.nodes),
           cctvSetupType: row.cctvSetupType,
           cameraCount: Number(row.cameraCount),
           perCameraPerHourRequirementMb: Number(row.perCameraPerHourRequirementMb),
+          revision: (existing?.revision || 1) + 1,
+          previousRevisionId: existing?.id,
           approvalStatus: 'pending',
           approvalRemarks: '',
+          submissionRemarks: row.resubmissionRemarks,
           reviewedBy: undefined,
           reviewedAt: undefined,
-          createdBy: existing?.createdBy || currentUser.id,
-          createdAt: existing?.createdAt || now,
+          createdBy: currentUser.id,
+          createdAt: now,
           updatedAt: now,
         };
       });
+    const relockedCenters = data.tcCenters.filter(center =>
+      center.cctvEditEnabled &&
+      importedDetails.some(detail => {
+        const previous = latestDetailByCode.get(detail.tcCode.trim().toLocaleLowerCase());
+        return previous?.approvalStatus === 'approved' &&
+          previous.tcCode.trim().toLocaleLowerCase() === center.tcCode.trim().toLocaleLowerCase();
+      })
+    );
+    const now = new Date().toISOString();
 
     updateData(previous => {
-      const importedById = new Map(importedDetails.map(detail => [detail.id, detail]));
-      const cctvDetails = previous.cctvDetails.map(detail => importedById.get(detail.id) || detail);
-      const existingIds = new Set(previous.cctvDetails.map(detail => detail.id));
-      cctvDetails.push(...importedDetails.filter(detail => !existingIds.has(detail.id)));
-      return { ...previous, cctvDetails };
+      const relockedCenterIds = new Set(relockedCenters.map(center => center.id));
+      return {
+        ...previous,
+        cctvDetails: [...previous.cctvDetails, ...importedDetails],
+        tcCenters: previous.tcCenters.map(center => relockedCenterIds.has(center.id)
+          ? { ...center, cctvEditEnabled: false, updatedAt: now }
+          : center),
+      };
     });
     importedDetails.forEach(detail => {
-      const before = data.cctvDetails.find(existing => existing.id === detail.id);
+      const before = latestDetailByCode.get(detail.tcCode.trim().toLocaleLowerCase());
       addAuditLog('IMPORT', 'TCCenterCCTVDetail', detail.id, before, detail);
+    });
+    relockedCenters.forEach(center => {
+      addAuditLog('UPDATE', 'TCCenterMaster', center.id, center, {
+        ...center,
+        cctvEditEnabled: false,
+        updatedAt: now,
+      });
     });
     setAlert({ type: 'success', msg: `Imported ${importedDetails.length} CCTV Details records.` });
     setCctvPreview(null);
@@ -394,6 +461,7 @@ export default function HddPendriveRequirementPage() {
         tcType: row.tcType,
         tcName: row.tcName,
         tcStatus: row.tcStatus,
+        cctvEditEnabled: existing?.cctvEditEnabled === true,
         createdBy: existing?.createdBy || currentUser.id,
         createdAt: existing?.createdAt || now,
         updatedAt: now,
@@ -415,6 +483,209 @@ export default function HddPendriveRequirementPage() {
     setPreview(null);
   };
 
+  const openCenterEditor = (center?: TCCenterMaster) => {
+    if (!canManageTCCenters) return;
+    setCenterFormError('');
+    setCenterDraft(center ? {
+      id: center.id,
+      zone: center.zone,
+      state: center.state,
+      city: center.city,
+      tcCode: center.tcCode,
+      tcType: center.tcType,
+      tcName: center.tcName,
+      tcStatus: center.tcStatus,
+    } : {
+      zone: '',
+      state: '',
+      city: '',
+      tcCode: '',
+      tcType: '',
+      tcName: '',
+      tcStatus: 'Active',
+    });
+  };
+
+  const saveCenter = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!canManageTCCenters || !currentUser || !centerDraft) return;
+    const normalized = {
+      ...centerDraft,
+      zone: centerDraft.zone.trim(),
+      state: centerDraft.state.trim(),
+      city: centerDraft.city.trim(),
+      tcCode: centerDraft.tcCode.trim(),
+      tcType: centerDraft.tcType.trim(),
+      tcName: centerDraft.tcName.trim(),
+    };
+    if (Object.values(normalized).some(value => typeof value === 'string' && !value)) {
+      setCenterFormError('Complete all TC Center fields.');
+      return;
+    }
+    const codeKey = normalized.tcCode.toLocaleLowerCase();
+    const existing = centerDraft.id
+      ? data.tcCenters.find(center => center.id === centerDraft.id)
+      : undefined;
+    if (data.tcCenters.some(center =>
+      center.id !== centerDraft.id && center.tcCode.trim().toLocaleLowerCase() === codeKey
+    )) {
+      setCenterFormError('A TC Center with this TC Code already exists.');
+      return;
+    }
+    const now = new Date().toISOString();
+    const savedCenter: TCCenterMaster = {
+      id: existing?.id || uuidv4(),
+      zone: normalized.zone,
+      state: normalized.state,
+      city: normalized.city,
+      tcCode: normalized.tcCode,
+      tcType: normalized.tcType,
+      tcName: normalized.tcName,
+      tcStatus: normalized.tcStatus,
+      cctvEditEnabled: existing?.cctvEditEnabled === true,
+      createdBy: existing?.createdBy || currentUser.id,
+      createdAt: existing?.createdAt || now,
+      updatedAt: now,
+    };
+    const oldCodeKey = existing?.tcCode.trim().toLocaleLowerCase();
+    const codeChanged = Boolean(existing && oldCodeKey !== codeKey);
+    const affectedDetails = codeChanged
+      ? data.cctvDetails.filter(detail => detail.tcCode.trim().toLocaleLowerCase() === oldCodeKey)
+      : [];
+    updateData(previous => ({
+      ...previous,
+      tcCenters: existing
+        ? previous.tcCenters.map(center => center.id === existing.id ? savedCenter : center)
+        : [...previous.tcCenters, savedCenter],
+      cctvDetails: codeChanged
+        ? previous.cctvDetails.map(detail =>
+            detail.tcCode.trim().toLocaleLowerCase() === oldCodeKey
+              ? { ...detail, tcCode: savedCenter.tcCode, updatedAt: now }
+              : detail
+          )
+        : previous.cctvDetails,
+    }));
+    addAuditLog(existing ? 'UPDATE' : 'CREATE', 'TCCenterMaster', savedCenter.id, existing, savedCenter);
+    affectedDetails.forEach(detail => addAuditLog('UPDATE', 'TCCenterCCTVDetail', detail.id, detail, {
+      ...detail,
+      tcCode: savedCenter.tcCode,
+      updatedAt: now,
+    }));
+    setCenterDraft(null);
+    setAlert({ type: 'success', msg: `${existing ? 'Updated' : 'Added'} TC Center ${savedCenter.tcCode}.` });
+  };
+
+  const setCCTVEditEnabled = (center: TCCenterMaster) => {
+    if (!canManageTCCenters) return;
+    const now = new Date().toISOString();
+    const updatedCenter = {
+      ...center,
+      cctvEditEnabled: !center.cctvEditEnabled,
+      updatedAt: now,
+    };
+    updateData(previous => ({
+      ...previous,
+      tcCenters: previous.tcCenters.map(item => item.id === center.id ? updatedCenter : item),
+    }));
+    addAuditLog('UPDATE', 'TCCenterMaster', center.id, center, updatedCenter);
+    setAlert({
+      type: 'success',
+      msg: updatedCenter.cctvEditEnabled
+        ? `One-time CCTV edit enabled for ${center.tcCode}.`
+        : `CCTV editing locked for ${center.tcCode}.`,
+    });
+  };
+
+  const openCCTVEditor = (center: TCCenterMaster) => {
+    if (!canHdd('hdd:cctv-details:edit')) return;
+    const detail = latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase());
+    setCctvEditorError('');
+    setCctvEditor({
+      centerCode: center.tcCode,
+      nodes: detail ? String(detail.nodes) : '',
+      cctvSetupType: detail?.cctvSetupType || '',
+      cameraCount: detail ? String(detail.cameraCount) : '',
+      perCameraPerHourRequirementMb: detail ? String(detail.perCameraPerHourRequirementMb) : '',
+      resubmissionRemarks: '',
+    });
+  };
+
+  const saveCCTVEditor = () => {
+    if (!cctvEditor) return;
+    if (!currentUser || !canHdd('hdd:cctv-details:edit')) {
+      setCctvEditorError('You do not have permission to edit CCTV Details.');
+      return;
+    }
+    const center = data.tcCenters.find(item =>
+      item.tcCode.trim().toLocaleLowerCase() === cctvEditor.centerCode.trim().toLocaleLowerCase()
+    );
+    if (!center || center.tcStatus !== 'Active') {
+      setCctvEditorError('CCTV Details can only be edited for an active TC Center.');
+      return;
+    }
+    const existing = latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase());
+    if (existing?.approvalStatus === 'approved' && !center.cctvEditEnabled) {
+      setCctvEditorError('Approved CCTV Details are locked; a Super Admin or Sub Admin must enable editing.');
+      return;
+    }
+    const remarks = cctvEditor.resubmissionRemarks.trim();
+    if (existing?.approvalStatus === 'returned' && !remarks) {
+      setCctvEditorError('Resubmission remarks are required for sent-back CCTV Details.');
+      return;
+    }
+    const nodes = parseNonNegativeNumber(cctvEditor.nodes, true);
+    const cameraCount = parseNonNegativeNumber(cctvEditor.cameraCount, true);
+    const perCameraRequirement = parseNonNegativeNumber(cctvEditor.perCameraPerHourRequirementMb, false);
+    if (
+      nodes === undefined ||
+      cameraCount === undefined ||
+      perCameraRequirement === undefined ||
+      !cctvEditor.cctvSetupType.trim()
+    ) {
+      setCctvEditorError('Enter a setup type, whole-number nodes and camera count, and a non-negative per-camera requirement.');
+      return;
+    }
+    const now = new Date().toISOString();
+    const revision: TCCenterCCTVDetail = {
+      id: uuidv4(),
+      tcCode: center.tcCode,
+      nodes,
+      cctvSetupType: cctvEditor.cctvSetupType.trim(),
+      cameraCount,
+      perCameraPerHourRequirementMb: perCameraRequirement,
+      revision: (existing?.revision || 1) + 1,
+      previousRevisionId: existing?.id,
+      approvalStatus: 'pending',
+      approvalRemarks: '',
+      submissionRemarks: remarks,
+      createdBy: currentUser.id,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const relockCenter = existing?.approvalStatus === 'approved' && center.cctvEditEnabled
+      ? { ...center, cctvEditEnabled: false, updatedAt: now }
+      : undefined;
+    updateData(previous => ({
+      ...previous,
+      cctvDetails: [...previous.cctvDetails, revision],
+      tcCenters: relockCenter
+        ? previous.tcCenters.map(item => item.id === center.id ? relockCenter : item)
+        : previous.tcCenters,
+    }));
+    addAuditLog(existing ? 'UPDATE' : 'CREATE', 'TCCenterCCTVDetail', revision.id, existing, revision);
+    if (relockCenter) {
+      addAuditLog('UPDATE', 'TCCenterMaster', center.id, center, relockCenter);
+    }
+    setCctvEditor(null);
+    setAlert({ type: 'success', msg: `CCTV Details for ${center.tcCode} sent for approval.` });
+  };
+
+  const historyRows = historyCenterCode
+    ? data.cctvDetails
+        .filter(detail => detail.tcCode.trim().toLocaleLowerCase() === historyCenterCode.trim().toLocaleLowerCase())
+        .sort((left, right) => (right.revision || 1) - (left.revision || 1))
+    : [];
+
   return (
     <div>
       {activeTab.slug === 'tc-center-details' ? (
@@ -427,16 +698,21 @@ export default function HddPendriveRequirementPage() {
             <div>
               <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">HDD/Pen Drive Requirement</p>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">TC Center details</h1>
-              <p className="mt-1 text-sm text-slate-500">Manage TC Center locations, codes, and status.</p>
+              <p className="mt-1 text-sm text-slate-500">Manage TC Center locations, codes, status, and approved CCTV edit access.</p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {canManageTCCenters && (
+                <Button size="sm" onClick={() => openCenterEditor()}>
+                  Add TC Center
+                </Button>
+              )}
               <Button variant="outline" size="sm" onClick={() => downloadTemplate('tc-center')}>
                 <Download size={14} /> Template
               </Button>
               <Button variant="outline" size="sm" onClick={() => exportTCCentersToExcel(visibleCenters)}>
                 <Download size={14} /> Excel ({visibleCenters.length})
               </Button>
-              {can('hdd:tc-centers:upload') && (
+              {canHdd('hdd:tc-centers:upload') && (
                 <>
                   <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
                     <Upload size={14} /> Upload
@@ -559,12 +835,13 @@ export default function HddPendriveRequirementPage() {
                         {heading}
                       </th>
                     ))}
+                    {canManageTCCenters && <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {visibleCenters.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={canManageTCCenters ? 8 : 7} className="px-4 py-8 text-center text-gray-400">
                         {hasActiveFilters ? 'No TC Centers match the selected filters.' : 'No TC Center details available yet.'}
                       </td>
                     </tr>
@@ -581,6 +858,22 @@ export default function HddPendriveRequirementPage() {
                           {center.tcStatus}
                         </Badge>
                       </td>
+                      {canManageTCCenters && (
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button variant="outline" size="sm" onClick={() => openCenterEditor(center)}>Edit</Button>
+                            {latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase())?.approvalStatus === 'approved' && !center.cctvEditEnabled && (
+                              <Button variant="secondary" size="sm" onClick={() => setCCTVEditEnabled(center)}>Enable CCTV edit</Button>
+                            )}
+                            {center.cctvEditEnabled && (
+                              <>
+                                <Badge variant="warning">One-time edit enabled</Badge>
+                                <Button variant="outline" size="sm" onClick={() => setCCTVEditEnabled(center)}>Lock CCTV edit</Button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -599,7 +892,7 @@ export default function HddPendriveRequirementPage() {
             <div>
               <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">HDD/Pen Drive Requirement</p>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">CCTV Details</h1>
-              <p className="mt-1 text-sm text-slate-500">Showing active TC Centers only.</p>
+              <p className="mt-1 text-sm text-slate-500">Pending records show as Sent for Approval. Sent-back revisions require remarks; approved records need a one-time admin unlock before editing.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => downloadTCCenterCCTVTemplate(cctvRows)}>
@@ -608,7 +901,7 @@ export default function HddPendriveRequirementPage() {
               <Button variant="outline" size="sm" onClick={() => exportTCCenterCCTVDataToExcel(filteredCctvRows)}>
                 <Download size={14} /> Excel ({filteredCctvRows.length})
               </Button>
-              {can('hdd:cctv-details:upload') && (
+              {canHdd('hdd:cctv-details:upload') && (
                 <>
                   <Button variant="secondary" size="sm" onClick={() => cctvFileInputRef.current?.click()}>
                     <Upload size={14} /> Upload
@@ -640,7 +933,7 @@ export default function HddPendriveRequirementPage() {
                 <SortableTable className="w-full text-xs">
                   <thead>
                     <tr className="bg-gray-50">
-                      {['Status', 'TC Code', 'No. of Nodes', 'CCTV Setup Type', '# Camera Count', 'Per Camera per hrs requirement (in MB)', 'Error'].map(heading => (
+                      {['Status', 'TC Code', 'No. of Nodes', 'CCTV Setup Type', '# Camera Count', 'Per Camera per hrs requirement (in MB)', 'Resubmission Remarks', 'Error'].map(heading => (
                         <th key={heading} className="px-2 py-1 text-left font-medium text-gray-600">{heading}</th>
                       ))}
                     </tr>
@@ -656,6 +949,7 @@ export default function HddPendriveRequirementPage() {
                         <td className="px-2 py-1">{row.cctvSetupType}</td>
                         <td className="px-2 py-1">{row.cameraCount}</td>
                         <td className="px-2 py-1">{row.perCameraPerHourRequirementMb}</td>
+                        <td className="px-2 py-1">{row.resubmissionRemarks}</td>
                         <td className="px-2 py-1 text-red-600">{row.error}</td>
                       </tr>
                     ))}
@@ -681,6 +975,10 @@ export default function HddPendriveRequirementPage() {
                         {label}
                       </th>
                     ))}
+                    <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Remarks</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Approval Status</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Version</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Actions</th>
                   </tr>
                   <tr className="border-b bg-white">
                     {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
@@ -695,16 +993,25 @@ export default function HddPendriveRequirementPage() {
                         />
                       </th>
                     ))}
+                    <th colSpan={4} />
                   </tr>
                 </thead>
                 <tbody>
                   {filteredCctvRows.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={14} className="px-4 py-8 text-center text-gray-400">
                         {cctvRows.length === 0 ? 'No active TC Centers available.' : 'No CCTV Details match the filters.'}
                       </td>
                     </tr>
-                  ) : cctvPageRows.map(row => (
+                  ) : cctvPageRows.map(row => {
+                    const codeKey = row.tcCode.trim().toLocaleLowerCase();
+                    const center = activeCenters.find(item => item.tcCode.trim().toLocaleLowerCase() === codeKey);
+                    const detail = latestDetailByCode.get(codeKey);
+                    const revisions = data.cctvDetails.filter(item =>
+                      item.tcCode.trim().toLocaleLowerCase() === codeKey
+                    );
+                    const editingLocked = detail?.approvalStatus === 'approved' && !center?.cctvEditEnabled;
+                    return (
                     <tr key={row.tcCode} className="border-t hover:bg-gray-50">
                       <td className="px-4 py-3">{row.zone}</td>
                       <td className="px-4 py-3">{row.state}</td>
@@ -716,8 +1023,33 @@ export default function HddPendriveRequirementPage() {
                       <td className="px-4 py-3">{row.cctvSetupType || '—'}</td>
                       <td className="px-4 py-3">{row.cameraCount === '' ? '—' : row.cameraCount}</td>
                       <td className="px-4 py-3">{row.perCameraPerHourRequirementMb === '' ? '—' : row.perCameraPerHourRequirementMb}</td>
+                      <td className="max-w-xs px-4 py-3">{detail?.approvalRemarks || detail?.submissionRemarks || '—'}</td>
+                      <td className="px-4 py-3">
+                        {!detail ? <Badge variant="neutral">Not submitted</Badge> :
+                          detail.approvalStatus === 'approved' ? <Badge variant="success">Approved</Badge> :
+                            detail.approvalStatus === 'returned' ? <Badge variant="error">Sent Back</Badge> :
+                              <Badge variant="warning">Sent for Approval</Badge>}
+                      </td>
+                      <td className="px-4 py-3">{detail?.revision || '—'}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-2">
+                          {canHdd('hdd:cctv-details:edit') && (
+                            editingLocked
+                              ? <span className="text-xs text-slate-500">Locked by approval</span>
+                              : <Button variant="outline" size="sm" onClick={() => center && openCCTVEditor(center)}>
+                                  {detail ? 'Edit' : 'Add Details'}
+                                </Button>
+                          )}
+                          {revisions.length > 1 && (
+                            <Button variant="ghost" size="sm" onClick={() => setHistoryCenterCode(row.tcCode)}>
+                              History ({revisions.length})
+                            </Button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </SortableTable>
             </div>
@@ -741,6 +1073,119 @@ export default function HddPendriveRequirementPage() {
           <h1 className="text-xl font-semibold text-slate-900">{activeTab.label}</h1>
         </section>
       )}
+
+      <Modal
+        open={Boolean(centerDraft)}
+        onClose={() => setCenterDraft(null)}
+        title={centerDraft?.id ? 'Edit TC Center' : 'Add TC Center'}
+      >
+        {centerDraft && (
+          <form onSubmit={saveCenter} className="space-y-4">
+            {centerFormError && <Alert type="error">{centerFormError}</Alert>}
+            <Select
+              label="Zone"
+              value={centerDraft.zone}
+              onChange={event => setCenterDraft(previous => previous ? { ...previous, zone: event.target.value } : previous)}
+              options={ZONES.map(zone => ({ value: zone, label: zone }))}
+              placeholder="Select zone"
+              required
+            />
+            <Input label="State" value={centerDraft.state}
+              onChange={event => setCenterDraft(previous => previous ? { ...previous, state: event.target.value } : previous)} required />
+            <Input label="City" value={centerDraft.city}
+              onChange={event => setCenterDraft(previous => previous ? { ...previous, city: event.target.value } : previous)} required />
+            <Input label="TC Code" value={centerDraft.tcCode}
+              onChange={event => setCenterDraft(previous => previous ? { ...previous, tcCode: event.target.value } : previous)} required />
+            <Input label="TC Type" value={centerDraft.tcType}
+              onChange={event => setCenterDraft(previous => previous ? { ...previous, tcType: event.target.value } : previous)} required />
+            <Input label="TC Name" value={centerDraft.tcName}
+              onChange={event => setCenterDraft(previous => previous ? { ...previous, tcName: event.target.value } : previous)} required />
+            <Select
+              label="TC Status"
+              value={centerDraft.tcStatus}
+              onChange={event => setCenterDraft(previous => previous
+                ? { ...previous, tcStatus: event.target.value as TCCenterStatus }
+                : previous)}
+              options={TC_CENTER_STATUSES.map(status => ({ value: status, label: status }))}
+            />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setCenterDraft(null)}>Cancel</Button>
+              <Button type="submit">Save TC Center</Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(cctvEditor)}
+        onClose={() => setCctvEditor(null)}
+        title={cctvEditor ? `CCTV Details · ${cctvEditor.centerCode}` : 'CCTV Details'}
+      >
+        {cctvEditor && (
+          <div className="space-y-4">
+            {cctvEditorError && <Alert type="error">{cctvEditorError}</Alert>}
+            {latestDetailByCode.get(cctvEditor.centerCode.trim().toLocaleLowerCase())?.approvalStatus === 'returned' && (
+              <p className="text-sm text-amber-800">This record was sent back. Add mandatory remarks explaining the resubmission.</p>
+            )}
+            {latestDetailByCode.get(cctvEditor.centerCode.trim().toLocaleLowerCase())?.approvalStatus === 'approved' && (
+              <p className="text-sm text-amber-800">The one-time edit permission will be locked again when these changes are submitted.</p>
+            )}
+            <Input label="No. of Nodes" type="number" min="0" step="1" value={cctvEditor.nodes}
+              onChange={event => setCctvEditor(previous => previous ? { ...previous, nodes: event.target.value } : previous)} />
+            <Input label="CCTV Setup Type" value={cctvEditor.cctvSetupType}
+              onChange={event => setCctvEditor(previous => previous ? { ...previous, cctvSetupType: event.target.value } : previous)} />
+            <Input label="# Camera Count" type="number" min="0" step="1" value={cctvEditor.cameraCount}
+              onChange={event => setCctvEditor(previous => previous ? { ...previous, cameraCount: event.target.value } : previous)} />
+            <Input label="Per Camera per hrs requirement (in MB)" type="number" min="0" step="any"
+              value={cctvEditor.perCameraPerHourRequirementMb}
+              onChange={event => setCctvEditor(previous => previous
+                ? { ...previous, perCameraPerHourRequirementMb: event.target.value }
+                : previous)} />
+            <Textarea
+              label="Resubmission remarks"
+              value={cctvEditor.resubmissionRemarks}
+              onChange={event => setCctvEditor(previous => previous
+                ? { ...previous, resubmissionRemarks: event.target.value }
+                : previous)}
+              required={latestDetailByCode.get(cctvEditor.centerCode.trim().toLocaleLowerCase())?.approvalStatus === 'returned'}
+              rows={3}
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setCctvEditor(null)}>Cancel</Button>
+              <Button onClick={saveCCTVEditor}>Send for Approval</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(historyCenterCode)}
+        onClose={() => setHistoryCenterCode('')}
+        title={`CCTV Details history · ${historyCenterCode}`}
+        size="lg"
+      >
+        <div className="space-y-3">
+          {historyRows.map(detail => (
+            <article key={detail.id} className="rounded-lg border border-slate-200 p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold text-slate-800">Version {detail.revision || 1}</h3>
+                <Badge variant={detail.approvalStatus === 'approved' ? 'success' : detail.approvalStatus === 'returned' ? 'error' : 'warning'}>
+                  {detail.approvalStatus === 'approved' ? 'Approved' : detail.approvalStatus === 'returned' ? 'Sent Back' : 'Sent for Approval'}
+                </Badge>
+              </div>
+              <p className="text-sm text-slate-700">
+                {detail.nodes} nodes · {detail.cctvSetupType} · {detail.cameraCount} cameras · {detail.perCameraPerHourRequirementMb} MB
+              </p>
+              {detail.submissionRemarks && <p className="mt-2 text-sm"><strong>Resubmission remarks:</strong> {detail.submissionRemarks}</p>}
+              {detail.approvalRemarks && <p className="mt-1 text-sm"><strong>Reviewer remarks:</strong> {detail.approvalRemarks}</p>}
+              <p className="mt-2 text-xs text-slate-500">
+                Submitted {new Date(detail.createdAt).toLocaleString()}
+                {detail.reviewedAt ? ` · Reviewed ${new Date(detail.reviewedAt).toLocaleString()}` : ''}
+              </p>
+            </article>
+          ))}
+        </div>
+      </Modal>
     </div>
   );
 }

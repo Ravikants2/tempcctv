@@ -98,6 +98,12 @@ The current design is useful for a demo, but the full-database GitHub write mode
 - Authorized zonal users can confirm installation for one or multiple venues, provide the installation date, and accept the installation declaration.
 - Operations dashboards show work-order and temporary CCTV completion counts.
 
+### HDD/Pen Drive Requirement
+
+- Super Admins and Sub Admins can maintain TC Center details by spreadsheet or manual entry and can enable a one-time CCTV edit for an approved TC Code.
+- CCTV Details are limited to active TC Centers. Authorized users can edit records until approval; a sent-back record requires resubmission remarks, and each save creates a revision for history.
+- Approvers can review and approve or return records, including bulk actions for pending records in a selected zone. Configure zonal approvers as custom roles with the appropriate HDD Approval permissions and zone assignments.
+
 ### Post-exam observations
 
 - Backend users can add an observation against a venue and exam date.

@@ -17,12 +17,13 @@ describe('HddPendriveRequirementPage', () => {
   let mockData: AppData;
   let updatedData: AppData | undefined;
   let allowedPermissions: string[];
+  let mockAuthContext: ReturnType<typeof useAuth>;
 
   beforeEach(() => {
     allowedPermissions = [
       'upload_requirements',
       'hdd:tc-centers:view', 'hdd:tc-centers:upload',
-      'hdd:cctv-details:view', 'hdd:cctv-details:upload',
+      'hdd:cctv-details:view', 'hdd:cctv-details:upload', 'hdd:cctv-details:edit',
       'hdd:approval:view', 'hdd:master-data:view',
     ];
     mockData = {
@@ -62,7 +63,7 @@ describe('HddPendriveRequirementPage', () => {
         tcStatus: 'Not in Use',
       },
     ]);
-    vi.mocked(useAuth).mockReturnValue({
+    mockAuthContext = {
       currentUser: { id: 'admin', name: 'Admin', email: 'admin@example.com', role: 'super_admin' },
       data: mockData,
       syncStatus: 'idle',
@@ -78,7 +79,8 @@ describe('HddPendriveRequirementPage', () => {
       addAuditLog: vi.fn(),
       can: permission => allowedPermissions.includes(permission),
       reloadFromGitHub: async () => undefined,
-    });
+    };
+    vi.mocked(useAuth).mockReturnValue(mockAuthContext);
   });
 
   const renderPage = (path: string) => render(
@@ -101,8 +103,72 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('heading', { name: 'CCTV Details' })).toBeInTheDocument();
   });
 
+  it('lets Super Admins add a TC Center manually', () => {
+    renderPage('/hdd-pendrive-requirement/tc-center-details');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add TC Center' }));
+    const centerDialog = within(screen.getByRole('dialog'));
+    fireEvent.change(centerDialog.getByRole('combobox', { name: 'Zone' }), { target: { value: 'North 1' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'State' }), { target: { value: 'Delhi' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'City' }), { target: { value: 'New Delhi' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'TC Code' }), { target: { value: 'TC-9001' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'TC Type' }), { target: { value: 'College' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'TC Name' }), { target: { value: 'Manual Center' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save TC Center' }));
+
+    expect(updatedData?.tcCenters).toHaveLength(2);
+    expect(updatedData?.tcCenters[1]).toMatchObject({
+      zone: 'North 1',
+      state: 'Delhi',
+      city: 'New Delhi',
+      tcCode: 'TC-9001',
+      tcType: 'College',
+      tcName: 'Manual Center',
+      tcStatus: 'Active',
+      cctvEditEnabled: false,
+    });
+  });
+
+  it('lets Super Admins edit an existing TC Center online', () => {
+    renderPage('/hdd-pendrive-requirement/tc-center-details');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(within(screen.getByRole('dialog')).getByRole('textbox', { name: 'TC Name' }), {
+      target: { value: 'Renamed Center' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save TC Center' }));
+
+    expect(updatedData?.tcCenters[0]).toMatchObject({
+      id: 'tc-center-existing',
+      tcName: 'Renamed Center',
+      createdAt: '2026-01-01',
+    });
+  });
+
+  it('lets a TC Center administrator enable one-time CCTV editing for an approved code', () => {
+    mockData.cctvDetails = [{
+      id: 'cctv-detail-approved',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'IP CCTV',
+      cameraCount: 24,
+      perCameraPerHourRequirementMb: 3.5,
+      approvalStatus: 'approved',
+      revision: 1,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    }];
+    renderPage('/hdd-pendrive-requirement/tc-center-details');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enable CCTV edit' }));
+
+    expect(updatedData?.tcCenters[0].cctvEditEnabled).toBe(true);
+  });
+
   it('redirects users to their first permitted sub-tab', async () => {
     allowedPermissions = ['hdd:cctv-details:view'];
+    mockAuthContext.currentUser = { id: 'user', name: 'User', email: 'user@example.com', role: 'user' };
 
     renderPage('/hdd-pendrive-requirement/tc-center-details');
 
@@ -332,6 +398,7 @@ describe('HddPendriveRequirementPage', () => {
       cctvSetupType: 'IP CCTV',
       cameraCount: '28',
       perCameraPerHourRequirementMb: '4',
+      resubmissionRemarks: 'Updated the camera count.',
     }]);
     const file = new File(['data'], 'cctv-details.xlsx');
     const { container } = renderPage('/hdd-pendrive-requirement/cctv-details');
@@ -343,13 +410,113 @@ describe('HddPendriveRequirementPage', () => {
 
     expect(updatedData?.cctvDetails[0]).toMatchObject({
       id: 'cctv-detail-1',
+      approvalStatus: 'returned',
+      approvalRemarks: 'Update the camera count',
+    });
+    expect(updatedData?.cctvDetails[1]).toMatchObject({
       approvalStatus: 'pending',
-      approvalRemarks: '',
-      reviewedBy: undefined,
-      reviewedAt: undefined,
+      revision: 2,
+      previousRevisionId: 'cctv-detail-1',
+      submissionRemarks: 'Updated the camera count.',
       nodes: 3,
       cameraCount: 28,
     });
+  });
+
+  it('requires remarks when editing a sent-back record and preserves its prior revision', () => {
+    mockData.cctvDetails = [{
+      id: 'cctv-detail-returned',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'IP CCTV',
+      cameraCount: 24,
+      perCameraPerHourRequirementMb: 3.5,
+      approvalStatus: 'returned',
+      approvalRemarks: 'Correct the camera count',
+      revision: 1,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    }];
+    renderPage('/hdd-pendrive-requirement/cctv-details');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'No. of Nodes' }), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send for Approval' }));
+    expect(screen.getByText('Resubmission remarks are required for sent-back CCTV Details.')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Resubmission remarks' }), {
+      target: { value: 'Updated the node count.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send for Approval' }));
+
+    expect(updatedData?.cctvDetails).toHaveLength(2);
+    expect(updatedData?.cctvDetails[0].approvalStatus).toBe('returned');
+    expect(updatedData?.cctvDetails[1]).toMatchObject({
+      approvalStatus: 'pending',
+      revision: 2,
+      submissionRemarks: 'Updated the node count.',
+      nodes: 3,
+    });
+  });
+
+  it('locks approved CCTV edits unless an administrator previously enabled the one-time edit', () => {
+    mockData.tcCenters[0].cctvEditEnabled = true;
+    mockData.cctvDetails = [{
+      id: 'cctv-detail-approved',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'IP CCTV',
+      cameraCount: 24,
+      perCameraPerHourRequirementMb: 3.5,
+      approvalStatus: 'approved',
+      revision: 1,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    }];
+    renderPage('/hdd-pendrive-requirement/cctv-details');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'No. of Nodes' }), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send for Approval' }));
+
+    expect(updatedData?.cctvDetails[0].approvalStatus).toBe('approved');
+    expect(updatedData?.cctvDetails[1]).toMatchObject({
+      approvalStatus: 'pending',
+      revision: 2,
+      previousRevisionId: 'cctv-detail-approved',
+      nodes: 3,
+    });
+    expect(updatedData?.tcCenters[0].cctvEditEnabled).toBe(false);
+  });
+
+  it('lets only Super Admin and Sub Admin view TC Center Details', () => {
+    allowedPermissions = [
+      'hdd:tc-centers:view',
+      'hdd:cctv-details:view',
+      'hdd:cctv-details:edit',
+    ];
+    vi.mocked(useAuth).mockReturnValue({
+      ...mockData,
+      currentUser: { id: 'user', name: 'User', email: 'user@example.com', role: 'user' },
+      data: mockData,
+      syncStatus: 'idle',
+      syncError: '',
+      isApiConfigured: false,
+      login: async () => false,
+      logout: async () => undefined,
+      createUserAccount: async user => user,
+      changeUserPassword: async () => undefined,
+      updateData: vi.fn(),
+      addAuditLog: vi.fn(),
+      can: permission => allowedPermissions.includes(permission),
+      reloadFromGitHub: async () => undefined,
+    });
+    renderPage('/hdd-pendrive-requirement/tc-center-details');
+
+    expect(screen.getByRole('heading', { name: 'CCTV Details' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'TC Center details' })).not.toBeInTheDocument();
   });
 
   it('rejects CCTV uploads for inactive TC Codes', async () => {

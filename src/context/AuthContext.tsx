@@ -67,15 +67,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const requirementIds = new Set(requirements.map(requirement => requirement.id));
     const installations = data.installations.filter(record => requirementIds.has(record.requirementId));
     const installationIds = new Set(installations.map(record => record.id));
-    const tcCenters = data.tcCenters.filter(center => zonePolicy.zones.includes(center.zone));
+    const hddAdmin = signedInUser.role === 'super_admin' || signedInUser.role === 'sub_admin';
+    const tcCenters = hddAdmin
+      ? data.tcCenters
+      : data.tcCenters.filter(center => zonePolicy.zones.includes(center.zone));
     const tcCodes = new Set(tcCenters.map(center => center.tcCode.trim().toLocaleLowerCase()));
     return {
       ...data,
       requirements,
       tcCenters,
-      cctvDetails: data.cctvDetails.filter(detail =>
-        tcCodes.has(detail.tcCode.trim().toLocaleLowerCase())
-      ),
+      cctvDetails: hddAdmin
+        ? data.cctvDetails
+        : data.cctvDetails.filter(detail => tcCodes.has(detail.tcCode.trim().toLocaleLowerCase())),
       vendors: data.vendors.filter(vendor => zonePolicy.zones.includes(vendor.zone)),
       installations,
       examDates: data.examDates.filter(date => installationIds.has(date.installationRecordId)),

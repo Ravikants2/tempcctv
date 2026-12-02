@@ -130,12 +130,24 @@ describe('Cloudflare Worker API client', () => {
 
     expect(getInitialData().tcCenters).toEqual([]);
     expect(getInitialData().cctvDetails).toEqual([]);
-    expect(normalizeAppData({ tcCenters: [tcCenter] }).tcCenters).toEqual([tcCenter]);
+    expect(normalizeAppData({ tcCenters: [tcCenter] }).tcCenters).toEqual([
+      { ...tcCenter, cctvEditEnabled: false },
+    ]);
     expect(normalizeAppData({ tcCenters: [tcCenter] }).cctvDetails).toEqual([]);
-    expect(normalizeAppData({ cctvDetails: [cctvDetail] }).cctvDetails).toEqual([cctvDetail]);
+    expect(normalizeAppData({ cctvDetails: [cctvDetail] }).cctvDetails).toEqual([
+      { ...cctvDetail, revision: 1 },
+    ]);
     const legacyCctvData = JSON.parse(JSON.stringify({ cctvDetails: [cctvDetail] }));
     delete legacyCctvData.cctvDetails[0].approvalStatus;
     expect(normalizeAppData(legacyCctvData).cctvDetails[0].approvalStatus).toBe('pending');
+    const revisionData = JSON.parse(JSON.stringify({
+      cctvDetails: [
+        cctvDetail,
+        { ...cctvDetail, id: 'cctv-detail-2', createdAt: '2026-01-02' },
+      ],
+    }));
+    revisionData.cctvDetails.forEach((detail: Record<string, unknown>) => delete detail.revision);
+    expect(normalizeAppData(revisionData).cctvDetails.map(detail => detail.revision)).toEqual([1, 2]);
     expect(normalizeAppData({}).tcCenters).toEqual([]);
     const legacyData = JSON.parse(JSON.stringify({ tcCenters: [tcCenter] }));
     delete legacyData.tcCenters[0].tcStatus;

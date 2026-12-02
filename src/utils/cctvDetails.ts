@@ -1,4 +1,18 @@
-import type { TCCenterCCTVExcelRow } from '../types';
+import type { TCCenterCCTVDetail, TCCenterCCTVExcelRow } from '../types';
+
+export function getLatestCCTVDetails(details: TCCenterCCTVDetail[]): TCCenterCCTVDetail[] {
+  const latestByCode = new Map<string, TCCenterCCTVDetail>();
+  details.forEach(detail => {
+    const key = detail.tcCode.trim().toLocaleLowerCase();
+    const current = latestByCode.get(key);
+    if (!current ||
+      (detail.revision || 1) > (current.revision || 1) ||
+      ((detail.revision || 1) === (current.revision || 1) && detail.createdAt > current.createdAt)) {
+      latestByCode.set(key, detail);
+    }
+  });
+  return [...latestByCode.values()];
+}
 
 export const CCTV_DETAIL_COLUMNS: Array<{ key: keyof TCCenterCCTVExcelRow; label: string }> = [
   { key: 'zone', label: 'Zone' },

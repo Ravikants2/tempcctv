@@ -68,6 +68,7 @@ export interface TCCenterMaster {
   tcType: string;
   tcName: string;
   tcStatus: TCCenterStatus;
+  cctvEditEnabled?: boolean;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -80,8 +81,11 @@ export interface TCCenterCCTVDetail {
   cctvSetupType: string;
   cameraCount: number;
   perCameraPerHourRequirementMb: number;
+  revision?: number;
+  previousRevisionId?: string;
   approvalStatus: ApprovalStatus;
   approvalRemarks?: string;
+  submissionRemarks?: string;
   reviewedBy?: string;
   reviewedAt?: string;
   createdBy: string;

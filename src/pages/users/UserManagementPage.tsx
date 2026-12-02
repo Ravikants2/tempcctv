@@ -595,6 +595,9 @@ export default function UserManagementPage() {
               <Input label="Role name" value={roleDraft.name}
                 onChange={event => setRoleDraft(previous => previous ? { ...previous, name: event.target.value } : previous)}
                 placeholder="e.g. Regional Finance Reviewer" required />
+              <p className="text-xs text-slate-500">
+                For ROM/ZOM approvers, create separate custom roles, enable the HDD Approval queue and decision permissions, and select only their assigned zones.
+              </p>
               <PermissionEditor permissions={roleDraft.permissions} allZones={roleDraft.allZones} zones={roleDraft.zones}
                 onPermissionChange={(permission, checked) => togglePermission(permission, checked, 'role')}
                 onAllZonesChange={checked => setRoleDraft(previous => previous ? { ...previous, allZones: checked } : previous)}

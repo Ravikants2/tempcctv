@@ -68,9 +68,27 @@ export function normalizeAppData(data: Partial<AppData>): AppData {
   const tcCenters = (Array.isArray(data.tcCenters) ? data.tcCenters : []).map(center => ({
     ...center,
     tcStatus: TC_CENTER_STATUSES.find(status => status === center.tcStatus) || TC_CENTER_STATUSES[0],
+    cctvEditEnabled: center.cctvEditEnabled === true,
   }));
+  const cctvRevisionCounts = new Map<string, number>();
+  const legacyRevisionNumbers = new Map<string, number>();
+  [...(Array.isArray(data.cctvDetails) ? data.cctvDetails : [])]
+    .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+    .forEach(detail => {
+      const code = detail.tcCode.trim().toLocaleLowerCase();
+      const nextRevision = (legacyRevisionNumbers.get(code) || 0) + 1;
+      legacyRevisionNumbers.set(code, nextRevision);
+      if (!Number.isInteger(detail.revision) || (detail.revision || 0) < 1) {
+        cctvRevisionCounts.set(detail.id, nextRevision);
+      } else {
+        legacyRevisionNumbers.set(code, Math.max(nextRevision, detail.revision || 0));
+      }
+    });
   const cctvDetails = (Array.isArray(data.cctvDetails) ? data.cctvDetails : []).map(detail => ({
     ...detail,
+    revision: detail.revision && Number.isInteger(detail.revision) && detail.revision > 0
+      ? detail.revision
+      : cctvRevisionCounts.get(detail.id) || 1,
     approvalStatus: ['pending', 'returned', 'approved'].includes(detail.approvalStatus)
       ? detail.approvalStatus
       : 'pending' as const,

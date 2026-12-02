@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { exportBackup, importBackup } from '../../utils/storage';
 import { PageExportActions } from './PageExportActions';
-import { hddPendriveTabs } from '../../pages/requirements/hddPendriveTabs';
+import { getAccessibleHddTabs } from '../../pages/requirements/hddPendriveTabs';
 import { PERMISSION_SECTIONS } from '../../utils/permissions';
 import { clsx } from 'clsx';
 import {
@@ -40,7 +40,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const restoreRef = useRef<HTMLInputElement>(null);
   const visibleNavItems = navItems.filter(item => can(item.permission));
-  const visibleHddTabs = hddPendriveTabs.filter(tab => can(tab.permission));
+  const visibleHddTabs = getAccessibleHddTabs(currentUser?.role, can);
   const canAccessTempCctv = PERMISSION_SECTIONS
     .filter(section => section.id !== 'hdd-pendrive')
     .some(section => section.options.some(option => option.key.startsWith('page:') && can(option.key)));
