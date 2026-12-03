@@ -1,4 +1,4 @@
-export const TC_TYPE_OPTIONS = ['Data', 'iDZ', 'TiDZ', 'LISP'] as const;
+export const TC_TYPE_OPTIONS = ['Data', 'iDZ', 'TiDZ', 'LISP', 'LTL'] as const;
 export const CCTV_SETUP_TYPE_OPTIONS = ['Venue', 'Vendor'] as const;
 
 export type TCTypeOption = typeof TC_TYPE_OPTIONS[number];

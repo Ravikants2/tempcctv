@@ -135,6 +135,7 @@ describe('Cloudflare Worker API client', () => {
       { ...tcCenter, tcType: 'Data', cctvEditEnabled: false },
     ]);
     expect(normalizeAppData({ tcCenters: [{ ...tcCenter, tcType: 'idz' }] }).tcCenters[0].tcType).toBe('iDZ');
+    expect(normalizeAppData({ tcCenters: [{ ...tcCenter, tcType: 'ltl' }] }).tcCenters[0].tcType).toBe('LTL');
     expect(normalizeAppData({ tcCenters: [tcCenter] }).cctvDetails).toEqual([]);
     const legacyCctvDetail = Object.fromEntries(
       Object.entries(cctvDetail).filter(([key]) => key !== 'recordingHours')

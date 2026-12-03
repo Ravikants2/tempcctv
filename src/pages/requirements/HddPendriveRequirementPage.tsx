@@ -229,7 +229,9 @@ export default function HddPendriveRequirementPage() {
   const filterOptions = {
     zone: getFilterOptions(data.tcCenters.map(center => center.zone)),
     state: getFilterOptions(centersInSelectedZone.map(center => center.state)),
-    city: getFilterOptions(centersInSelectedState.map(center => center.city)),
+    city: filters.zone && filters.state
+      ? getFilterOptions(centersInSelectedState.map(center => center.city))
+      : [],
     tcType: getFilterOptions(centersInSelectedCity.map(center => center.tcType)),
     tcStatus: getFilterOptions(centersInSelectedType.map(center => center.tcStatus)),
   };
@@ -992,6 +994,7 @@ export default function HddPendriveRequirementPage() {
               onChange={event => updateFilter('city', event.target.value)}
               options={filterOptions.city}
               placeholder="All Cities"
+              disabled={!filters.zone || !filters.state}
             />
             <Select
               aria-label="TC Type"

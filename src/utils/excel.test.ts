@@ -176,6 +176,8 @@ describe('TC Center Excel tools', () => {
       'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'TC Status',
     ]);
     expect(workbook.Workbook?.Names?.some(name => name.Name === 'TCCenterTypes')).toBe(true);
+    expect(XLSX.utils.sheet_to_json<string[]>(workbook.Sheets['_Lists'], { header: 1 }).flat())
+      .toContain('LTL');
     expect(strFromU8(unzipSync(bytes)['xl/worksheets/sheet1.xml']))
       .toContain('<formula1>TCCenterTypes</formula1>');
   });

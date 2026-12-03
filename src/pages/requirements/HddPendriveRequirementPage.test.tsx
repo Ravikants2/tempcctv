@@ -65,7 +65,7 @@ describe('HddPendriveRequirementPage', () => {
         state: 'Karnataka',
         city: 'Bengaluru',
         tcCode: 'TC-2002',
-        tcType: 'TiDZ',
+        tcType: 'LTL',
         tcName: 'New Center',
         tcStatus: 'Not in Use',
       },
@@ -256,7 +256,7 @@ describe('HddPendriveRequirementPage', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'TC Code' }), { target: { value: 'TC-9001' } });
     const tcTypeSelect = centerDialog.getByRole('combobox', { name: 'TC Type' });
     expect(within(tcTypeSelect).getAllByRole('option').map(option => option.textContent)).toEqual([
-      'Select TC Type', 'Data', 'iDZ', 'TiDZ', 'LISP',
+      'Select TC Type', 'Data', 'iDZ', 'TiDZ', 'LISP', 'LTL',
     ]);
     fireEvent.change(tcTypeSelect, { target: { value: 'iDZ' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'TC Name' }), { target: { value: 'Manual Center' } });
@@ -344,10 +344,14 @@ describe('HddPendriveRequirementPage', () => {
     const city = screen.getByRole('combobox', { name: 'City' });
     const tcType = screen.getByRole('combobox', { name: 'TC Type' });
     const tcStatus = screen.getByRole('combobox', { name: 'TC Status' });
+    expect(city).toBeDisabled();
+    expect(within(city).queryByRole('option', { name: 'New Delhi' })).not.toBeInTheDocument();
     fireEvent.change(zone, { target: { value: 'South 1' } });
     expect(within(state).getByRole('option', { name: 'Karnataka' })).toBeInTheDocument();
     expect(within(state).queryByRole('option', { name: 'Delhi' })).not.toBeInTheDocument();
+    expect(city).toBeDisabled();
     fireEvent.change(state, { target: { value: 'Karnataka' } });
+    expect(city).toBeEnabled();
     expect(within(city).getByRole('option', { name: 'Bengaluru' })).toBeInTheDocument();
     expect(within(city).queryByRole('option', { name: 'New Delhi' })).not.toBeInTheDocument();
     fireEvent.change(city, { target: { value: 'Bengaluru' } });
@@ -918,7 +922,7 @@ describe('HddPendriveRequirementPage', () => {
     expect(updatedData?.tcCenters[1]).toMatchObject({
       zone: 'South 1',
       tcCode: 'TC-2002',
-      tcType: 'TiDZ',
+      tcType: 'LTL',
       tcName: 'New Center',
       tcStatus: 'Not in Use',
       createdBy: 'admin',
@@ -961,7 +965,7 @@ describe('HddPendriveRequirementPage', () => {
 
     fireEvent.change(fileInput!, { target: { files: [file] } });
 
-    expect(await screen.findByText('TC Type must be Data, iDZ, TiDZ, LISP')).toBeInTheDocument();
+    expect(await screen.findByText('TC Type must be Data, iDZ, TiDZ, LISP, LTL')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeDisabled();
   });
 
