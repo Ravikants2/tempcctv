@@ -14,7 +14,7 @@ const makeRevision = (
   id: `cctv-${revision}`,
   tcCode: ' TC-1001 ',
   nodes: revision,
-  cctvSetupType: 'IP CCTV',
+  cctvSetupType: 'Venue',
   cameraCount: 20,
   recordingHours: 1,
   footageSizeGb: 20 * 3 / 1024,

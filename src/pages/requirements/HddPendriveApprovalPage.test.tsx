@@ -13,7 +13,7 @@ const makeCenter = (index: number): TCCenterMaster => ({
   state: index % 2 ? 'Delhi' : 'Karnataka',
   city: index % 2 ? 'New Delhi' : 'Bengaluru',
   tcCode: `TC-${index}`,
-  tcType: 'College',
+  tcType: 'iDZ',
   tcName: `Test Center ${index}`,
   tcStatus: 'Active',
   createdBy: 'uploader',
@@ -25,7 +25,7 @@ const makeDetail = (index: number, approvalStatus: TCCenterCCTVDetail['approvalS
   id: `detail-${index}`,
   tcCode: `TC-${index}`,
   nodes: 1,
-  cctvSetupType: 'IP CCTV',
+  cctvSetupType: 'Venue',
   cameraCount: 20,
   footageSizeGb: 20 * 3 / 1024,
   recordings: Array.from({ length: 3 }, (_, screenshotIndex) => ({
@@ -111,7 +111,7 @@ describe('HddPendriveApprovalPage', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all pending rows on this page' }));
     fireEvent.click(screen.getByRole('button', { name: 'Approve selected (2)' }));
 
-    expect(updatedData?.cctvDetails.map(detail => detail.approvalStatus)).toEqual(['approved', 'approved']);
+    expect(updatedData?.cctvDetails.map(detail => detail.approvalStatus)).toEqual(['surveillance_pending', 'surveillance_pending']);
     expect(addAuditLog).toHaveBeenCalledTimes(2);
   });
 
@@ -128,10 +128,11 @@ describe('HddPendriveApprovalPage', () => {
     });
     expect(screen.getByText('Corrected maximum: 2 GB · 103 MB per camera per hour')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Approve corrected submission' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve for Surveillance Team' }));
 
     expect(updatedData?.cctvDetails[0]).toMatchObject({
-      approvalStatus: 'approved',
+      approvalStatus: 'surveillance_pending',
+      reviewedBy: 'reviewer',
       footageSizeGb: 2,
       recordings: [
         { recordingHours: 1, footageSizeGb: 2 },
@@ -144,7 +145,7 @@ describe('HddPendriveApprovalPage', () => {
       'TCCenterCCTVDetail',
       'detail-1',
       expect.objectContaining({ approvalStatus: 'pending' }),
-      expect.objectContaining({ approvalStatus: 'approved', footageSizeGb: 2 })
+      expect.objectContaining({ approvalStatus: 'surveillance_pending', footageSizeGb: 2 })
     );
   });
 
@@ -155,10 +156,25 @@ describe('HddPendriveApprovalPage', () => {
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 1 Hrs of Recording' }), {
       target: { value: '0' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Approve corrected submission' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve for Surveillance Team' }));
 
     expect(updatedData).toBeUndefined();
     expect(screen.getByText('Enter positive recording hours and a non-negative footage size for each screenshot.')).toBeInTheDocument();
+  });
+
+  it('finalizes Surveillance Team approval into Master Data', () => {
+    mockData.cctvDetails = [makeDetail(1, 'surveillance_pending')];
+    render(<HddPendriveApprovalPage stage="surveillance" />);
+
+    expect(screen.getByRole('heading', { name: 'Surveillance Team Approver' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'TC-1' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review & approve' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finalize approval' }));
+
+    expect(updatedData?.cctvDetails[0]).toMatchObject({
+      approvalStatus: 'approved',
+      surveillanceReviewedBy: 'reviewer',
+    });
   });
 
   it('keeps drafts out of the approval queue and blocks approval without three screenshots', () => {

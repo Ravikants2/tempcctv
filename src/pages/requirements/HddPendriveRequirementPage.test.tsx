@@ -41,7 +41,7 @@ describe('HddPendriveRequirementPage', () => {
         state: 'Delhi',
         city: 'New Delhi',
         tcCode: 'TC-1001',
-        tcType: 'College',
+        tcType: 'iDZ',
         tcName: 'Old Center Name',
         tcStatus: 'Active',
         createdBy: 'admin',
@@ -56,7 +56,7 @@ describe('HddPendriveRequirementPage', () => {
         state: 'Delhi',
         city: 'New Delhi',
         tcCode: 'tc-1001',
-        tcType: 'University',
+        tcType: 'lisp',
         tcName: 'Updated Center Name',
         tcStatus: 'Inactive',
       },
@@ -65,7 +65,7 @@ describe('HddPendriveRequirementPage', () => {
         state: 'Karnataka',
         city: 'Bengaluru',
         tcCode: 'TC-2002',
-        tcType: 'School',
+        tcType: 'TiDZ',
         tcName: 'New Center',
         tcStatus: 'Not in Use',
       },
@@ -113,7 +113,7 @@ describe('HddPendriveRequirementPage', () => {
         state: 'Delhi',
         city: 'New Delhi',
         tcCode: 'TC-2002',
-        tcType: 'College',
+        tcType: 'TiDZ',
         tcName: 'Pending Center',
         tcStatus: 'Active',
         createdBy: 'admin',
@@ -126,7 +126,7 @@ describe('HddPendriveRequirementPage', () => {
         state: 'Karnataka',
         city: 'Bengaluru',
         tcCode: 'TC-3003',
-        tcType: 'School',
+        tcType: 'TiDZ',
         tcName: 'Returned Center',
         tcStatus: 'Inactive',
         createdBy: 'admin',
@@ -139,7 +139,7 @@ describe('HddPendriveRequirementPage', () => {
         state: 'Gujarat',
         city: 'Ahmedabad',
         tcCode: 'TC-4004',
-        tcType: 'School',
+        tcType: 'TiDZ',
         tcName: 'No Data Center',
         tcStatus: 'Not in Use',
         createdBy: 'admin',
@@ -152,7 +152,7 @@ describe('HddPendriveRequirementPage', () => {
         id: 'cctv-detail-approved',
         tcCode: 'TC-1001',
         nodes: 2,
-        cctvSetupType: 'IP CCTV',
+        cctvSetupType: 'venue',
         cameraCount: 24,
         recordingHours: 1,
         footageSizeGb: 4.1015625,
@@ -166,7 +166,7 @@ describe('HddPendriveRequirementPage', () => {
         id: 'cctv-detail-pending',
         tcCode: 'TC-2002',
         nodes: 1,
-        cctvSetupType: 'IP CCTV',
+        cctvSetupType: 'Venue',
         cameraCount: 12,
         recordingHours: 1,
         footageSizeGb: 1.171875,
@@ -180,7 +180,7 @@ describe('HddPendriveRequirementPage', () => {
         id: 'cctv-detail-returned',
         tcCode: 'TC-3003',
         nodes: 1,
-        cctvSetupType: 'Analog',
+        cctvSetupType: 'Vendor',
         cameraCount: 8,
         recordingHours: 1,
         footageSizeGb: 0.390625,
@@ -218,7 +218,7 @@ describe('HddPendriveRequirementPage', () => {
       state: 'Karnataka',
       city: 'Bengaluru',
       tcCode: `TC-${5000 + index}`,
-      tcType: 'School',
+      tcType: 'TiDZ',
       tcName: `Dashboard Center ${index + 1}`,
       tcStatus: 'Active' as const,
       createdBy: 'admin',
@@ -244,11 +244,21 @@ describe('HddPendriveRequirementPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add TC Center' }));
     const centerDialog = within(screen.getByRole('dialog'));
-    fireEvent.change(centerDialog.getByRole('combobox', { name: 'Zone' }), { target: { value: 'North 1' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'State' }), { target: { value: 'Delhi' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'City' }), { target: { value: 'New Delhi' } });
+    const zoneSelect = centerDialog.getByRole('combobox', { name: 'Zone' });
+    fireEvent.change(zoneSelect, { target: { value: 'North 1' } });
+    const stateSelect = centerDialog.getByRole('combobox', { name: 'State' });
+    expect(within(stateSelect).getByRole('option', { name: 'Delhi' })).toBeInTheDocument();
+    expect(within(stateSelect).queryByRole('option', { name: 'Karnataka' })).not.toBeInTheDocument();
+    fireEvent.change(stateSelect, { target: { value: 'Delhi' } });
+    const citySelect = centerDialog.getByRole('combobox', { name: 'City' });
+    expect(within(citySelect).getByRole('option', { name: 'New Delhi' })).toBeInTheDocument();
+    fireEvent.change(citySelect, { target: { value: 'New Delhi' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'TC Code' }), { target: { value: 'TC-9001' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'TC Type' }), { target: { value: 'College' } });
+    const tcTypeSelect = centerDialog.getByRole('combobox', { name: 'TC Type' });
+    expect(within(tcTypeSelect).getAllByRole('option').map(option => option.textContent)).toEqual([
+      'Select TC Type', 'Data', 'iDZ', 'TiDZ', 'LISP',
+    ]);
+    fireEvent.change(tcTypeSelect, { target: { value: 'iDZ' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'TC Name' }), { target: { value: 'Manual Center' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save TC Center' }));
 
@@ -258,7 +268,7 @@ describe('HddPendriveRequirementPage', () => {
       state: 'Delhi',
       city: 'New Delhi',
       tcCode: 'TC-9001',
-      tcType: 'College',
+      tcType: 'iDZ',
       tcName: 'Manual Center',
       tcStatus: 'Active',
       cctvEditEnabled: false,
@@ -286,11 +296,12 @@ describe('HddPendriveRequirementPage', () => {
       id: 'cctv-detail-approved',
       tcCode: 'TC-1001',
       nodes: 2,
-      cctvSetupType: 'IP CCTV',
+      cctvSetupType: 'Venue',
       cameraCount: 24,
       recordingHours: 1,
       footageSizeGb: 0.08203125,
       approvalStatus: 'approved',
+      surveillanceReviewedAt: '2026-01-02T00:00:00.000Z',
       revision: 1,
       createdBy: 'admin',
       createdAt: '2026-01-01',
@@ -319,7 +330,7 @@ describe('HddPendriveRequirementPage', () => {
       state: 'Karnataka',
       city: 'Bengaluru',
       tcCode: 'TC-2002',
-      tcType: 'School',
+      tcType: 'TiDZ',
       tcName: 'South Center',
       tcStatus: 'Inactive',
       createdBy: 'admin',
@@ -340,7 +351,7 @@ describe('HddPendriveRequirementPage', () => {
     expect(within(city).getByRole('option', { name: 'Bengaluru' })).toBeInTheDocument();
     expect(within(city).queryByRole('option', { name: 'New Delhi' })).not.toBeInTheDocument();
     fireEvent.change(city, { target: { value: 'Bengaluru' } });
-    fireEvent.change(tcType, { target: { value: 'School' } });
+    fireEvent.change(tcType, { target: { value: 'TiDZ' } });
     expect(within(tcStatus).getByRole('option', { name: 'Inactive' })).toBeInTheDocument();
     expect(within(tcStatus).queryByRole('option', { name: 'Active' })).not.toBeInTheDocument();
     fireEvent.change(tcStatus, { target: { value: 'Inactive' } });
@@ -357,7 +368,7 @@ describe('HddPendriveRequirementPage', () => {
       state: 'Karnataka',
       city: 'Mysuru',
       tcCode: 'TC-3003',
-      tcType: 'College',
+      tcType: 'iDZ',
       tcName: 'Inactive Center',
       tcStatus: 'Inactive',
       createdBy: 'admin',
@@ -368,11 +379,11 @@ describe('HddPendriveRequirementPage', () => {
       id: 'cctv-detail-1',
       tcCode: 'TC-1001',
       nodes: 2,
-      cctvSetupType: 'IP CCTV',
+      cctvSetupType: 'Venue',
       cameraCount: 24,
       recordingHours: 1,
       footageSizeGb: 0.08203125,
-      approvalStatus: 'pending',
+      approvalStatus: 'surveillance_pending',
       createdBy: 'admin',
       createdAt: '2026-01-01',
       updatedAt: '2026-01-01',
@@ -381,7 +392,7 @@ describe('HddPendriveRequirementPage', () => {
 
     expect(screen.getByRole('cell', { name: 'Old Center Name' })).toBeInTheDocument();
     expect(screen.queryByRole('cell', { name: 'Inactive Center' })).not.toBeInTheDocument();
-    expect(screen.getByRole('cell', { name: 'IP CCTV' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Venue' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: '4' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'No. of Nodes' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'CCTV Setup Type' })).toBeInTheDocument();
@@ -399,7 +410,7 @@ describe('HddPendriveRequirementPage', () => {
       state: 'Karnataka',
       city: 'Bengaluru',
       tcCode: 'TC-2002',
-      tcType: 'School',
+      tcType: 'TiDZ',
       tcName: 'Pending Center',
       tcStatus: 'Active',
       createdBy: 'admin',
@@ -411,7 +422,7 @@ describe('HddPendriveRequirementPage', () => {
         id: 'cctv-detail-approved',
         tcCode: 'TC-1001',
         nodes: 2,
-        cctvSetupType: 'IP CCTV',
+        cctvSetupType: 'Venue',
         cameraCount: 24,
         recordingHours: 1,
         footageSizeGb: 0.08203125,
@@ -425,7 +436,7 @@ describe('HddPendriveRequirementPage', () => {
         id: 'cctv-detail-pending',
         tcCode: 'TC-2002',
         nodes: 1,
-        cctvSetupType: 'Analog',
+        cctvSetupType: 'Vendor',
         cameraCount: 8,
         recordingHours: 1,
         footageSizeGb: 0.015625,
@@ -443,10 +454,10 @@ describe('HddPendriveRequirementPage', () => {
       State: 'Delhi',
       City: 'New Delhi',
       'TC Code': 'TC-1001',
-      'TC Type': 'College',
+      'TC Type': 'iDZ',
       'TC Name': 'Old Center Name',
       'No. of Nodes': '2',
-      'CCTV Setup Type': 'IP CCTV',
+      'CCTV Setup Type': 'Venue',
       '# Camera Count': '24',
       'Footage Size (GB)': '0.08203125',
       'Footage Size Per Camera Per Hr (MB)': '4',
@@ -465,12 +476,34 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('button', { name: 'Excel (1)' })).toBeInTheDocument();
   });
 
+  it('removes approved data from Master Data as soon as editing is reopened', () => {
+    mockData.tcCenters[0].cctvEditEnabled = true;
+    mockData.cctvDetails = [{
+      id: 'cctv-detail-approved',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'Venue',
+      cameraCount: 24,
+      footageSizeGb: 1,
+      approvalStatus: 'approved',
+      surveillanceReviewedAt: '2026-01-02T00:00:00.000Z',
+      revision: 1,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    }];
+
+    renderPage('/hdd-pendrive-requirement/master-data');
+
+    expect(screen.queryByRole('cell', { name: 'Old Center Name' })).not.toBeInTheDocument();
+  });
+
   it('filters CCTV Details by every column, including manually entered TC Code', () => {
     mockData.cctvDetails.push({
       id: 'cctv-detail-1',
       tcCode: 'TC-1001',
       nodes: 2,
-      cctvSetupType: 'IP CCTV',
+      cctvSetupType: 'Venue',
       cameraCount: 24,
       recordingHours: 1,
       footageSizeGb: 0.08203125,
@@ -485,7 +518,7 @@ describe('HddPendriveRequirementPage', () => {
       state: 'Karnataka',
       city: 'Bengaluru',
       tcCode: 'TC-2002',
-      tcType: 'School',
+      tcType: 'TiDZ',
       tcName: 'South Center',
       tcStatus: 'Active',
       createdBy: 'admin',
@@ -496,7 +529,7 @@ describe('HddPendriveRequirementPage', () => {
       id: 'cctv-detail-2',
       tcCode: 'TC-2002',
       nodes: 1,
-      cctvSetupType: 'Analog',
+      cctvSetupType: 'Vendor',
       cameraCount: 8,
       recordingHours: 1,
       footageSizeGb: 0.015625,
@@ -512,10 +545,10 @@ describe('HddPendriveRequirementPage', () => {
       State: 'Delhi',
       City: 'New Delhi',
       'TC Code': 'TC-1001',
-      'TC Type': 'College',
+      'TC Type': 'iDZ',
       'TC Name': 'Old Center Name',
       'No. of Nodes': '2',
-      'CCTV Setup Type': 'IP CCTV',
+      'CCTV Setup Type': 'Venue',
       '# Camera Count': '24',
       'Footage Size (GB)': '0.08203125',
       'Footage Size Per Camera Per Hr (MB)': '4',
@@ -540,7 +573,7 @@ describe('HddPendriveRequirementPage', () => {
       state: 'Karnataka',
       city: 'Bengaluru',
       tcCode: `TC-${2000 + index}`,
-      tcType: 'School',
+      tcType: 'TiDZ',
       tcName: `Pagination Center ${index + 1}`,
       tcStatus: 'Active' as const,
       createdBy: 'admin',
@@ -564,10 +597,10 @@ describe('HddPendriveRequirementPage', () => {
       state: 'Delhi',
       city: 'New Delhi',
       tcCode: 'TC-1001',
-      tcType: 'College',
+      tcType: 'idz',
       tcName: 'Old Center Name',
       nodes: '2',
-      cctvSetupType: 'IP CCTV',
+      cctvSetupType: 'venue',
       cameraCount: '24',
       screenshot1RecordingHours: '1',
       screenshot1FootageSizeGb: '0.08203125',
@@ -588,7 +621,7 @@ describe('HddPendriveRequirementPage', () => {
     expect(updatedData?.cctvDetails).toMatchObject([{
       tcCode: 'TC-1001',
       nodes: 2,
-      cctvSetupType: 'IP CCTV',
+      cctvSetupType: 'Venue',
       cameraCount: 24,
       recordings: [
         { recordingHours: 1, footageSizeGb: 0.08203125 },
@@ -605,7 +638,7 @@ describe('HddPendriveRequirementPage', () => {
       id: 'cctv-detail-1',
       tcCode: 'TC-1001',
       nodes: 2,
-      cctvSetupType: 'IP CCTV',
+      cctvSetupType: 'Venue',
       cameraCount: 24,
       recordingHours: 1,
       footageSizeGb: 0.08203125,
@@ -622,10 +655,10 @@ describe('HddPendriveRequirementPage', () => {
       state: 'Delhi',
       city: 'New Delhi',
       tcCode: 'TC-1001',
-      tcType: 'College',
+      tcType: 'iDZ',
       tcName: 'Old Center Name',
       nodes: '3',
-      cctvSetupType: 'IP CCTV',
+      cctvSetupType: 'Venue',
       cameraCount: '28',
       screenshot1RecordingHours: '1',
       screenshot1FootageSizeGb: '0.109375',
@@ -670,7 +703,7 @@ describe('HddPendriveRequirementPage', () => {
       id: 'cctv-detail-returned',
       tcCode: 'TC-1001',
       nodes: 2,
-      cctvSetupType: 'IP CCTV',
+      cctvSetupType: 'Venue',
       cameraCount: 24,
       recordingHours: 1,
       footageSizeGb: 0.08203125,
@@ -723,7 +756,7 @@ describe('HddPendriveRequirementPage', () => {
       id: 'cctv-detail-approved',
       tcCode: 'TC-1001',
       nodes: 2,
-      cctvSetupType: 'IP CCTV',
+      cctvSetupType: 'Venue',
       cameraCount: 24,
       recordingHours: 1,
       footageSizeGb: 0.08203125,
@@ -763,7 +796,7 @@ describe('HddPendriveRequirementPage', () => {
     const { container } = renderPage('/hdd-pendrive-requirement/cctv-details');
     fireEvent.click(screen.getByRole('button', { name: 'Add Details' }));
     fireEvent.change(screen.getByRole('spinbutton', { name: 'No. of Nodes' }), { target: { value: '2' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'CCTV Setup Type' }), { target: { value: 'IP CCTV' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'CCTV Setup Type' }), { target: { value: 'Venue' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: '# Camera Count' }), { target: { value: '24' } });
     ['1', '2', '3'].forEach((number, index) => {
       fireEvent.change(screen.getByRole('spinbutton', { name: `Screenshot ${number} Hrs of Recording` }), {
@@ -827,7 +860,7 @@ describe('HddPendriveRequirementPage', () => {
       state: 'Karnataka',
       city: 'Mysuru',
       tcCode: 'TC-3003',
-      tcType: 'College',
+      tcType: 'iDZ',
       tcName: 'Inactive Center',
       tcStatus: 'Inactive',
       createdBy: 'admin',
@@ -839,10 +872,10 @@ describe('HddPendriveRequirementPage', () => {
       state: 'Karnataka',
       city: 'Mysuru',
       tcCode: 'TC-3003',
-      tcType: 'College',
+      tcType: 'iDZ',
       tcName: 'Inactive Center',
       nodes: '1',
-      cctvSetupType: 'IP CCTV',
+      cctvSetupType: 'Venue',
       cameraCount: '8',
       screenshot1RecordingHours: '1',
       screenshot1FootageSizeGb: '0.015625',
@@ -877,7 +910,7 @@ describe('HddPendriveRequirementPage', () => {
     expect(updatedData?.tcCenters[0]).toMatchObject({
       id: 'tc-center-existing',
       tcCode: 'tc-1001',
-      tcType: 'University',
+      tcType: 'LISP',
       tcName: 'Updated Center Name',
       tcStatus: 'Inactive',
       createdAt: '2026-01-01',
@@ -885,7 +918,7 @@ describe('HddPendriveRequirementPage', () => {
     expect(updatedData?.tcCenters[1]).toMatchObject({
       zone: 'South 1',
       tcCode: 'TC-2002',
-      tcType: 'School',
+      tcType: 'TiDZ',
       tcName: 'New Center',
       tcStatus: 'Not in Use',
       createdBy: 'admin',
@@ -898,7 +931,7 @@ describe('HddPendriveRequirementPage', () => {
       state: 'Delhi',
       city: 'New Delhi',
       tcCode: 'TC-3003',
-      tcType: 'College',
+      tcType: 'iDZ',
       tcName: 'Center With Invalid Status',
       tcStatus: 'Paused',
     }]);
@@ -909,6 +942,54 @@ describe('HddPendriveRequirementPage', () => {
     fireEvent.change(fileInput!, { target: { files: [file] } });
 
     expect(await screen.findByText('TC Status must be Active, Inactive, Not in Use')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeDisabled();
+  });
+
+  it('rejects TC Type values outside the standardized options in Excel imports', async () => {
+    vi.mocked(parseTCCenterFile).mockResolvedValue([{
+      zone: 'North 1',
+      state: 'Delhi',
+      city: 'New Delhi',
+      tcCode: 'TC-3003',
+      tcType: 'College',
+      tcName: 'Center With Invalid Type',
+      tcStatus: 'Active',
+    }]);
+    const file = new File(['data'], 'tc-centers.xlsx');
+    const { container } = renderPage('/hdd-pendrive-requirement/tc-center-details');
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
+
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+
+    expect(await screen.findByText('TC Type must be Data, iDZ, TiDZ, LISP')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeDisabled();
+  });
+
+  it('rejects CCTV Setup Type values outside Venue and Vendor in Excel imports', async () => {
+    vi.mocked(parseTCCenterCCTVFile).mockResolvedValue([{
+      zone: 'North 1',
+      state: 'Delhi',
+      city: 'New Delhi',
+      tcCode: 'TC-1001',
+      tcType: 'iDZ',
+      tcName: 'Old Center Name',
+      nodes: '2',
+      cctvSetupType: 'IP CCTV',
+      cameraCount: '24',
+      screenshot1RecordingHours: '1',
+      screenshot1FootageSizeGb: '0.08203125',
+      screenshot2RecordingHours: '1',
+      screenshot2FootageSizeGb: '0.08203125',
+      screenshot3RecordingHours: '1',
+      screenshot3FootageSizeGb: '0.08203125',
+    }]);
+    const file = new File(['data'], 'cctv-details.xlsx');
+    const { container } = renderPage('/hdd-pendrive-requirement/cctv-details');
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
+
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+
+    expect(await screen.findByText('CCTV Setup Type must be Venue or Vendor')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeDisabled();
   });
 });

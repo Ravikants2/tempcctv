@@ -22,7 +22,6 @@ import {
   updateCCTVDetailsFilter,
 } from '../../utils/cctvDetails';
 import type {
-  ApprovalStatus,
   CCTVApprovalStatus,
   TCCenterCCTVDetail,
   TCCenterCCTVExcelRow,
@@ -39,6 +38,7 @@ interface RecordingEntryDraft {
 const approvalStatusLabels: Record<CCTVApprovalStatus, string> = {
   draft: 'Draft',
   pending: 'Sent for Approval',
+  surveillance_pending: 'Pending Surveillance Approval',
   approved: 'Approved',
   returned: 'Sent Back',
 };
@@ -46,16 +46,23 @@ const approvalStatusLabels: Record<CCTVApprovalStatus, string> = {
 const approvalStatusVariants: Record<CCTVApprovalStatus, 'neutral' | 'warning' | 'success' | 'error'> = {
   draft: 'neutral',
   pending: 'warning',
+  surveillance_pending: 'warning',
   approved: 'success',
   returned: 'error',
 };
 
 type ApprovalSortKey = keyof TCCenterCCTVExcelRow | 'revision' | 'status' | 'remarks' | 'submittedAt';
+type ApprovalPageStage = 'initial' | 'surveillance';
 
-export default function HddPendriveApprovalPage() {
+export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?: ApprovalPageStage }) {
   const { data, updateData, addAuditLog, currentUser, can } = useAuth();
+  const isSurveillanceStage = stage === 'surveillance';
+  const pendingStatus: CCTVApprovalStatus = isSurveillanceStage ? 'surveillance_pending' : 'pending';
+  const approvalPermission = isSurveillanceStage
+    ? 'hdd:surveillance-approval:decide'
+    : 'hdd:approval:decide';
   const [filters, setFilters] = useState(createEmptyCCTVDetailsFilters);
-  const [statusFilter, setStatusFilter] = useState<ApprovalStatus | ''>('pending');
+  const [statusFilter, setStatusFilter] = useState<CCTVApprovalStatus | ''>(pendingStatus);
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [returnTargetIds, setReturnTargetIds] = useState<string[]>([]);
@@ -123,19 +130,19 @@ export default function HddPendriveApprovalPage() {
   const pageCount = Math.max(1, Math.ceil(matchingRows.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageRows = matchingRows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const canDecide = hasHddPermission(currentUser?.role, can, 'hdd:approval:decide');
-  const hasSelectionColumn = canDecide && statusFilter === 'pending';
-  const pendingPageRows = pageRows.filter(item => item.detail.approvalStatus === 'pending');
+  const canDecide = hasHddPermission(currentUser?.role, can, approvalPermission);
+  const hasSelectionColumn = canDecide && statusFilter === pendingStatus;
+  const pendingPageRows = pageRows.filter(item => item.detail.approvalStatus === pendingStatus);
   const selectedPendingIds = selectedIds.filter(id =>
-    matchingRows.some(item => item.id === id && item.detail.approvalStatus === 'pending')
+    matchingRows.some(item => item.id === id && item.detail.approvalStatus === pendingStatus)
   );
 
   const changeFilter = (key: keyof TCCenterCCTVExcelRow, value: string) => {
     const nextFilters = updateCCTVDetailsFilter(filters, key, value);
     setFilters(nextFilters);
-    setSelectedIds(key === 'zone' && value && statusFilter === 'pending'
+    setSelectedIds(key === 'zone' && value && statusFilter === pendingStatus
       ? rows
-          .filter(item => item.detail.approvalStatus === 'pending' && item.row.zone === value)
+          .filter(item => item.detail.approvalStatus === pendingStatus && item.row.zone === value)
           .map(item => item.id)
       : []);
     setPage(1);
@@ -163,38 +170,43 @@ export default function HddPendriveApprovalPage() {
   );
 
   const updateStatusFilter = (value: string) => {
-    setStatusFilter(value as ApprovalStatus | '');
+    setStatusFilter(value as CCTVApprovalStatus | '');
     setSelectedIds([]);
     setPage(1);
   };
 
-  const makeDecision = (ids: string[], status: ApprovalStatus, remarks = '') => {
+  const makeDecision = (ids: string[], decision: 'approved' | 'returned', remarks = '') => {
     const now = new Date().toISOString();
+    const nextStatus: CCTVApprovalStatus = decision === 'returned'
+      ? 'returned'
+      : isSurveillanceStage ? 'approved' : 'surveillance_pending';
+    const reviewerFields = isSurveillanceStage
+      ? { surveillanceReviewedBy: currentUser?.id, surveillanceReviewedAt: now }
+      : { reviewedBy: currentUser?.id, reviewedAt: now };
     const beforeById = new Map(data.cctvDetails.map(detail => [detail.id, detail]));
     const decisionIds = ids.filter(id => {
       const detail = beforeById.get(id);
-      return detail?.approvalStatus === 'pending' &&
-        (status !== 'approved' || hasCompleteCCTVEvidence(detail));
+      return detail?.approvalStatus === pendingStatus &&
+        (decision !== 'approved' || hasCompleteCCTVEvidence(detail));
     });
     if (decisionIds.length === 0) {
       setAlert({
         type: 'error',
-        message: status === 'approved'
+        message: decision === 'approved'
           ? 'CCTV Details can only be approved after all three entries have valid values and a screenshot.'
-          : 'No pending CCTV Details records are available for this decision.',
+          : `No CCTV Details records are pending ${isSurveillanceStage ? 'Surveillance Team' : 'Approval'} review.`,
       });
       return;
     }
     updateData(previous => ({
       ...previous,
       cctvDetails: previous.cctvDetails.map(detail =>
-        decisionIds.includes(detail.id) && detail.approvalStatus === 'pending'
+        decisionIds.includes(detail.id) && detail.approvalStatus === pendingStatus
           ? {
               ...detail,
-              approvalStatus: status,
-              approvalRemarks: status === 'returned' ? remarks.trim() : '',
-              reviewedBy: currentUser?.id,
-              reviewedAt: now,
+              approvalStatus: nextStatus,
+              approvalRemarks: decision === 'returned' ? remarks.trim() : '',
+              ...reviewerFields,
               updatedAt: now,
             }
           : detail
@@ -202,13 +214,12 @@ export default function HddPendriveApprovalPage() {
     }));
     decisionIds.forEach(id => {
       const before = beforeById.get(id);
-      if (!before || before.approvalStatus !== 'pending') return;
+      if (!before || before.approvalStatus !== pendingStatus) return;
       addAuditLog('UPDATE', 'TCCenterCCTVDetail', id, before, {
         ...before,
-        approvalStatus: status,
-        approvalRemarks: status === 'returned' ? remarks.trim() : '',
-        reviewedBy: currentUser?.id,
-        reviewedAt: now,
+        approvalStatus: nextStatus,
+        approvalRemarks: decision === 'returned' ? remarks.trim() : '',
+        ...reviewerFields,
         updatedAt: now,
       });
     });
@@ -221,7 +232,9 @@ export default function HddPendriveApprovalPage() {
         }
       : {
           type: 'success',
-          message: `${decisionIds.length} CCTV Details record${decisionIds.length === 1 ? '' : 's'} ${status === 'approved' ? 'approved' : 'sent back'}.`,
+          message: `${decisionIds.length} CCTV Details record${decisionIds.length === 1 ? '' : 's'} ${decision === 'approved'
+            ? isSurveillanceStage ? 'approved and added to Master Data' : 'approved for Surveillance Team review'
+            : 'sent back'}.`,
         });
   };
 
@@ -239,8 +252,8 @@ export default function HddPendriveApprovalPage() {
   const approveReviewedSubmission = () => {
     if (!approvalDetail) return;
     const currentDetail = data.cctvDetails.find(detail => detail.id === approvalDetail.id);
-    if (!currentDetail || currentDetail.approvalStatus !== 'pending') {
-      setApprovalError('This CCTV submission is no longer pending approval. Refresh the page and review the current submission.');
+    if (!currentDetail || currentDetail.approvalStatus !== pendingStatus) {
+      setApprovalError(`This CCTV submission is no longer pending ${isSurveillanceStage ? 'Surveillance Team' : 'Approval'} review. Refresh the page and review the current submission.`);
       return;
     }
 
@@ -277,29 +290,34 @@ export default function HddPendriveApprovalPage() {
     }
 
     const now = new Date().toISOString();
-    const approvedDetail: TCCenterCCTVDetail = {
+    const nextStatus: CCTVApprovalStatus = isSurveillanceStage ? 'approved' : 'surveillance_pending';
+    const reviewerFields = isSurveillanceStage
+      ? { surveillanceReviewedBy: currentUser?.id, surveillanceReviewedAt: now }
+      : { reviewedBy: currentUser?.id, reviewedAt: now };
+    const decidedDetail: TCCenterCCTVDetail = {
       ...correctedDetail,
       footageSizeGb: summary.footageSizeGb,
-      approvalStatus: 'approved',
+      approvalStatus: nextStatus,
       approvalRemarks: '',
-      reviewedBy: currentUser?.id,
-      reviewedAt: now,
+      ...reviewerFields,
       updatedAt: now,
     };
     updateData(previous => ({
       ...previous,
       cctvDetails: previous.cctvDetails.map(detail =>
-        detail.id === approvedDetail.id && detail.approvalStatus === 'pending'
-          ? approvedDetail
+        detail.id === decidedDetail.id && detail.approvalStatus === pendingStatus
+          ? decidedDetail
           : detail
       ),
     }));
-    addAuditLog('UPDATE', 'TCCenterCCTVDetail', approvedDetail.id, currentDetail, approvedDetail);
+    addAuditLog('UPDATE', 'TCCenterCCTVDetail', decidedDetail.id, currentDetail, decidedDetail);
     setApprovalDetail(null);
     setApprovalError('');
     setAlert({
       type: 'success',
-      message: `CCTV Details for ${approvedDetail.tcCode} corrected and approved.`,
+      message: isSurveillanceStage
+        ? `CCTV Details for ${decidedDetail.tcCode} corrected, approved, and added to Master Data.`
+        : `CCTV Details for ${decidedDetail.tcCode} corrected and sent to Surveillance Team for review.`,
     });
   };
 
@@ -333,12 +351,16 @@ export default function HddPendriveApprovalPage() {
     <section
       id="hdd-requirement-tab-panel"
       role="tabpanel"
-      aria-labelledby="hdd-requirement-tab-approval"
+      aria-labelledby={`hdd-requirement-tab-${isSurveillanceStage ? 'surveillance-approval' : 'approval'}`}
     >
       <div className="mb-6">
         <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">HDD/Pen Drive Requirement</p>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Approval</h1>
-        <p className="mt-1 text-sm text-slate-500">Review uploaded CCTV Details and approve them or send them back with remarks.</p>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{isSurveillanceStage ? 'Surveillance Team Approver' : 'Approval'}</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          {isSurveillanceStage
+            ? 'Review CCTV Details approved at the first stage, then add them to Master Data or send them back with remarks.'
+            : 'Review uploaded CCTV Details and approve them for Surveillance Team review or send them back with remarks.'}
+        </p>
       </div>
 
       {alert && (
@@ -353,7 +375,10 @@ export default function HddPendriveApprovalPage() {
           value={statusFilter}
           onChange={event => updateStatusFilter(event.target.value)}
           options={[
-            { value: 'pending', label: 'Pending' },
+            { value: pendingStatus, label: isSurveillanceStage ? 'Pending Surveillance Approval' : 'Pending' },
+            ...(!isSurveillanceStage
+              ? [{ value: 'surveillance_pending', label: 'Pending Surveillance Approval' }]
+              : []),
             { value: 'approved', label: 'Approved' },
             { value: 'returned', label: 'Sent back' },
           ]}
@@ -381,7 +406,7 @@ export default function HddPendriveApprovalPage() {
         ))}
       </div>
 
-      {canDecide && statusFilter === 'pending' && pendingPageRows.length > 0 && (
+      {canDecide && statusFilter === pendingStatus && pendingPageRows.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
@@ -410,7 +435,7 @@ export default function HddPendriveApprovalPage() {
                 <th scope="col" className="px-3 py-3">
                   <input
                     type="checkbox"
-                    aria-label="Select all pending rows on this page"
+                    aria-label={`Select all ${isSurveillanceStage ? 'pending Surveillance Team' : 'pending'} rows on this page`}
                     checked={allPendingSelected}
                     onChange={event => setSelectedIds(previous => event.target.checked
                       ? [...new Set([...previous, ...pendingPageRows.map(item => item.id)])]
@@ -432,7 +457,7 @@ export default function HddPendriveApprovalPage() {
               <tr key={id} className="text-slate-700">
                 {hasSelectionColumn && (
                   <td className="px-3 py-3">
-                    {detail.approvalStatus === 'pending' && (
+                    {detail.approvalStatus === pendingStatus && (
                       <input
                         type="checkbox"
                         aria-label={`Select ${detail.tcCode}`}
@@ -473,7 +498,7 @@ export default function HddPendriveApprovalPage() {
                 <td className="whitespace-nowrap px-3 py-3">{new Date(detail.createdAt).toLocaleString()}</td>
                 {canDecide && (
                   <td className="whitespace-nowrap px-3 py-3">
-                    {detail.approvalStatus === 'pending' && (
+                    {detail.approvalStatus === pendingStatus && (
                       <div className="flex gap-2">
                         {hasCompleteCCTVEvidence(detail)
                           ? <Button variant="primary" size="sm" onClick={() => openApprovalReview(detail)}>Review &amp; approve</Button>
@@ -572,7 +597,9 @@ export default function HddPendriveApprovalPage() {
             </p>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setApprovalDetail(null)}>Cancel</Button>
-              <Button variant="primary" onClick={approveReviewedSubmission}>Approve corrected submission</Button>
+              <Button variant="primary" onClick={approveReviewedSubmission}>
+                {isSurveillanceStage ? 'Finalize approval' : 'Approve for Surveillance Team'}
+              </Button>
             </div>
           </div>
         )}

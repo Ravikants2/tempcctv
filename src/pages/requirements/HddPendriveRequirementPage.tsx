@@ -39,6 +39,11 @@ import {
   normalizeNumericTCCodeSearch,
   updateCCTVDetailsFilter,
 } from '../../utils/cctvDetails';
+import {
+  canonicalizeOption,
+  CCTV_SETUP_TYPE_OPTIONS,
+  TC_TYPE_OPTIONS,
+} from '../../utils/tcCenterOptions';
 import { Download, Upload } from 'lucide-react';
 import { compressCCTVScreenshot } from '../../utils/cctvScreenshots';
 import HddPendriveDashboard from './HddPendriveDashboard';
@@ -228,6 +233,21 @@ export default function HddPendriveRequirementPage() {
     tcType: getFilterOptions(centersInSelectedCity.map(center => center.tcType)),
     tcStatus: getFilterOptions(centersInSelectedType.map(center => center.tcStatus)),
   };
+  const centerStateOptions = centerDraft
+    ? getFilterOptions(data.tcCenters
+        .filter(center => center.zone === centerDraft.zone)
+        .map(center => center.state.trim())
+        .filter(Boolean))
+    : [];
+  const centerCityOptions = centerDraft
+    ? getFilterOptions(data.tcCenters
+        .filter(center =>
+          center.zone === centerDraft.zone &&
+          center.state.trim().toLocaleLowerCase() === centerDraft.state.trim().toLocaleLowerCase()
+        )
+        .map(center => center.city.trim())
+        .filter(Boolean))
+    : [];
   const visibleCenters = data.tcCenters.filter(center =>
     (!filters.zone || center.zone === filters.zone) &&
     (!filters.state || center.state === filters.state) &&
@@ -285,6 +305,14 @@ export default function HddPendriveRequirementPage() {
         if (Object.values(normalized).some(value => !value)) {
           return { ...normalized, status: 'ERROR' as const, error: 'All TC Center fields, including TC Status, are required' };
         }
+        const canonicalType = canonicalizeOption(normalized.tcType, TC_TYPE_OPTIONS);
+        if (!canonicalType) {
+          return {
+            ...normalized,
+            status: 'ERROR' as const,
+            error: `TC Type must be ${TC_TYPE_OPTIONS.join(', ')}`,
+          };
+        }
         const canonicalStatus = TC_CENTER_STATUSES.find(status =>
           status.toLocaleLowerCase() === normalized.tcStatus.toLocaleLowerCase()
         );
@@ -299,6 +327,7 @@ export default function HddPendriveRequirementPage() {
         const existing = data.tcCenters.find(center => center.tcCode.trim().toLocaleLowerCase() === codeKey);
         return {
           ...normalized,
+          tcType: canonicalType,
           tcStatus: canonicalStatus,
           id: existing?.id,
           status: existing ? 'UPDATE' as const : 'NEW' as const,
@@ -326,7 +355,7 @@ export default function HddPendriveRequirementPage() {
       state: center.state,
       city: center.city,
       tcCode: center.tcCode,
-      tcType: center.tcType,
+      tcType: canonicalizeOption(center.tcType, TC_TYPE_OPTIONS) || 'Data',
       tcName: center.tcName,
       nodes: detail?.nodes ?? '',
       cctvSetupType: detail?.cctvSetupType ?? '',
@@ -349,7 +378,7 @@ export default function HddPendriveRequirementPage() {
   const masterDataRows: TCCenterCCTVExcelRow[] = latestCCTVDetails.flatMap(detail => {
     if (detail.approvalStatus !== 'approved') return [];
     const center = centerByCode.get(detail.tcCode.trim().toLocaleLowerCase());
-    if (!center) return [];
+    if (!center || center.cctvEditEnabled) return [];
     const summary = getCCTVDetailSummary(detail);
     return [{
       zone: center.zone,
@@ -406,7 +435,8 @@ export default function HddPendriveRequirementPage() {
           tcType: row.tcType?.trim() || '',
           tcName: row.tcName?.trim() || '',
           nodes: row.nodes?.trim() || '',
-          cctvSetupType: row.cctvSetupType?.trim() || '',
+          cctvSetupType: canonicalizeOption(row.cctvSetupType?.trim() || '', CCTV_SETUP_TYPE_OPTIONS) ||
+            row.cctvSetupType?.trim() || '',
           cameraCount: row.cameraCount?.trim() || '',
           screenshot1RecordingHours: row.screenshot1RecordingHours?.trim() || '',
           screenshot1FootageSizeGb: row.screenshot1FootageSizeGb?.trim() || '',
@@ -433,6 +463,9 @@ export default function HddPendriveRequirementPage() {
           normalized.screenshot3RecordingHours, normalized.screenshot3FootageSizeGb,
         ].some(value => !value)) {
           return errorRow('All TC identity and CCTV Details fields are required');
+        }
+        if (!canonicalizeOption(normalized.cctvSetupType, CCTV_SETUP_TYPE_OPTIONS)) {
+          return errorRow(`CCTV Setup Type must be ${CCTV_SETUP_TYPE_OPTIONS.join(' or ')}`);
         }
 
         const center = activeCenters.find(item =>
@@ -648,8 +681,13 @@ export default function HddPendriveRequirementPage() {
       tcType: centerDraft.tcType.trim(),
       tcName: centerDraft.tcName.trim(),
     };
+    const tcType = canonicalizeOption(normalized.tcType, TC_TYPE_OPTIONS);
     if (Object.values(normalized).some(value => typeof value === 'string' && !value)) {
       setCenterFormError('Complete all TC Center fields.');
+      return;
+    }
+    if (!tcType) {
+      setCenterFormError(`TC Type must be ${TC_TYPE_OPTIONS.join(', ')}.`);
       return;
     }
     const codeKey = normalized.tcCode.toLocaleLowerCase();
@@ -669,7 +707,7 @@ export default function HddPendriveRequirementPage() {
       state: normalized.state,
       city: normalized.city,
       tcCode: normalized.tcCode,
-      tcType: normalized.tcType,
+      tcType,
       tcName: normalized.tcName,
       tcStatus: normalized.tcStatus,
       cctvEditEnabled: existing?.cctvEditEnabled === true,
@@ -736,7 +774,7 @@ export default function HddPendriveRequirementPage() {
     setCctvEditor({
       centerCode: center.tcCode,
       nodes: detail ? String(detail.nodes) : '',
-      cctvSetupType: detail?.cctvSetupType || '',
+      cctvSetupType: canonicalizeOption(detail?.cctvSetupType || '', CCTV_SETUP_TYPE_OPTIONS) || '',
       cameraCount: detail ? String(detail.cameraCount) : '',
       recordings: recordings.map(entry => ({
         recordingHours: entry.recordingHours === undefined ? '' : String(entry.recordingHours),
@@ -812,13 +850,14 @@ export default function HddPendriveRequirementPage() {
       footageSizeGb: parseNonNegativeNumber(entry.footageSizeGb, false),
       screenshot: entry.screenshot,
     }));
+    const cctvSetupType = canonicalizeOption(cctvEditor.cctvSetupType, CCTV_SETUP_TYPE_OPTIONS);
     if (
       nodes === undefined ||
       cameraCount === undefined ||
       cameraCount === 0 ||
       recordings.some(entry => entry.recordingHours === undefined || entry.recordingHours === 0 ||
         entry.footageSizeGb === undefined) ||
-      !cctvEditor.cctvSetupType.trim()
+      !cctvSetupType
     ) {
       setCctvEditorError('Enter a setup type, whole-number nodes and camera count, and positive recording hours and non-negative footage size for each screenshot.');
       return;
@@ -833,7 +872,7 @@ export default function HddPendriveRequirementPage() {
       id: uuidv4(),
       tcCode: center.tcCode,
       nodes,
-      cctvSetupType: cctvEditor.cctvSetupType.trim(),
+      cctvSetupType,
       cameraCount,
       recordings,
       footageSizeGb: summary.footageSizeGb,
@@ -1252,6 +1291,8 @@ export default function HddPendriveRequirementPage() {
                             detail.approvalStatus === 'returned' ? <Badge variant="error">Sent Back</Badge> :
                               detail.approvalStatus === 'draft'
                                 ? <Badge variant="neutral">Draft ({getCCTVRecordingEntries(detail).filter(entry => entry.screenshot).length}/3 screenshots)</Badge>
+                                : detail.approvalStatus === 'surveillance_pending'
+                                  ? <Badge variant="warning">Pending Surveillance Approval</Badge>
                                 : <Badge variant="warning">Sent for Approval</Badge>}
                       </td>
                       <td className="px-4 py-3">{detail?.revision || '—'}</td>
@@ -1287,6 +1328,8 @@ export default function HddPendriveRequirementPage() {
         </section>
       ) : activeTab.slug === 'approval' ? (
         <HddPendriveApprovalPage />
+      ) : activeTab.slug === 'surveillance-approval' ? (
+        <HddPendriveApprovalPage stage="surveillance" />
       ) : activeTab.slug === 'master-data' ? (
         <section
           id="hdd-requirement-tab-panel"
@@ -1385,19 +1428,42 @@ export default function HddPendriveRequirementPage() {
             <Select
               label="Zone"
               value={centerDraft.zone}
-              onChange={event => setCenterDraft(previous => previous ? { ...previous, zone: event.target.value } : previous)}
+              onChange={event => setCenterDraft(previous => previous
+                ? { ...previous, zone: event.target.value, state: '', city: '' }
+                : previous)}
               options={ZONES.map(zone => ({ value: zone, label: zone }))}
               placeholder="Select zone"
               required
             />
-            <Input label="State" value={centerDraft.state}
-              onChange={event => setCenterDraft(previous => previous ? { ...previous, state: event.target.value } : previous)} required />
-            <Input label="City" value={centerDraft.city}
-              onChange={event => setCenterDraft(previous => previous ? { ...previous, city: event.target.value } : previous)} required />
+            <Select
+              label="State"
+              value={centerDraft.state}
+              onChange={event => setCenterDraft(previous => previous
+                ? { ...previous, state: event.target.value, city: '' }
+                : previous)}
+              options={centerStateOptions}
+              placeholder="Select state"
+              required
+            />
+            <Select
+              label="City"
+              value={centerDraft.city}
+              onChange={event => setCenterDraft(previous => previous ? { ...previous, city: event.target.value } : previous)}
+              options={centerCityOptions}
+              placeholder="Select city"
+              required
+              disabled={!centerDraft.state}
+            />
             <Input label="TC Code" value={centerDraft.tcCode}
               onChange={event => setCenterDraft(previous => previous ? { ...previous, tcCode: event.target.value } : previous)} required />
-            <Input label="TC Type" value={centerDraft.tcType}
-              onChange={event => setCenterDraft(previous => previous ? { ...previous, tcType: event.target.value } : previous)} required />
+            <Select
+              label="TC Type"
+              value={centerDraft.tcType}
+              onChange={event => setCenterDraft(previous => previous ? { ...previous, tcType: event.target.value } : previous)}
+              options={TC_TYPE_OPTIONS.map(option => ({ value: option, label: option }))}
+              placeholder="Select TC Type"
+              required
+            />
             <Input label="TC Name" value={centerDraft.tcName}
               onChange={event => setCenterDraft(previous => previous ? { ...previous, tcName: event.target.value } : previous)} required />
             <Select
@@ -1432,8 +1498,14 @@ export default function HddPendriveRequirementPage() {
             )}
             <Input label="No. of Nodes" type="number" min="0" step="1" value={cctvEditor.nodes}
               onChange={event => setCctvEditor(previous => previous ? { ...previous, nodes: event.target.value } : previous)} />
-            <Input label="CCTV Setup Type" value={cctvEditor.cctvSetupType}
-              onChange={event => setCctvEditor(previous => previous ? { ...previous, cctvSetupType: event.target.value } : previous)} />
+            <Select
+              label="CCTV Setup Type"
+              value={cctvEditor.cctvSetupType}
+              onChange={event => setCctvEditor(previous => previous ? { ...previous, cctvSetupType: event.target.value } : previous)}
+              options={CCTV_SETUP_TYPE_OPTIONS.map(option => ({ value: option, label: option }))}
+              placeholder="Select Venue or Vendor"
+              required
+            />
             <Input label="# Camera Count" type="number" min="0" step="1" value={cctvEditor.cameraCount}
               onChange={event => setCctvEditor(previous => previous ? { ...previous, cameraCount: event.target.value } : previous)} />
             <Input
@@ -1585,7 +1657,7 @@ export default function HddPendriveRequirementPage() {
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold text-slate-800">Version {detail.revision || 1}</h3>
                 <Badge variant={detail.approvalStatus === 'approved' ? 'success' : detail.approvalStatus === 'returned' ? 'error' : detail.approvalStatus === 'draft' ? 'neutral' : 'warning'}>
-                  {detail.approvalStatus === 'approved' ? 'Approved' : detail.approvalStatus === 'returned' ? 'Sent Back' : detail.approvalStatus === 'draft' ? `Draft (${getCCTVRecordingEntries(detail).filter(entry => entry.screenshot).length}/3 screenshots)` : 'Sent for Approval'}
+                  {detail.approvalStatus === 'approved' ? 'Approved' : detail.approvalStatus === 'returned' ? 'Sent Back' : detail.approvalStatus === 'draft' ? `Draft (${getCCTVRecordingEntries(detail).filter(entry => entry.screenshot).length}/3 screenshots)` : detail.approvalStatus === 'surveillance_pending' ? 'Pending Surveillance Approval' : 'Sent for Approval'}
                 </Badge>
               </div>
               <p className="text-sm text-slate-700">

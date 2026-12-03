@@ -24,7 +24,7 @@ function center(id: string, tcCode: string, zone: string, createdAt: string, opt
     state: 'State',
     city: 'City',
     tcCode,
-    tcType: 'College',
+    tcType: 'iDZ',
     tcName: `Center ${tcCode}`,
     tcStatus: 'Active',
     createdBy: 'user',
@@ -46,7 +46,7 @@ function detail(
     id,
     tcCode,
     nodes: 1,
-    cctvSetupType: 'IP CCTV',
+    cctvSetupType: 'Venue',
     cameraCount: 10,
     recordingHours: 1024,
     footageSizeGb: requirement * 10,
@@ -93,6 +93,7 @@ describe('HDD dashboard aggregation', () => {
       approved: 0,
       drafts: 0,
       pendingApproval: 1,
+      pendingSurveillanceApproval: 0,
       sentBack: 1,
       reopened: 1,
       over150Mb: 1,
@@ -108,6 +109,7 @@ describe('HDD dashboard aggregation', () => {
         approved: 0,
         drafts: 0,
         pendingApproval: 1,
+        pendingSurveillanceApproval: 0,
         sentBack: 0,
         reopened: 1,
         over150Mb: 1,
@@ -121,6 +123,7 @@ describe('HDD dashboard aggregation', () => {
         approved: 0,
         drafts: 0,
         pendingApproval: 0,
+        pendingSurveillanceApproval: 0,
         sentBack: 1,
         reopened: 0,
         over150Mb: 0,
@@ -138,6 +141,24 @@ describe('HDD dashboard aggregation', () => {
 
     expect(getHddDashboardMetrics(rows)).toMatchObject({ received: 1, drafts: 1, pendingApproval: 0 });
     expect(getHddDashboardZoneStats(rows)[0]).toMatchObject({ drafts: 1, pendingApproval: 0 });
+  });
+
+  it('counts the Surveillance Team approval stage separately', () => {
+    const rows = getHddDashboardRows(
+      [center('surveillance-center', '1001', 'East 1', '2026-01-01')],
+      [detail('surveillance-detail', '1001', 1, 'surveillance_pending', 50, '2026-01-02T00:00:00.000Z')],
+      filters
+    );
+
+    expect(getHddDashboardMetrics(rows)).toMatchObject({
+      pendingApproval: 0,
+      pendingSurveillanceApproval: 1,
+      approved: 0,
+    });
+    expect(getHddDashboardZoneStats(rows)[0]).toMatchObject({
+      pendingApproval: 0,
+      pendingSurveillanceApproval: 1,
+    });
   });
 
   it('filters centers by zone, location, and TC Status', () => {

@@ -27,6 +27,7 @@ type DrilldownKey =
   | 'pendingToReceive'
   | 'approved'
   | 'pendingApproval'
+  | 'pendingSurveillanceApproval'
   | 'sentBack'
   | 'reopened'
   | 'totalNodes'
@@ -55,6 +56,7 @@ const EMPTY_FILTERS: HddDashboardFilters = {
 const statusVariants: Record<string, 'neutral' | 'success' | 'warning' | 'error'> = {
   Approved: 'success',
   'Pending Approval': 'warning',
+  'Pending Surveillance Approval': 'warning',
   'Sent Back': 'error',
   'Pending Data': 'neutral',
 };
@@ -99,6 +101,7 @@ export default function HddPendriveDashboard() {
   const highPageRows = highRequirementRows.slice((currentHighPage - 1) * PAGE_SIZE, currentHighPage * PAGE_SIZE);
   const canOpenCCTV = hasHddPermission(currentUser?.role, can, 'hdd:cctv-details:view');
   const canOpenApproval = hasHddPermission(currentUser?.role, can, 'hdd:approval:view');
+  const canOpenSurveillanceApproval = hasHddPermission(currentUser?.role, can, 'hdd:surveillance-approval:view');
   const canOpenMasterData = hasHddPermission(currentUser?.role, can, 'hdd:master-data:view');
 
   const updateFilter = (key: keyof HddDashboardFilters, value: string) => {
@@ -145,6 +148,7 @@ export default function HddPendriveDashboard() {
             return Boolean(row.detail);
           case 'approved': return row.detail?.approvalStatus === 'approved';
           case 'pendingApproval': return row.detail?.approvalStatus === 'pending';
+          case 'pendingSurveillanceApproval': return row.detail?.approvalStatus === 'surveillance_pending';
           case 'sentBack': return row.detail?.approvalStatus === 'returned';
           case 'reopened': return Boolean(row.center.cctvEditEnabled);
           case 'over150Mb': return (getRequirementMb(row) ?? 0) > 150;
@@ -164,6 +168,7 @@ export default function HddPendriveDashboard() {
     { key: 'received', label: 'CCTV Data Received', value: metrics.received.toLocaleString('en-IN'), hint: 'Latest revision exists', color: 'border-blue-200' },
     { key: 'pendingToReceive', label: 'Pending to Receive', value: metrics.pendingToReceive.toLocaleString('en-IN'), hint: 'No CCTV Details submitted', color: 'border-amber-200' },
     { key: 'pendingApproval', label: 'Pending Approval', value: metrics.pendingApproval.toLocaleString('en-IN'), hint: 'Awaiting ROM/ZOM decision', color: 'border-orange-200' },
+    { key: 'pendingSurveillanceApproval', label: 'Pending Surveillance Approval', value: metrics.pendingSurveillanceApproval.toLocaleString('en-IN'), hint: 'Awaiting Surveillance Team decision', color: 'border-violet-200' },
     { key: 'sentBack', label: 'Sent Back', value: metrics.sentBack.toLocaleString('en-IN'), hint: 'Needs resubmission', color: 'border-rose-200' },
     { key: 'reopened', label: 'Reopened to Edit', value: metrics.reopened.toLocaleString('en-IN'), hint: 'Unlocked; awaiting updated data', color: 'border-purple-200' },
     { key: 'approved', label: 'Approved', value: metrics.approved.toLocaleString('en-IN'), hint: 'Latest revision approved', color: 'border-emerald-200' },
@@ -224,6 +229,8 @@ export default function HddPendriveDashboard() {
                       <td className="whitespace-nowrap px-3 py-3">
                         {row.detail?.approvalStatus === 'pending' && canOpenApproval ? (
                           <Button variant="outline" size="sm" onClick={() => navigate('/hdd-pendrive-requirement/approval')}>Approval</Button>
+                        ) : row.detail?.approvalStatus === 'surveillance_pending' && canOpenSurveillanceApproval ? (
+                          <Button variant="outline" size="sm" onClick={() => navigate('/hdd-pendrive-requirement/surveillance-approval')}>Surveillance Approval</Button>
                         ) : canOpenCCTV ? (
                           <Button variant="outline" size="sm" onClick={() => navigate('/hdd-pendrive-requirement/cctv-details')}>CCTV Details</Button>
                         ) : '—'}
@@ -309,19 +316,19 @@ export default function HddPendriveDashboard() {
       <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b px-4 py-3">
-            <h2 className="font-semibold text-slate-800">ROM/ZOM Approval &amp; Requirement by Zone</h2>
+            <h2 className="font-semibold text-slate-800">Approval &amp; Requirement by Zone</h2>
             <p className="mt-1 text-xs text-slate-500">Pending and sent-back counts use each TC Code&apos;s latest revision.</p>
           </div>
           <div className="overflow-x-auto">
             <SortableTable className="w-full text-sm">
               <thead><tr className="bg-gray-50">
-                {['Zone', 'Centers', 'Received', 'Pending Data', 'Approved', 'Pending Approval', 'Sent Back', 'Reopened', '>150 MB', '>150 MB Pending'].map(label => (
+                {['Zone', 'Centers', 'Received', 'Pending Data', 'Approved', 'Pending Approval', 'Pending Surveillance', 'Sent Back', 'Reopened', '>150 MB', '>150 MB Pending'].map(label => (
                   <th key={label} className="whitespace-nowrap px-3 py-3 text-left text-xs font-semibold text-gray-600">{label}</th>
                 ))}
               </tr></thead>
               <tbody>
                 {zoneStats.length === 0 ? (
-                  <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">No centers match the selected filters.</td></tr>
+                  <tr><td colSpan={11} className="px-4 py-8 text-center text-gray-400">No centers match the selected filters.</td></tr>
                 ) : zoneStats.map(stat => (
                   <tr key={stat.zone} className="border-t">
                     <td className="whitespace-nowrap px-3 py-3 font-medium">{stat.zone}</td>
@@ -337,6 +344,16 @@ export default function HddPendriveDashboard() {
                         onClick={() => openDrilldown({ key: 'pendingApproval', title: `${stat.zone} Pending Approval`, zone: stat.zone })}
                       >
                         {stat.pendingApproval}
+                      </button>
+                    </td>
+                    <td className="px-3 py-3">
+                      <button
+                        type="button"
+                        className="font-semibold text-blue-700 hover:underline"
+                        aria-label={`View ${stat.zone} pending Surveillance Team approval records`}
+                        onClick={() => openDrilldown({ key: 'pendingSurveillanceApproval', title: `${stat.zone} Pending Surveillance Approval`, zone: stat.zone })}
+                      >
+                        {stat.pendingSurveillanceApproval}
                       </button>
                     </td>
                     <td className="px-3 py-3">{stat.sentBack}</td>

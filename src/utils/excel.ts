@@ -13,6 +13,12 @@ import type {
   VendorMaster,
 } from '../types';
 import { normalizeExamDate } from './dates';
+import {
+  canonicalizeOption,
+  CCTV_SETUP_TYPE_OPTIONS,
+  normalizeLegacyTCType,
+  TC_TYPE_OPTIONS,
+} from './tcCenterOptions';
 import { getVendorCode, sameZone } from './vendorCode';
 import { STORAGE_SIZE_OPTIONS, STORAGE_QUANTITIES } from './storageOptions';
 
@@ -45,6 +51,57 @@ function excelColumn(index: number): string {
     value = Math.floor((value - 1) / 26);
   }
   return column;
+}
+
+interface ExcelOptionList {
+  name: string;
+  options: readonly string[];
+}
+
+interface ExcelListValidation {
+  column: number;
+  listName: string;
+  endRow: number;
+}
+
+function createWorkbookWithListValidations(
+  workbook: XLSX.WorkBook,
+  optionLists: ExcelOptionList[],
+  validations: ExcelListValidation[],
+  sheetName = 'Template'
+): Uint8Array {
+  const maxOptions = Math.max(...optionLists.map(list => list.options.length));
+  const listsSheet = XLSX.utils.aoa_to_sheet(Array.from({ length: maxOptions }, (_, row) =>
+    optionLists.map(list => list.options[row] || '')
+  ));
+  XLSX.utils.book_append_sheet(workbook, listsSheet, '_Lists');
+  workbook.Workbook = {
+    Sheets: workbook.SheetNames.map(name => ({ name, Hidden: name === '_Lists' ? 1 : 0 })),
+    Names: optionLists.map((list, index) => ({
+      Name: list.name,
+      Ref: `'_Lists'!$${excelColumn(index + 1)}$1:$${excelColumn(index + 1)}$${list.options.length}`,
+    })),
+  };
+
+  const worksheetIndex = workbook.SheetNames.indexOf(sheetName) + 1;
+  if (worksheetIndex < 1) throw new Error(`Worksheet "${sheetName}" does not exist`);
+  const workbookBytes = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
+  const archive = unzipSync(new Uint8Array(workbookBytes));
+  const worksheetPath = `xl/worksheets/sheet${worksheetIndex}.xml`;
+  const worksheet = archive[worksheetPath];
+  if (!worksheet) throw new Error(`Worksheet XML "${worksheetPath}" is missing`);
+  const worksheetXml = strFromU8(worksheet);
+  const validationXml = `<dataValidations count="${validations.length}">${validations.map(validation =>
+    `<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorStyle="stop" sqref="${excelColumn(validation.column)}2:${excelColumn(validation.column)}${validation.endRow}"><formula1>${validation.listName}</formula1></dataValidation>`
+  ).join('')}</dataValidations>`;
+  const insertionPoint = worksheetXml.includes('<ignoredErrors')
+    ? '<ignoredErrors'
+    : '</worksheet>';
+  if (!worksheetXml.includes(insertionPoint)) {
+    throw new Error(`Could not add dropdown validations to worksheet "${sheetName}"`);
+  }
+  archive[worksheetPath] = strToU8(worksheetXml.replace(insertionPoint, `${validationXml}${insertionPoint}`));
+  return zipSync(archive);
 }
 
 function examDateSerial(value?: string): number | '' {
@@ -249,7 +306,22 @@ export function downloadInstallationTemplate(
   );
 }
 
+export function createTCCenterTemplate(): Uint8Array {
+  const headers = ['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'TC Status'];
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([headers]), 'Template');
+  return createWorkbookWithListValidations(
+    workbook,
+    [{ name: 'TCCenterTypes', options: TC_TYPE_OPTIONS }],
+    [{ column: headers.indexOf('TC Type') + 1, listName: 'TCCenterTypes', endRow: 1000 }]
+  );
+}
+
 export function downloadTemplate(type: 'requirement' | 'vendor' | 'installation' | 'tc-center'): void {
+  if (type === 'tc-center') {
+    downloadWorkbookBytes(createTCCenterTemplate(), 'tc-center-template.xlsx');
+    return;
+  }
   let headers: string[] = [];
   if (type === 'requirement') {
     headers = [
@@ -258,8 +330,6 @@ export function downloadTemplate(type: 'requirement' | 'vendor' | 'installation'
     ];
   } else if (type === 'vendor') {
     headers = ['Zone', 'Vendor ID', 'Vendor Name'];
-  } else if (type === 'tc-center') {
-    headers = ['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'TC Status'];
   } else {
     headers = bulkInstallationHeaders;
   }
@@ -306,7 +376,7 @@ export function exportTCCentersToExcel(centers: TCCenterMaster[]): void {
     'State': center.state,
     'City': center.city,
     'TC Code': trimTCCode(center.tcCode),
-    'TC Type': center.tcType,
+    'TC Type': normalizeLegacyTCType(center.tcType),
     'TC Name': center.tcName,
     'TC Status': center.tcStatus,
   }));
@@ -349,7 +419,11 @@ function createTCCenterCCTVWorksheet(
     [...columns.map(([header]) => header), 'Resubmission Remarks'],
     ...rows.map(row => [
       ...columns.map(([, key]) =>
-        key === 'tcCode' ? trimTCCode(row.tcCode) : row[key]
+        key === 'tcCode'
+          ? trimTCCode(row.tcCode)
+          : key === 'tcType'
+            ? normalizeLegacyTCType(row.tcType)
+            : row[key]
       ),
       row.resubmissionRemarks || '',
     ]),
@@ -357,9 +431,41 @@ function createTCCenterCCTVWorksheet(
 }
 
 export function downloadTCCenterCCTVTemplate(rows: TCCenterCCTVExportRow[]): void {
+  downloadWorkbookBytes(createTCCenterCCTVTemplate(rows), 'tc-cctv-details-template.xlsx');
+}
+
+export function createTCCenterCCTVTemplate(rows: TCCenterCCTVExportRow[]): Uint8Array {
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, createTCCenterCCTVWorksheet(rows, tcCenterCCTVInputColumns), 'Template');
-  XLSX.writeFile(workbook, 'tc-cctv-details-template.xlsx');
+  const templateRows = rows.map(row => ({
+    ...row,
+    tcType: canonicalizeOption(row.tcType, TC_TYPE_OPTIONS) || 'Data',
+    cctvSetupType: canonicalizeOption(row.cctvSetupType, CCTV_SETUP_TYPE_OPTIONS) || '',
+  }));
+  XLSX.utils.book_append_sheet(
+    workbook,
+    createTCCenterCCTVWorksheet(templateRows, tcCenterCCTVInputColumns),
+    'Template'
+  );
+  const endRow = Math.max(1000, rows.length + 100);
+  return createWorkbookWithListValidations(
+    workbook,
+    [
+      { name: 'TCCenterTypes', options: TC_TYPE_OPTIONS },
+      { name: 'CCTVSetupTypes', options: CCTV_SETUP_TYPE_OPTIONS },
+    ],
+    [
+      {
+        column: tcCenterCCTVInputColumns.findIndex(([, key]) => key === 'tcType') + 1,
+        listName: 'TCCenterTypes',
+        endRow,
+      },
+      {
+        column: tcCenterCCTVInputColumns.findIndex(([, key]) => key === 'cctvSetupType') + 1,
+        listName: 'CCTVSetupTypes',
+        endRow,
+      },
+    ]
+  );
 }
 
 export function exportTCCenterCCTVDataToExcel(rows: TCCenterCCTVExportRow[]): void {

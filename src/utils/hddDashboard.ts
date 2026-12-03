@@ -26,6 +26,7 @@ export interface HddDashboardMetrics {
   approved: number;
   drafts: number;
   pendingApproval: number;
+  pendingSurveillanceApproval: number;
   sentBack: number;
   reopened: number;
   over150Mb: number;
@@ -40,6 +41,7 @@ export interface HddDashboardZoneStats {
   approved: number;
   drafts: number;
   pendingApproval: number;
+  pendingSurveillanceApproval: number;
   sentBack: number;
   reopened: number;
   over150Mb: number;
@@ -106,6 +108,7 @@ export function getHddDashboardMetrics(rows: HddDashboardRow[]): HddDashboardMet
     approved: withData.filter(row => row.detail?.approvalStatus === 'approved').length,
     drafts: withData.filter(row => row.detail?.approvalStatus === 'draft').length,
     pendingApproval: withData.filter(row => row.detail?.approvalStatus === 'pending').length,
+    pendingSurveillanceApproval: withData.filter(row => row.detail?.approvalStatus === 'surveillance_pending').length,
     sentBack: withData.filter(row => row.detail?.approvalStatus === 'returned').length,
     reopened: rows.filter(row => row.center.cctvEditEnabled).length,
     over150Mb: over150Mb.length,
@@ -143,6 +146,7 @@ export function getHddDashboardZoneStats(rows: HddDashboardRow[]): HddDashboardZ
       approved: zoneRows.filter(row => row.detail?.approvalStatus === 'approved').length,
       drafts: zoneRows.filter(row => row.detail?.approvalStatus === 'draft').length,
       pendingApproval: zoneRows.filter(row => row.detail?.approvalStatus === 'pending').length,
+      pendingSurveillanceApproval: zoneRows.filter(row => row.detail?.approvalStatus === 'surveillance_pending').length,
       sentBack: zoneRows.filter(row => row.detail?.approvalStatus === 'returned').length,
       reopened: zoneRows.filter(row => row.center.cctvEditEnabled).length,
       over150Mb: zoneRows.filter(row => {
@@ -161,6 +165,7 @@ export function getHddDashboardStatusLabel(status?: CCTVApprovalStatus): string 
   if (status === 'draft') return 'Draft';
   if (status === 'approved') return 'Approved';
   if (status === 'returned') return 'Sent Back';
+  if (status === 'surveillance_pending') return 'Pending Surveillance Approval';
   if (status === 'pending') return 'Pending Approval';
   return 'Pending Data';
 }

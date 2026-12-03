@@ -14,8 +14,8 @@ import type {
 import {
   exportApprovalsToExcel,
   createInstallationTemplate,
-  downloadTCCenterCCTVTemplate,
-  downloadTemplate,
+  createTCCenterCCTVTemplate,
+  createTCCenterTemplate,
   exportTCCenterCCTVDataToExcel,
   exportRecordsToExcel,
   exportRequirementsToExcel,
@@ -170,14 +170,14 @@ describe('TC Center Excel tools', () => {
   });
 
   it('downloads a TC Center template with the table column headers', () => {
-    const writeFile = vi.spyOn(XLSX, 'writeFile').mockImplementation(() => undefined);
-
-    downloadTemplate('tc-center');
-
-    const workbook = writeFile.mock.calls[0][0];
+    const bytes = createTCCenterTemplate();
+    const workbook = XLSX.read(bytes, { type: 'array' });
     expect(readHeaders(workbook, 'Template')).toEqual([
       'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'TC Status',
     ]);
+    expect(workbook.Workbook?.Names?.some(name => name.Name === 'TCCenterTypes')).toBe(true);
+    expect(strFromU8(unzipSync(bytes)['xl/worksheets/sheet1.xml']))
+      .toContain('<formula1>TCCenterTypes</formula1>');
   });
 
   it('exports TC Centers using the same headers as the upload template', () => {
@@ -188,7 +188,7 @@ describe('TC Center Excel tools', () => {
       state: 'Delhi',
       city: 'New Delhi',
       tcCode: '\u200E\u00A037512\uFEFF ',
-      tcType: 'College',
+      tcType: 'iDZ',
       tcName: 'Central Test Center',
       tcStatus: 'Active',
       createdBy: 'admin',
@@ -207,7 +207,7 @@ describe('TC Center Excel tools', () => {
       'State': 'Delhi',
       'City': 'New Delhi',
       'TC Code': '37512',
-      'TC Type': 'College',
+      'TC Type': 'iDZ',
       'TC Name': 'Central Test Center',
       'TC Status': 'Active',
     });
@@ -216,7 +216,7 @@ describe('TC Center Excel tools', () => {
   it('parses all TC Center columns from the matching upload template', async () => {
     const worksheet = XLSX.utils.aoa_to_sheet([
       ['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'TC Status'],
-      ['North 1', 'Delhi', 'New Delhi', ' TC-1001 ', 'College', 'Central Test Center', 'Not in Use'],
+      ['North 1', 'Delhi', 'New Delhi', ' TC-1001 ', 'iDZ', 'Central Test Center', 'Not in Use'],
     ]);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'TC Centers');
@@ -230,7 +230,7 @@ describe('TC Center Excel tools', () => {
       state: 'Delhi',
       city: 'New Delhi',
       tcCode: 'TC-1001',
-      tcType: 'College',
+      tcType: 'iDZ',
       tcName: 'Central Test Center',
       tcStatus: 'Not in Use',
     }]);
@@ -264,10 +264,10 @@ describe('TC Center CCTV Excel tools', () => {
     state: 'Delhi',
     city: 'New Delhi',
     tcCode: '\u200E\u00A037512\uFEFF ',
-    tcType: 'College',
+    tcType: 'iDZ',
     tcName: 'Central Test Center',
     nodes: 2,
-    cctvSetupType: 'IP CCTV',
+    cctvSetupType: 'Venue',
     cameraCount: 24,
     screenshot1RecordingHours: 2,
     screenshot1FootageSizeGb: 1,
@@ -280,17 +280,14 @@ describe('TC Center CCTV Excel tools', () => {
   };
 
   it('creates a prefilled CCTV Details template with all upload columns', () => {
-    const writeFile = vi.spyOn(XLSX, 'writeFile').mockImplementation(() => undefined);
-
-    downloadTCCenterCCTVTemplate([row]);
-
-    const workbook = writeFile.mock.calls[0][0];
+    const bytes = createTCCenterCCTVTemplate([row]);
+    const workbook = XLSX.read(bytes, { type: 'array' });
     expect(readHeaders(workbook, 'Template')).toEqual(templateHeaders);
     expect(readRows(workbook, 'Template')[0]).toMatchObject({
       'Zone': 'North 1',
       'TC Code': '37512',
       'No. of Nodes': 2,
-      'CCTV Setup Type': 'IP CCTV',
+      'CCTV Setup Type': 'Venue',
       '# Camera Count': 24,
       'Screenshot 1 - Hrs of Recording': 2,
       'Screenshot 1 - Footage Size (GB)': 1,
@@ -302,6 +299,10 @@ describe('TC Center CCTV Excel tools', () => {
     });
     expect(readHeaders(workbook, 'Template')).not.toContain('Footage Size Per Camera Per Hr (MB)');
     expect(readHeaders(workbook, 'Template')).not.toContain('Footage Size (GB)');
+    expect(workbook.Workbook?.Sheets?.[1].Hidden).toBe(1);
+    const worksheetXml = strFromU8(unzipSync(bytes)['xl/worksheets/sheet1.xml']);
+    expect(worksheetXml).toContain('<formula1>TCCenterTypes</formula1>');
+    expect(worksheetXml).toContain('<formula1>CCTVSetupTypes</formula1>');
   });
 
   it('exports CCTV Details data using the matching upload columns', () => {
@@ -316,10 +317,10 @@ describe('TC Center CCTV Excel tools', () => {
       'State': 'Delhi',
       'City': 'New Delhi',
       'TC Code': '37512',
-      'TC Type': 'College',
+      'TC Type': 'iDZ',
       'TC Name': 'Central Test Center',
       'No. of Nodes': 2,
-      'CCTV Setup Type': 'IP CCTV',
+      'CCTV Setup Type': 'Venue',
       '# Camera Count': 24,
       'Screenshot 1 - Hrs of Recording': 2,
       'Screenshot 1 - Footage Size (GB)': 1,
@@ -335,7 +336,7 @@ describe('TC Center CCTV Excel tools', () => {
 
   it('parses all CCTV Details upload columns', async () => {
     const worksheet = XLSX.utils.aoa_to_sheet([templateHeaders, [
-      'North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center', 2, 'IP CCTV', 24,
+      'North 1', 'Delhi', 'New Delhi', 'TC-1001', 'iDZ', 'Central Test Center', 2, 'Venue', 24,
       2, 1, 1, 0.5, 4, 3, 'Corrected setup',
     ]]);
     const workbook = XLSX.utils.book_new();
@@ -350,10 +351,10 @@ describe('TC Center CCTV Excel tools', () => {
       state: 'Delhi',
       city: 'New Delhi',
       tcCode: 'TC-1001',
-      tcType: 'College',
+      tcType: 'iDZ',
       tcName: 'Central Test Center',
       nodes: '2',
-      cctvSetupType: 'IP CCTV',
+      cctvSetupType: 'Venue',
       cameraCount: '24',
       screenshot1RecordingHours: '2',
       screenshot1FootageSizeGb: '1',

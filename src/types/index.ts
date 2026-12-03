@@ -1,6 +1,6 @@
 export type ApprovalStage = 'surveillance_head' | 'enablement_head';
 export type ApprovalStatus = 'pending' | 'returned' | 'approved';
-export type CCTVApprovalStatus = ApprovalStatus | 'draft';
+export type CCTVApprovalStatus = ApprovalStatus | 'draft' | 'surveillance_pending';
 export type Role = 'super_admin' | 'sub_admin' | 'user' | 'viewer' | 'zonal_user' | 'backend_user' | ApprovalStage | 'custom';
 
 export const ZONES = [
@@ -92,6 +92,8 @@ export interface TCCenterCCTVDetail {
   submissionRemarks?: string;
   reviewedBy?: string;
   reviewedAt?: string;
+  surveillanceReviewedBy?: string;
+  surveillanceReviewedAt?: string;
   createdBy: string;
   createdAt: string;
   updatedAt: string;

@@ -98,6 +98,8 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       { key: 'hdd:cctv-details:edit', label: 'Add or edit CCTV Details', description: 'Create or edit CCTV detail revisions before approval' },
       { key: 'hdd:approval:view', label: 'Approval queue', description: 'View pending CCTV detail approvals; use zone-scoped ROM/ZOM custom roles' },
       { key: 'hdd:approval:decide', label: 'Approve or send back CCTV details', description: 'Make individual or bulk approval decisions' },
+      { key: 'hdd:surveillance-approval:view', label: 'Surveillance Team approval queue', description: 'View CCTV details pending Surveillance Team review' },
+      { key: 'hdd:surveillance-approval:decide', label: 'Approve or send back at Surveillance Team stage', description: 'Make individual or bulk Surveillance Team approval decisions' },
       { key: 'hdd:master-data:view', label: 'Master Data', description: 'View HDD/Pen Drive master data' },
       { key: 'hdd:master-data:manage', label: 'Manage Master Data', description: 'Add or update HDD/Pen Drive master data' },
     ],

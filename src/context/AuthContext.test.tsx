@@ -93,7 +93,7 @@ describe('HDD zone data access', () => {
     state: index ? 'Karnataka' : 'Delhi',
     city: index ? 'Bengaluru' : 'New Delhi',
     tcCode: `TC-${index + 1}`,
-    tcType: 'College',
+    tcType: 'iDZ',
     tcName: `Test Center ${index + 1}`,
     tcStatus: 'Active',
     createdBy: 'admin',

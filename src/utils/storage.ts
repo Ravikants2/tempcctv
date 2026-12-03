@@ -1,4 +1,5 @@
 import { TC_CENTER_STATUSES, type AppData, type User } from '../types';
+import { normalizeLegacyTCType } from './tcCenterOptions';
 
 const API_ENDPOINT = import.meta.env.VITE_API_ENDPOINT?.replace(/\/+$/, '') || '';
 const SESSION_KEY = 'ion_session';
@@ -67,6 +68,7 @@ export function normalizeAppData(data: Partial<AppData>): AppData {
   }));
   const tcCenters = (Array.isArray(data.tcCenters) ? data.tcCenters : []).map(center => ({
     ...center,
+    tcType: normalizeLegacyTCType(center.tcType),
     tcStatus: TC_CENTER_STATUSES.find(status => status === center.tcStatus) || TC_CENTER_STATUSES[0],
     cctvEditEnabled: center.cctvEditEnabled === true,
   }));
@@ -99,15 +101,18 @@ export function normalizeAppData(data: Partial<AppData>): AppData {
           : {};
       return { ...entry, screenshot: entry.screenshot || legacyScreenshots[index] };
     });
+    const approvalStatus = ['draft', 'pending', 'returned', 'approved', 'surveillance_pending'].includes(detail.approvalStatus)
+      ? detail.approvalStatus
+      : 'pending' as const;
     return {
       ...detailWithoutLegacyFields,
       recordings,
       revision: detail.revision && Number.isInteger(detail.revision) && detail.revision > 0
         ? detail.revision
         : cctvRevisionCounts.get(detail.id) || 1,
-      approvalStatus: ['draft', 'pending', 'returned', 'approved'].includes(detail.approvalStatus)
-        ? detail.approvalStatus
-        : 'pending' as const,
+      approvalStatus: approvalStatus === 'approved' && !detail.surveillanceReviewedAt
+        ? 'surveillance_pending' as const
+        : approvalStatus,
     };
   });
   return {

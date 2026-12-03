@@ -132,8 +132,9 @@ describe('Cloudflare Worker API client', () => {
     expect(getInitialData().tcCenters).toEqual([]);
     expect(getInitialData().cctvDetails).toEqual([]);
     expect(normalizeAppData({ tcCenters: [tcCenter] }).tcCenters).toEqual([
-      { ...tcCenter, cctvEditEnabled: false },
+      { ...tcCenter, tcType: 'Data', cctvEditEnabled: false },
     ]);
+    expect(normalizeAppData({ tcCenters: [{ ...tcCenter, tcType: 'idz' }] }).tcCenters[0].tcType).toBe('iDZ');
     expect(normalizeAppData({ tcCenters: [tcCenter] }).cctvDetails).toEqual([]);
     const legacyCctvDetail = Object.fromEntries(
       Object.entries(cctvDetail).filter(([key]) => key !== 'recordingHours')
@@ -141,6 +142,7 @@ describe('Cloudflare Worker API client', () => {
     expect(normalizeAppData({ cctvDetails: [cctvDetail] }).cctvDetails).toEqual([
       {
         ...legacyCctvDetail,
+        approvalStatus: 'surveillance_pending',
         recordings: [
           { recordingHours: 1, footageSizeGb: cctvDetail.footageSizeGb },
           {},
@@ -149,6 +151,9 @@ describe('Cloudflare Worker API client', () => {
         revision: 1,
       },
     ]);
+    expect(normalizeAppData({
+      cctvDetails: [{ ...cctvDetail, surveillanceReviewedAt: '2026-01-02T00:00:00.000Z' }],
+    }).cctvDetails[0].approvalStatus).toBe('approved');
     const legacyCctvData = JSON.parse(JSON.stringify({ cctvDetails: [cctvDetail] }));
     delete legacyCctvData.cctvDetails[0].approvalStatus;
     expect(normalizeAppData(legacyCctvData).cctvDetails[0].approvalStatus).toBe('pending');
