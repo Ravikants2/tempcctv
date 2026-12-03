@@ -14,6 +14,24 @@ export function getLatestCCTVDetails(details: TCCenterCCTVDetail[]): TCCenterCCT
   return [...latestByCode.values()];
 }
 
+export function calculateFootageSizePerCameraPerHourMb(
+  footageSizeGb: number,
+  cameraCount: number,
+  recordingHours: number
+): number | undefined {
+  if (
+    !Number.isFinite(footageSizeGb) ||
+    footageSizeGb < 0 ||
+    !Number.isFinite(cameraCount) ||
+    cameraCount <= 0 ||
+    !Number.isFinite(recordingHours) ||
+    recordingHours <= 0
+  ) {
+    return undefined;
+  }
+  return Math.ceil((footageSizeGb / cameraCount / recordingHours) * 1024);
+}
+
 export const CCTV_DETAIL_COLUMNS: Array<{ key: keyof TCCenterCCTVExcelRow; label: string }> = [
   { key: 'zone', label: 'Zone' },
   { key: 'state', label: 'State' },
@@ -24,7 +42,9 @@ export const CCTV_DETAIL_COLUMNS: Array<{ key: keyof TCCenterCCTVExcelRow; label
   { key: 'nodes', label: 'No. of Nodes' },
   { key: 'cctvSetupType', label: 'CCTV Setup Type' },
   { key: 'cameraCount', label: '# Camera Count' },
-  { key: 'perCameraPerHourRequirementMb', label: 'Per Camera per hrs requirement (in MB)' },
+  { key: 'recordingHours', label: 'Hrs of Recording' },
+  { key: 'footageSizeGb', label: 'Footage Size (GB)' },
+  { key: 'footageSizePerCameraPerHourMb', label: 'Footage Size Per Camera Per Hr (MB)' },
 ];
 
 export const EMPTY_CCTV_FILTER_VALUE = '__empty__';
@@ -42,7 +62,9 @@ export function createEmptyCCTVDetailsFilters(): CCTVDetailsFilters {
     nodes: '',
     cctvSetupType: '',
     cameraCount: '',
-    perCameraPerHourRequirementMb: '',
+    recordingHours: '',
+    footageSizeGb: '',
+    footageSizePerCameraPerHourMb: '',
   };
 }
 

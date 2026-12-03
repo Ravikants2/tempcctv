@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TCCenterCCTVDetail } from '../types';
-import { getLatestCCTVDetails } from './cctvDetails';
+import { calculateFootageSizePerCameraPerHourMb, getLatestCCTVDetails } from './cctvDetails';
 
 const makeRevision = (
   revision: number,
@@ -12,7 +12,8 @@ const makeRevision = (
   nodes: revision,
   cctvSetupType: 'IP CCTV',
   cameraCount: 20,
-  perCameraPerHourRequirementMb: 3,
+  recordingHours: 1,
+  footageSizeGb: 20 * 3 / 1024,
   revision,
   approvalStatus,
   createdBy: 'user',
@@ -32,5 +33,17 @@ describe('getLatestCCTVDetails', () => {
       [' TC-1001 ', 2],
       ['TC-2002', 1],
     ]);
+  });
+});
+
+describe('calculateFootageSizePerCameraPerHourMb', () => {
+  it('converts the combined GB size to a rounded-up per-camera hourly MB size', () => {
+    expect(calculateFootageSizePerCameraPerHourMb(10, 2, 2)).toBe(2560);
+    expect(calculateFootageSizePerCameraPerHourMb(0.001, 1, 1)).toBe(2);
+  });
+
+  it('does not calculate when camera count or recording hours are zero', () => {
+    expect(calculateFootageSizePerCameraPerHourMb(10, 0, 1)).toBeUndefined();
+    expect(calculateFootageSizePerCameraPerHourMb(10, 2, 0)).toBeUndefined();
   });
 });

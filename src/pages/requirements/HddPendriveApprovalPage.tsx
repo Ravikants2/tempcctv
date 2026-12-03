@@ -6,6 +6,7 @@ import { Select, Textarea } from '../../components/ui/FormFields';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasHddPermission } from './hddPendriveTabs';
+import { calculateFootageSizePerCameraPerHourMb } from '../../utils/cctvDetails';
 import {
   CCTV_DETAIL_COLUMNS,
   createEmptyCCTVDetailsFilters,
@@ -65,7 +66,13 @@ export default function HddPendriveApprovalPage() {
           nodes: detail.nodes,
           cctvSetupType: detail.cctvSetupType,
           cameraCount: detail.cameraCount,
-          perCameraPerHourRequirementMb: detail.perCameraPerHourRequirementMb,
+          recordingHours: detail.recordingHours,
+          footageSizeGb: detail.footageSizeGb,
+          footageSizePerCameraPerHourMb: calculateFootageSizePerCameraPerHourMb(
+            detail.footageSizeGb,
+            detail.cameraCount,
+            detail.recordingHours
+          ) ?? '',
         } satisfies TCCenterCCTVExcelRow,
       };
     });

@@ -80,7 +80,8 @@ export interface TCCenterCCTVDetail {
   nodes: number;
   cctvSetupType: string;
   cameraCount: number;
-  perCameraPerHourRequirementMb: number;
+  recordingHours: number;
+  footageSizeGb: number;
   revision?: number;
   previousRevisionId?: string;
   approvalStatus: ApprovalStatus;
@@ -103,7 +104,9 @@ export interface TCCenterCCTVExcelRow {
   nodes: string | number;
   cctvSetupType: string;
   cameraCount: string | number;
-  perCameraPerHourRequirementMb: string | number;
+  recordingHours: string | number;
+  footageSizeGb: string | number;
+  footageSizePerCameraPerHourMb: string | number;
 }
 
 export interface VendorMaster {

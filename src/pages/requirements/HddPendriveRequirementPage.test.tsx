@@ -147,7 +147,8 @@ describe('HddPendriveRequirementPage', () => {
         nodes: 2,
         cctvSetupType: 'IP CCTV',
         cameraCount: 24,
-        perCameraPerHourRequirementMb: 175,
+        recordingHours: 1,
+        footageSizeGb: 4.1015625,
         approvalStatus: 'approved',
         revision: 1,
         createdBy: 'admin',
@@ -160,7 +161,8 @@ describe('HddPendriveRequirementPage', () => {
         nodes: 1,
         cctvSetupType: 'IP CCTV',
         cameraCount: 12,
-        perCameraPerHourRequirementMb: 100,
+        recordingHours: 1,
+        footageSizeGb: 1.171875,
         approvalStatus: 'pending',
         revision: 1,
         createdBy: 'admin',
@@ -173,7 +175,8 @@ describe('HddPendriveRequirementPage', () => {
         nodes: 1,
         cctvSetupType: 'Analog',
         cameraCount: 8,
-        perCameraPerHourRequirementMb: 50,
+        recordingHours: 1,
+        footageSizeGb: 0.390625,
         approvalStatus: 'returned',
         revision: 1,
         createdBy: 'admin',
@@ -278,7 +281,8 @@ describe('HddPendriveRequirementPage', () => {
       nodes: 2,
       cctvSetupType: 'IP CCTV',
       cameraCount: 24,
-      perCameraPerHourRequirementMb: 3.5,
+      recordingHours: 1,
+      footageSizeGb: 0.08203125,
       approvalStatus: 'approved',
       revision: 1,
       createdBy: 'admin',
@@ -359,7 +363,8 @@ describe('HddPendriveRequirementPage', () => {
       nodes: 2,
       cctvSetupType: 'IP CCTV',
       cameraCount: 24,
-      perCameraPerHourRequirementMb: 3.5,
+      recordingHours: 1,
+      footageSizeGb: 0.08203125,
       approvalStatus: 'pending',
       createdBy: 'admin',
       createdAt: '2026-01-01',
@@ -370,11 +375,14 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('cell', { name: 'Old Center Name' })).toBeInTheDocument();
     expect(screen.queryByRole('cell', { name: 'Inactive Center' })).not.toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'IP CCTV' })).toBeInTheDocument();
-    expect(screen.getByRole('cell', { name: '3.5' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: '4' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'No. of Nodes' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'CCTV Setup Type' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: '# Camera Count' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Per Camera per hrs requirement (in MB)' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Hrs of Recording' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Footage Size (GB)' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Footage Size Per Camera Per Hr (MB)' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Per Camera per hrs requirement (in MB)' })).not.toBeInTheDocument();
   });
 
   it('shows consolidated Master Data for approved latest revisions and filters every column', () => {
@@ -398,7 +406,8 @@ describe('HddPendriveRequirementPage', () => {
         nodes: 2,
         cctvSetupType: 'IP CCTV',
         cameraCount: 24,
-        perCameraPerHourRequirementMb: 3.5,
+        recordingHours: 1,
+        footageSizeGb: 0.08203125,
         approvalStatus: 'approved',
         revision: 1,
         createdBy: 'admin',
@@ -411,7 +420,8 @@ describe('HddPendriveRequirementPage', () => {
         nodes: 1,
         cctvSetupType: 'Analog',
         cameraCount: 8,
-        perCameraPerHourRequirementMb: 2,
+        recordingHours: 1,
+        footageSizeGb: 0.015625,
         approvalStatus: 'pending',
         revision: 1,
         createdBy: 'admin',
@@ -431,7 +441,9 @@ describe('HddPendriveRequirementPage', () => {
       'No. of Nodes': '2',
       'CCTV Setup Type': 'IP CCTV',
       '# Camera Count': '24',
-      'Per Camera per hrs requirement (in MB)': '3.5',
+      'Hrs of Recording': '1',
+      'Footage Size (GB)': '0.08203125',
+      'Footage Size Per Camera Per Hr (MB)': '4',
     };
     Object.entries(filterValues).forEach(([label, value]) => {
       const filter = label === 'TC Code'
@@ -454,7 +466,8 @@ describe('HddPendriveRequirementPage', () => {
       nodes: 2,
       cctvSetupType: 'IP CCTV',
       cameraCount: 24,
-      perCameraPerHourRequirementMb: 3.5,
+      recordingHours: 1,
+      footageSizeGb: 0.08203125,
       approvalStatus: 'pending',
       createdBy: 'admin',
       createdAt: '2026-01-01',
@@ -479,7 +492,8 @@ describe('HddPendriveRequirementPage', () => {
       nodes: 1,
       cctvSetupType: 'Analog',
       cameraCount: 8,
-      perCameraPerHourRequirementMb: 2,
+      recordingHours: 1,
+      footageSizeGb: 0.015625,
       approvalStatus: 'pending',
       createdBy: 'admin',
       createdAt: '2026-01-01',
@@ -497,7 +511,9 @@ describe('HddPendriveRequirementPage', () => {
       'No. of Nodes': '2',
       'CCTV Setup Type': 'IP CCTV',
       '# Camera Count': '24',
-      'Per Camera per hrs requirement (in MB)': '3.5',
+      'Hrs of Recording': '1',
+      'Footage Size (GB)': '0.08203125',
+      'Footage Size Per Camera Per Hr (MB)': '4',
     };
     Object.entries(filterValues).forEach(([label, value]) => {
       const filter = label === 'TC Code'
@@ -548,7 +564,8 @@ describe('HddPendriveRequirementPage', () => {
       nodes: '2',
       cctvSetupType: 'IP CCTV',
       cameraCount: '24',
-      perCameraPerHourRequirementMb: '3.5',
+      recordingHours: '1',
+      footageSizeGb: '0.08203125',
     }]);
     const file = new File(['data'], 'cctv-details.xlsx');
     const { container } = renderPage('/hdd-pendrive-requirement/cctv-details');
@@ -564,7 +581,8 @@ describe('HddPendriveRequirementPage', () => {
       nodes: 2,
       cctvSetupType: 'IP CCTV',
       cameraCount: 24,
-      perCameraPerHourRequirementMb: 3.5,
+      recordingHours: 1,
+      footageSizeGb: 0.08203125,
       approvalStatus: 'pending',
     }]);
   });
@@ -576,7 +594,8 @@ describe('HddPendriveRequirementPage', () => {
       nodes: 2,
       cctvSetupType: 'IP CCTV',
       cameraCount: 24,
-      perCameraPerHourRequirementMb: 3.5,
+      recordingHours: 1,
+      footageSizeGb: 0.08203125,
       approvalStatus: 'returned',
       approvalRemarks: 'Update the camera count',
       reviewedBy: 'reviewer',
@@ -595,7 +614,8 @@ describe('HddPendriveRequirementPage', () => {
       nodes: '3',
       cctvSetupType: 'IP CCTV',
       cameraCount: '28',
-      perCameraPerHourRequirementMb: '4',
+      recordingHours: '1',
+      footageSizeGb: '0.109375',
       resubmissionRemarks: 'Updated the camera count.',
     }]);
     const file = new File(['data'], 'cctv-details.xlsx');
@@ -628,7 +648,8 @@ describe('HddPendriveRequirementPage', () => {
       nodes: 2,
       cctvSetupType: 'IP CCTV',
       cameraCount: 24,
-      perCameraPerHourRequirementMb: 3.5,
+      recordingHours: 1,
+      footageSizeGb: 0.08203125,
       approvalStatus: 'returned',
       approvalRemarks: 'Correct the camera count',
       revision: 1,
@@ -639,6 +660,10 @@ describe('HddPendriveRequirementPage', () => {
     renderPage('/hdd-pendrive-requirement/cctv-details');
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('textbox', { name: 'Footage Size Per Camera Per Hr (MB)' }))
+      .toHaveValue('4');
+    expect(screen.getByRole('textbox', { name: 'Footage Size Per Camera Per Hr (MB)' }))
+      .toHaveAttribute('readonly');
     fireEvent.change(screen.getByRole('spinbutton', { name: 'No. of Nodes' }), { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send for Approval' }));
     expect(screen.getByText('Resubmission remarks are required for sent-back CCTV Details.')).toBeInTheDocument();
@@ -655,6 +680,8 @@ describe('HddPendriveRequirementPage', () => {
       revision: 2,
       submissionRemarks: 'Updated the node count.',
       nodes: 3,
+      recordingHours: 1,
+      footageSizeGb: 0.08203125,
     });
   });
 
@@ -666,7 +693,8 @@ describe('HddPendriveRequirementPage', () => {
       nodes: 2,
       cctvSetupType: 'IP CCTV',
       cameraCount: 24,
-      perCameraPerHourRequirementMb: 3.5,
+      recordingHours: 1,
+      footageSizeGb: 0.08203125,
       approvalStatus: 'approved',
       revision: 1,
       createdBy: 'admin',
@@ -741,7 +769,8 @@ describe('HddPendriveRequirementPage', () => {
       nodes: '1',
       cctvSetupType: 'IP CCTV',
       cameraCount: '8',
-      perCameraPerHourRequirementMb: '2',
+      recordingHours: '1',
+      footageSizeGb: '0.015625',
     }]);
     const file = new File(['data'], 'cctv-details.xlsx');
     const { container } = renderPage('/hdd-pendrive-requirement/cctv-details');

@@ -1,5 +1,5 @@
 import type { ApprovalStatus, TCCenterCCTVDetail, TCCenterMaster } from '../types';
-import { getLatestCCTVDetails } from './cctvDetails';
+import { calculateFootageSizePerCameraPerHourMb, getLatestCCTVDetails } from './cctvDetails';
 
 export interface HddDashboardFilters {
   zone: string;
@@ -51,6 +51,15 @@ export const HDD_REQUIREMENT_BANDS = [
   { key: 'over-150', label: '>150 MB', min: 150, max: Infinity },
 ] as const;
 
+function getRequirementMb(detail?: TCCenterCCTVDetail): number | undefined {
+  if (!detail) return undefined;
+  return calculateFootageSizePerCameraPerHourMb(
+    detail.footageSizeGb,
+    detail.cameraCount,
+    detail.recordingHours
+  );
+}
+
 export function getHddDashboardRows(
   centers: TCCenterMaster[],
   details: TCCenterCCTVDetail[],
@@ -86,14 +95,14 @@ export function getHddDashboardRows(
 
 export function getHddDashboardMetrics(rows: HddDashboardRow[]): HddDashboardMetrics {
   const withData = rows.filter(row => row.detail);
-  const over150Mb = withData.filter(row => (row.detail?.perCameraPerHourRequirementMb ?? 0) > 150);
+  const over150Mb = withData.filter(row => (getRequirementMb(row.detail) ?? 0) > 150);
   return {
     totalCenters: rows.length,
     received: withData.length,
     totalNodes: withData.reduce((total, row) => total + (row.detail?.nodes ?? 0), 0),
     totalCameras: withData.reduce((total, row) => total + (row.detail?.cameraCount ?? 0), 0),
     estimatedMbPerHour: withData.reduce((total, row) =>
-      total + (row.detail?.cameraCount ?? 0) * (row.detail?.perCameraPerHourRequirementMb ?? 0), 0
+      total + (row.detail?.cameraCount ?? 0) * (getRequirementMb(row.detail) ?? 0), 0
     ),
     pendingToReceive: rows.length - withData.length,
     approved: withData.filter(row => row.detail?.approvalStatus === 'approved').length,
@@ -110,7 +119,7 @@ export function getHddRequirementBandCounts(rows: HddDashboardRow[]): Array<{ ke
     key: band.key,
     label: band.label,
     count: rows.filter(row => {
-      const requirement = row.detail?.perCameraPerHourRequirementMb;
+      const requirement = getRequirementMb(row.detail);
       if (requirement === undefined || requirement < 0) return false;
       return requirement > band.min && requirement <= band.max ||
         (band.min === 0 && requirement === 0);
@@ -136,12 +145,13 @@ export function getHddDashboardZoneStats(rows: HddDashboardRow[]): HddDashboardZ
       pendingApproval: zoneRows.filter(row => row.detail?.approvalStatus === 'pending').length,
       sentBack: zoneRows.filter(row => row.detail?.approvalStatus === 'returned').length,
       reopened: zoneRows.filter(row => row.center.cctvEditEnabled).length,
-      over150Mb: zoneRows.filter(row =>
-        Boolean(row.detail && row.detail.perCameraPerHourRequirementMb > 150)
-      ).length,
+      over150Mb: zoneRows.filter(row => {
+        const requirement = getRequirementMb(row.detail);
+        return requirement !== undefined && requirement > 150;
+      }).length,
       over150MbPendingApproval: zoneRows.filter(row =>
         Boolean(row.detail &&
-          row.detail.perCameraPerHourRequirementMb > 150 &&
+          (getRequirementMb(row.detail) ?? 0) > 150 &&
           row.detail.approvalStatus === 'pending')
       ).length,
     }));

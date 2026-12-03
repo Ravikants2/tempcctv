@@ -327,26 +327,41 @@ const tcCenterCCTVColumns: Array<[string, keyof TCCenterCCTVExcelRow]> = [
   ['No. of Nodes', 'nodes'],
   ['CCTV Setup Type', 'cctvSetupType'],
   ['# Camera Count', 'cameraCount'],
-  ['Per Camera per hrs requirement (in MB)', 'perCameraPerHourRequirementMb'],
+  ['Hrs of Recording', 'recordingHours'],
+  ['Footage Size (GB)', 'footageSizeGb'],
+  ['Footage Size Per Camera Per Hr (MB)', 'footageSizePerCameraPerHourMb'],
 ];
 
 type TCCenterCCTVExportRow = TCCenterCCTVExcelRow & { resubmissionRemarks?: string };
 
-function createTCCenterCCTVWorksheet(rows: TCCenterCCTVExportRow[]): XLSX.WorkSheet {
-  return XLSX.utils.aoa_to_sheet([
+function createTCCenterCCTVWorksheet(rows: TCCenterCCTVExportRow[], addRateFormulas = false): XLSX.WorkSheet {
+  const worksheet = XLSX.utils.aoa_to_sheet([
     [...tcCenterCCTVColumns.map(([header]) => header), 'Resubmission Remarks'],
     ...rows.map(row => [
       ...tcCenterCCTVColumns.map(([, key]) =>
-        key === 'tcCode' ? trimTCCode(row.tcCode) : row[key]
+        key === 'tcCode' ? trimTCCode(row.tcCode) : key === 'footageSizePerCameraPerHourMb' && addRateFormulas
+          ? ''
+          : row[key]
       ),
       row.resubmissionRemarks || '',
     ]),
   ]);
+  if (addRateFormulas) {
+    rows.forEach((_, index) => {
+      const excelRow = index + 2;
+      const columnIndex = tcCenterCCTVColumns.findIndex(([, key]) => key === 'footageSizePerCameraPerHourMb');
+      const address = XLSX.utils.encode_cell({ r: excelRow - 1, c: columnIndex });
+      worksheet[address] = {
+        f: `IF(OR(I${excelRow}="",J${excelRow}="",K${excelRow}="",I${excelRow}=0,J${excelRow}=0),"",ROUNDUP(K${excelRow}/I${excelRow}/J${excelRow}*1024,0))`,
+      };
+    });
+  }
+  return worksheet;
 }
 
 export function downloadTCCenterCCTVTemplate(rows: TCCenterCCTVExportRow[]): void {
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, createTCCenterCCTVWorksheet(rows), 'Template');
+  XLSX.utils.book_append_sheet(workbook, createTCCenterCCTVWorksheet(rows, true), 'Template');
   XLSX.writeFile(workbook, 'tc-cctv-details-template.xlsx');
 }
 
@@ -366,7 +381,8 @@ export interface TCCenterCCTVImportRow {
   nodes?: string;
   cctvSetupType?: string;
   cameraCount?: string;
-  perCameraPerHourRequirementMb?: string;
+  recordingHours?: string;
+  footageSizeGb?: string;
   resubmissionRemarks?: string;
 }
 
@@ -381,7 +397,9 @@ export function parseTCCenterCCTVFile(file: File): Promise<TCCenterCCTVImportRow
         if (!worksheet) throw new Error('Workbook contains no worksheet');
         const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, { defval: '' });
         const importColumns: Array<[string, string]> = [
-          ...tcCenterCCTVColumns.map(([header, key]): [string, string] => [header, key]),
+          ...tcCenterCCTVColumns
+            .filter(([, key]) => key !== 'footageSizePerCameraPerHourMb')
+            .map(([header, key]): [string, string] => [header, key]),
           ['Resubmission Remarks', 'resubmissionRemarks'],
         ];
         resolve(rows.map(row => Object.fromEntries(

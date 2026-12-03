@@ -26,6 +26,7 @@ import {
 } from '../../types';
 import {
   CCTV_DETAIL_COLUMNS,
+  calculateFootageSizePerCameraPerHourMb,
   createEmptyCCTVDetailsFilters,
   filterCCTVDetails,
   getLatestCCTVDetails,
@@ -77,7 +78,8 @@ interface TCCenterCCTVPreview extends TCCenterCCTVImportRow {
   nodes: string;
   cctvSetupType: string;
   cameraCount: string;
-  perCameraPerHourRequirementMb: string;
+  recordingHours: string;
+  footageSizeGb: string;
   resubmissionRemarks: string;
   status: 'NEW' | 'UPDATE' | 'ERROR';
   error?: string;
@@ -99,7 +101,8 @@ interface CCTVEditorDraft {
   nodes: string;
   cctvSetupType: string;
   cameraCount: string;
-  perCameraPerHourRequirementMb: string;
+  recordingHours: string;
+  footageSizeGb: string;
   resubmissionRemarks: string;
 }
 
@@ -275,7 +278,11 @@ export default function HddPendriveRequirementPage() {
       nodes: detail?.nodes ?? '',
       cctvSetupType: detail?.cctvSetupType ?? '',
       cameraCount: detail?.cameraCount ?? '',
-      perCameraPerHourRequirementMb: detail?.perCameraPerHourRequirementMb ?? '',
+      recordingHours: detail?.recordingHours ?? '',
+      footageSizeGb: detail?.footageSizeGb ?? '',
+      footageSizePerCameraPerHourMb: detail
+        ? calculateFootageSizePerCameraPerHourMb(detail.footageSizeGb, detail.cameraCount, detail.recordingHours) ?? ''
+        : '',
       resubmissionRemarks: detail?.submissionRemarks || '',
     };
   });
@@ -302,7 +309,13 @@ export default function HddPendriveRequirementPage() {
       nodes: detail.nodes,
       cctvSetupType: detail.cctvSetupType,
       cameraCount: detail.cameraCount,
-      perCameraPerHourRequirementMb: detail.perCameraPerHourRequirementMb,
+      recordingHours: detail.recordingHours,
+      footageSizeGb: detail.footageSizeGb,
+      footageSizePerCameraPerHourMb: calculateFootageSizePerCameraPerHourMb(
+        detail.footageSizeGb,
+        detail.cameraCount,
+        detail.recordingHours
+      ) ?? '',
     }];
   });
   const updateMasterDataFilter = (key: keyof TCCenterCCTVExcelRow, value: string) => {
@@ -347,7 +360,8 @@ export default function HddPendriveRequirementPage() {
           nodes: row.nodes?.trim() || '',
           cctvSetupType: row.cctvSetupType?.trim() || '',
           cameraCount: row.cameraCount?.trim() || '',
-          perCameraPerHourRequirementMb: row.perCameraPerHourRequirementMb?.trim() || '',
+          recordingHours: row.recordingHours?.trim() || '',
+          footageSizeGb: row.footageSizeGb?.trim() || '',
           resubmissionRemarks: row.resubmissionRemarks?.trim() || '',
         };
         const codeKey = normalized.tcCode.toLocaleLowerCase();
@@ -362,7 +376,7 @@ export default function HddPendriveRequirementPage() {
         if ([
           normalized.zone, normalized.state, normalized.city, normalized.tcCode, normalized.tcType,
           normalized.tcName, normalized.nodes, normalized.cctvSetupType, normalized.cameraCount,
-          normalized.perCameraPerHourRequirementMb,
+          normalized.recordingHours, normalized.footageSizeGb,
         ].some(value => !value)) {
           return errorRow('All TC identity and CCTV Details fields are required');
         }
@@ -385,9 +399,17 @@ export default function HddPendriveRequirementPage() {
         }
         const nodes = parseNonNegativeNumber(normalized.nodes, true);
         const cameraCount = parseNonNegativeNumber(normalized.cameraCount, true);
-        const perCameraRequirement = parseNonNegativeNumber(normalized.perCameraPerHourRequirementMb, false);
-        if (nodes === undefined || cameraCount === undefined || perCameraRequirement === undefined) {
-          return errorRow('Nodes and camera count must be whole numbers; per-camera requirement must be a non-negative number');
+        const recordingHours = parseNonNegativeNumber(normalized.recordingHours, false);
+        const footageSizeGb = parseNonNegativeNumber(normalized.footageSizeGb, false);
+        if (
+          nodes === undefined ||
+          cameraCount === undefined ||
+          cameraCount === 0 ||
+          recordingHours === undefined ||
+          recordingHours === 0 ||
+          footageSizeGb === undefined
+        ) {
+          return errorRow('Nodes and camera count must be whole numbers; camera count and recording hours must be greater than zero; footage size must be non-negative');
         }
 
         const existing = latestDetailByCode.get(codeKey);
@@ -428,7 +450,8 @@ export default function HddPendriveRequirementPage() {
           nodes: Number(row.nodes),
           cctvSetupType: row.cctvSetupType,
           cameraCount: Number(row.cameraCount),
-          perCameraPerHourRequirementMb: Number(row.perCameraPerHourRequirementMb),
+          recordingHours: Number(row.recordingHours),
+          footageSizeGb: Number(row.footageSizeGb),
           revision: (existing?.revision || 1) + 1,
           previousRevisionId: existing?.id,
           approvalStatus: 'pending',
@@ -639,7 +662,8 @@ export default function HddPendriveRequirementPage() {
       nodes: detail ? String(detail.nodes) : '',
       cctvSetupType: detail?.cctvSetupType || '',
       cameraCount: detail ? String(detail.cameraCount) : '',
-      perCameraPerHourRequirementMb: detail ? String(detail.perCameraPerHourRequirementMb) : '',
+      recordingHours: detail ? String(detail.recordingHours ?? '') : '',
+      footageSizeGb: detail ? String(detail.footageSizeGb ?? '') : '',
       resubmissionRemarks: '',
     });
   };
@@ -669,14 +693,18 @@ export default function HddPendriveRequirementPage() {
     }
     const nodes = parseNonNegativeNumber(cctvEditor.nodes, true);
     const cameraCount = parseNonNegativeNumber(cctvEditor.cameraCount, true);
-    const perCameraRequirement = parseNonNegativeNumber(cctvEditor.perCameraPerHourRequirementMb, false);
+    const recordingHours = parseNonNegativeNumber(cctvEditor.recordingHours, false);
+    const footageSizeGb = parseNonNegativeNumber(cctvEditor.footageSizeGb, false);
     if (
       nodes === undefined ||
       cameraCount === undefined ||
-      perCameraRequirement === undefined ||
+      cameraCount === 0 ||
+      recordingHours === undefined ||
+      recordingHours === 0 ||
+      footageSizeGb === undefined ||
       !cctvEditor.cctvSetupType.trim()
     ) {
-      setCctvEditorError('Enter a setup type, whole-number nodes and camera count, and a non-negative per-camera requirement.');
+      setCctvEditorError('Enter a setup type, whole-number nodes and camera count, positive camera count and recording hours, and a non-negative footage size.');
       return;
     }
     const now = new Date().toISOString();
@@ -686,7 +714,8 @@ export default function HddPendriveRequirementPage() {
       nodes,
       cctvSetupType: cctvEditor.cctvSetupType.trim(),
       cameraCount,
-      perCameraPerHourRequirementMb: perCameraRequirement,
+      recordingHours,
+      footageSizeGb,
       revision: (existing?.revision || 1) + 1,
       previousRevisionId: existing?.id,
       approvalStatus: 'pending',
@@ -969,7 +998,7 @@ export default function HddPendriveRequirementPage() {
                 <SortableTable className="w-full text-xs">
                   <thead>
                     <tr className="bg-gray-50">
-                      {['Status', 'TC Code', 'No. of Nodes', 'CCTV Setup Type', '# Camera Count', 'Per Camera per hrs requirement (in MB)', 'Resubmission Remarks', 'Error'].map(heading => (
+                      {['Status', 'TC Code', 'No. of Nodes', 'CCTV Setup Type', '# Camera Count', 'Hrs of Recording', 'Footage Size (GB)', 'Footage Size Per Camera Per Hr (MB)', 'Resubmission Remarks', 'Error'].map(heading => (
                         <th key={heading} className="px-2 py-1 text-left font-medium text-gray-600">{heading}</th>
                       ))}
                     </tr>
@@ -984,7 +1013,13 @@ export default function HddPendriveRequirementPage() {
                         <td className="px-2 py-1">{row.nodes}</td>
                         <td className="px-2 py-1">{row.cctvSetupType}</td>
                         <td className="px-2 py-1">{row.cameraCount}</td>
-                        <td className="px-2 py-1">{row.perCameraPerHourRequirementMb}</td>
+                        <td className="px-2 py-1">{row.recordingHours}</td>
+                        <td className="px-2 py-1">{row.footageSizeGb}</td>
+                        <td className="px-2 py-1">{calculateFootageSizePerCameraPerHourMb(
+                          Number(row.footageSizeGb),
+                          Number(row.cameraCount),
+                          Number(row.recordingHours)
+                        ) ?? '—'}</td>
                         <td className="px-2 py-1">{row.resubmissionRemarks}</td>
                         <td className="px-2 py-1 text-red-600">{row.error}</td>
                       </tr>
@@ -1047,7 +1082,7 @@ export default function HddPendriveRequirementPage() {
                 <tbody>
                   {filteredCctvRows.length === 0 ? (
                     <tr>
-                      <td colSpan={14} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={16} className="px-4 py-8 text-center text-gray-400">
                         {cctvRows.length === 0 ? 'No active TC Centers available.' : 'No CCTV Details match the filters.'}
                       </td>
                     </tr>
@@ -1070,7 +1105,9 @@ export default function HddPendriveRequirementPage() {
                       <td className="px-4 py-3">{row.nodes === '' ? '—' : row.nodes}</td>
                       <td className="px-4 py-3">{row.cctvSetupType || '—'}</td>
                       <td className="px-4 py-3">{row.cameraCount === '' ? '—' : row.cameraCount}</td>
-                      <td className="px-4 py-3">{row.perCameraPerHourRequirementMb === '' ? '—' : row.perCameraPerHourRequirementMb}</td>
+                      <td className="px-4 py-3">{row.recordingHours === '' ? '—' : row.recordingHours}</td>
+                      <td className="px-4 py-3">{row.footageSizeGb === '' ? '—' : row.footageSizeGb}</td>
+                      <td className="px-4 py-3">{row.footageSizePerCameraPerHourMb === '' ? '—' : row.footageSizePerCameraPerHourMb}</td>
                       <td className="max-w-xs px-4 py-3">{detail?.approvalRemarks || detail?.submissionRemarks || '—'}</td>
                       <td className="px-4 py-3">
                         {!detail ? <Badge variant="neutral">Not submitted</Badge> :
@@ -1260,11 +1297,25 @@ export default function HddPendriveRequirementPage() {
               onChange={event => setCctvEditor(previous => previous ? { ...previous, cctvSetupType: event.target.value } : previous)} />
             <Input label="# Camera Count" type="number" min="0" step="1" value={cctvEditor.cameraCount}
               onChange={event => setCctvEditor(previous => previous ? { ...previous, cameraCount: event.target.value } : previous)} />
-            <Input label="Per Camera per hrs requirement (in MB)" type="number" min="0" step="any"
-              value={cctvEditor.perCameraPerHourRequirementMb}
+            <Input label="Hrs of Recording" type="number" min="0.01" step="any"
+              value={cctvEditor.recordingHours}
               onChange={event => setCctvEditor(previous => previous
-                ? { ...previous, perCameraPerHourRequirementMb: event.target.value }
+                ? { ...previous, recordingHours: event.target.value }
                 : previous)} />
+            <Input label="Footage Size (GB)" type="number" min="0" step="any"
+              value={cctvEditor.footageSizeGb}
+              onChange={event => setCctvEditor(previous => previous
+                ? { ...previous, footageSizeGb: event.target.value }
+                : previous)} />
+            <Input
+              label="Footage Size Per Camera Per Hr (MB)"
+              value={calculateFootageSizePerCameraPerHourMb(
+                Number(cctvEditor.footageSizeGb),
+                Number(cctvEditor.cameraCount),
+                Number(cctvEditor.recordingHours)
+              ) ?? ''}
+              readOnly
+            />
             <Textarea
               label="Resubmission remarks"
               value={cctvEditor.resubmissionRemarks}
@@ -1298,7 +1349,11 @@ export default function HddPendriveRequirementPage() {
                 </Badge>
               </div>
               <p className="text-sm text-slate-700">
-                {detail.nodes} nodes · {detail.cctvSetupType} · {detail.cameraCount} cameras · {detail.perCameraPerHourRequirementMb} MB
+                {detail.nodes} nodes · {detail.cctvSetupType} · {detail.cameraCount} cameras · {detail.recordingHours} recording hours · {detail.footageSizeGb} GB footage · {calculateFootageSizePerCameraPerHourMb(
+                  detail.footageSizeGb,
+                  detail.cameraCount,
+                  detail.recordingHours
+                ) ?? '—'} MB per camera per hour
               </p>
               {detail.submissionRemarks && <p className="mt-2 text-sm"><strong>Resubmission remarks:</strong> {detail.submissionRemarks}</p>}
               {detail.approvalRemarks && <p className="mt-1 text-sm"><strong>Reviewer remarks:</strong> {detail.approvalRemarks}</p>}

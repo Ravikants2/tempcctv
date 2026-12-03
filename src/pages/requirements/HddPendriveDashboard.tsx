@@ -6,6 +6,7 @@ import { Input, Select } from '../../components/ui/FormFields';
 import { SortableTable } from '../../components/ui/SortableTable';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { useAuth } from '../../context/AuthContext';
+import { calculateFootageSizePerCameraPerHourMb } from '../../utils/cctvDetails';
 import {
   getHddDashboardMetrics,
   getHddDashboardRows,
@@ -66,7 +67,11 @@ function options(values: string[]) {
 
 function matchesBand(row: HddDashboardRow, bandKey: string): boolean {
   const band = HDD_REQUIREMENT_BANDS.find(item => item.key === bandKey);
-  const value = row.detail?.perCameraPerHourRequirementMb;
+  const value = row.detail && calculateFootageSizePerCameraPerHourMb(
+    row.detail.footageSizeGb,
+    row.detail.cameraCount,
+    row.detail.recordingHours
+  );
   if (!band || value === undefined || value < 0) return false;
   return (value > band.min && value <= band.max) || (band.min === 0 && value === 0);
 }
@@ -87,7 +92,12 @@ export default function HddPendriveDashboard() {
   const centersInState = centersInZone.filter(center => !filters.state || center.state === filters.state);
   const centersInCity = centersInState.filter(center => !filters.city || center.city === filters.city);
   const highRequirementRows = rows.filter(row =>
-    row.detail && row.detail.perCameraPerHourRequirementMb > 150
+    row.detail &&
+    (calculateFootageSizePerCameraPerHourMb(
+      row.detail.footageSizeGb,
+      row.detail.cameraCount,
+      row.detail.recordingHours
+    ) ?? 0) > 150
   );
   const highPageCount = Math.max(1, Math.ceil(highRequirementRows.length / PAGE_SIZE));
   const currentHighPage = Math.min(highRequirementPage, highPageCount);
@@ -142,10 +152,18 @@ export default function HddPendriveDashboard() {
           case 'pendingApproval': return row.detail?.approvalStatus === 'pending';
           case 'sentBack': return row.detail?.approvalStatus === 'returned';
           case 'reopened': return Boolean(row.center.cctvEditEnabled);
-          case 'over150Mb': return Boolean(row.detail && row.detail.perCameraPerHourRequirementMb > 150);
+          case 'over150Mb': return Boolean(row.detail && (calculateFootageSizePerCameraPerHourMb(
+            row.detail.footageSizeGb,
+            row.detail.cameraCount,
+            row.detail.recordingHours
+          ) ?? 0) > 150);
           case 'over150MbPendingApproval':
             return Boolean(row.detail &&
-              row.detail.perCameraPerHourRequirementMb > 150 &&
+              (calculateFootageSizePerCameraPerHourMb(
+                row.detail.footageSizeGb,
+                row.detail.cameraCount,
+                row.detail.recordingHours
+              ) ?? 0) > 150 &&
               row.detail.approvalStatus === 'pending');
           case 'requirementBand': return matchesBand(row, drilldown.bandKey || '');
         }
@@ -164,7 +182,7 @@ export default function HddPendriveDashboard() {
     { key: 'approved', label: 'Approved', value: metrics.approved.toLocaleString('en-IN'), hint: 'Latest revision approved', color: 'border-emerald-200' },
     { key: 'totalNodes', label: 'Nodes in Received Data', value: metrics.totalNodes.toLocaleString('en-IN'), hint: 'Sum across latest revisions', color: 'border-cyan-200' },
     { key: 'totalCameras', label: 'Cameras in Received Data', value: metrics.totalCameras.toLocaleString('en-IN'), hint: 'Sum across latest revisions', color: 'border-teal-200' },
-    { key: 'estimatedMbPerHour', label: 'Estimated Total MB / Hour', value: metrics.estimatedMbPerHour.toLocaleString('en-IN', { maximumFractionDigits: 2 }), hint: 'Camera count × per-camera requirement', color: 'border-indigo-200' },
+    { key: 'estimatedMbPerHour', label: 'Estimated Total MB / Hour', value: metrics.estimatedMbPerHour.toLocaleString('en-IN', { maximumFractionDigits: 2 }), hint: 'Camera count × calculated per-camera rate', color: 'border-indigo-200' },
     { key: 'over150Mb', label: 'Above 150 MB', value: metrics.over150Mb.toLocaleString('en-IN'), hint: 'Latest CCTV requirement', color: 'border-red-200' },
     { key: 'over150MbPendingApproval', label: '>150 MB Pending Approval', value: metrics.over150MbPendingApproval.toLocaleString('en-IN'), hint: 'Requires ROM/ZOM decision', color: 'border-red-300' },
   ];
@@ -190,7 +208,7 @@ export default function HddPendriveDashboard() {
             <SortableTable className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-gray-50">
-                  {['Zone', 'State', 'City', 'TC Code', 'TC Name', 'TC Status', 'Nodes', 'CCTV Setup', 'Camera Count', 'Per Camera / Hour (MB)', 'Approval Status', 'Date', 'Open'].map(label => (
+                  {['Zone', 'State', 'City', 'TC Code', 'TC Name', 'TC Status', 'Nodes', 'CCTV Setup', 'Camera Count', 'Footage MB / Camera / Hr', 'Approval Status', 'Date', 'Open'].map(label => (
                     <th key={label} className="whitespace-nowrap px-3 py-3 text-left text-xs font-semibold text-gray-600">{label}</th>
                   ))}
                 </tr>
@@ -211,7 +229,13 @@ export default function HddPendriveDashboard() {
                       <td className="whitespace-nowrap px-3 py-3">{row.detail?.nodes ?? '—'}</td>
                       <td className="whitespace-nowrap px-3 py-3">{row.detail?.cctvSetupType ?? '—'}</td>
                       <td className="whitespace-nowrap px-3 py-3">{row.detail?.cameraCount ?? '—'}</td>
-                      <td className="whitespace-nowrap px-3 py-3">{row.detail?.perCameraPerHourRequirementMb ?? '—'}</td>
+                      <td className="whitespace-nowrap px-3 py-3">{row.detail
+                        ? calculateFootageSizePerCameraPerHourMb(
+                          row.detail.footageSizeGb,
+                          row.detail.cameraCount,
+                          row.detail.recordingHours
+                        ) ?? '—'
+                        : '—'}</td>
                       <td className="whitespace-nowrap px-3 py-3"><Badge variant={statusVariants[status]}>{status}</Badge></td>
                       <td className="whitespace-nowrap px-3 py-3">{row.dataDate || '—'}</td>
                       <td className="whitespace-nowrap px-3 py-3">
@@ -388,7 +412,7 @@ export default function HddPendriveDashboard() {
         <div className="overflow-x-auto">
           <SortableTable className="w-full text-sm">
             <thead><tr className="bg-gray-50">
-              {['Zone', 'State', 'City', 'TC Code', 'TC Name', 'Per Camera / Hour (MB)', 'Approval Status'].map(label => (
+              {['Zone', 'State', 'City', 'TC Code', 'TC Name', 'Footage MB / Camera / Hr', 'Approval Status'].map(label => (
                 <th key={label} className="whitespace-nowrap px-3 py-3 text-left text-xs font-semibold text-gray-600">{label}</th>
               ))}
             </tr></thead>
@@ -404,7 +428,13 @@ export default function HddPendriveDashboard() {
                     <td className="whitespace-nowrap px-3 py-3">{row.center.city}</td>
                     <td className="whitespace-nowrap px-3 py-3 font-mono text-xs">{row.center.tcCode}</td>
                     <td className="whitespace-nowrap px-3 py-3">{row.center.tcName}</td>
-                    <td className="whitespace-nowrap px-3 py-3 font-semibold">{row.detail?.perCameraPerHourRequirementMb}</td>
+                    <td className="whitespace-nowrap px-3 py-3 font-semibold">{row.detail
+                      ? calculateFootageSizePerCameraPerHourMb(
+                        row.detail.footageSizeGb,
+                        row.detail.cameraCount,
+                        row.detail.recordingHours
+                      ) ?? '—'
+                      : '—'}</td>
                     <td className="whitespace-nowrap px-3 py-3"><Badge variant={statusVariants[status]}>{status}</Badge></td>
                   </tr>
                 );

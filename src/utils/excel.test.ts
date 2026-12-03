@@ -244,7 +244,8 @@ describe('TC Center CCTV Excel tools', () => {
 
   const headers = [
     'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'No. of Nodes',
-    'CCTV Setup Type', '# Camera Count', 'Per Camera per hrs requirement (in MB)', 'Resubmission Remarks',
+    'CCTV Setup Type', '# Camera Count', 'Hrs of Recording', 'Footage Size (GB)',
+    'Footage Size Per Camera Per Hr (MB)', 'Resubmission Remarks',
   ];
   const row: TCCenterCCTVExcelRow = {
     zone: 'North 1',
@@ -256,7 +257,9 @@ describe('TC Center CCTV Excel tools', () => {
     nodes: 2,
     cctvSetupType: 'IP CCTV',
     cameraCount: 24,
-    perCameraPerHourRequirementMb: 3.5,
+    recordingHours: 2,
+    footageSizeGb: 1,
+    footageSizePerCameraPerHourMb: 22,
   };
 
   it('creates a prefilled CCTV Details template with all upload columns', () => {
@@ -272,8 +275,10 @@ describe('TC Center CCTV Excel tools', () => {
       'No. of Nodes': 2,
       'CCTV Setup Type': 'IP CCTV',
       '# Camera Count': 24,
-      'Per Camera per hrs requirement (in MB)': 3.5,
       'Resubmission Remarks': '',
+    });
+    expect(workbook.Sheets.Template.L2).toMatchObject({
+      f: 'IF(OR(I2="",J2="",K2="",I2=0,J2=0),"",ROUNDUP(K2/I2/J2*1024,0))',
     });
   });
 
@@ -294,14 +299,16 @@ describe('TC Center CCTV Excel tools', () => {
       'No. of Nodes': 2,
       'CCTV Setup Type': 'IP CCTV',
       '# Camera Count': 24,
-      'Per Camera per hrs requirement (in MB)': 3.5,
+      'Hrs of Recording': 2,
+      'Footage Size (GB)': 1,
+      'Footage Size Per Camera Per Hr (MB)': 22,
       'Resubmission Remarks': '',
     });
   });
 
   it('parses all CCTV Details upload columns', async () => {
     const worksheet = XLSX.utils.aoa_to_sheet([headers, [
-      'North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center', 2, 'IP CCTV', 24, 3.5, 'Corrected setup',
+      'North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center', 2, 'IP CCTV', 24, 2, 1, 22, 'Corrected setup',
     ]]);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'CCTV Details');
@@ -320,7 +327,8 @@ describe('TC Center CCTV Excel tools', () => {
       nodes: '2',
       cctvSetupType: 'IP CCTV',
       cameraCount: '24',
-      perCameraPerHourRequirementMb: '3.5',
+      recordingHours: '2',
+      footageSizeGb: '1',
       resubmissionRemarks: 'Corrected setup',
     }]);
   });
