@@ -244,12 +244,19 @@ describe('TC Center CCTV Excel tools', () => {
 
   const templateHeaders = [
     'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'No. of Nodes',
-    'CCTV Setup Type', '# Camera Count', 'Hrs of Recording', 'Footage Size (GB)',
+    'CCTV Setup Type', '# Camera Count',
+    'Screenshot 1 - Hrs of Recording', 'Screenshot 1 - Footage Size (GB)',
+    'Screenshot 2 - Hrs of Recording', 'Screenshot 2 - Footage Size (GB)',
+    'Screenshot 3 - Hrs of Recording', 'Screenshot 3 - Footage Size (GB)',
     'Resubmission Remarks',
   ];
   const exportHeaders = [
     'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'No. of Nodes',
-    'CCTV Setup Type', '# Camera Count', 'Hrs of Recording', 'Footage Size (GB)',
+    'CCTV Setup Type', '# Camera Count',
+    'Screenshot 1 - Hrs of Recording', 'Screenshot 1 - Footage Size (GB)',
+    'Screenshot 2 - Hrs of Recording', 'Screenshot 2 - Footage Size (GB)',
+    'Screenshot 3 - Hrs of Recording', 'Screenshot 3 - Footage Size (GB)',
+    'Footage Size (GB)',
     'Footage Size Per Camera Per Hr (MB)', 'Resubmission Remarks',
   ];
   const row: TCCenterCCTVExcelRow = {
@@ -262,9 +269,14 @@ describe('TC Center CCTV Excel tools', () => {
     nodes: 2,
     cctvSetupType: 'IP CCTV',
     cameraCount: 24,
-    recordingHours: 2,
-    footageSizeGb: 1,
-    footageSizePerCameraPerHourMb: 22,
+    screenshot1RecordingHours: 2,
+    screenshot1FootageSizeGb: 1,
+    screenshot2RecordingHours: 1,
+    screenshot2FootageSizeGb: 0.5,
+    screenshot3RecordingHours: 4,
+    screenshot3FootageSizeGb: 3,
+    footageSizeGb: 3,
+    footageSizePerCameraPerHourMb: 32,
   };
 
   it('creates a prefilled CCTV Details template with all upload columns', () => {
@@ -280,9 +292,16 @@ describe('TC Center CCTV Excel tools', () => {
       'No. of Nodes': 2,
       'CCTV Setup Type': 'IP CCTV',
       '# Camera Count': 24,
+      'Screenshot 1 - Hrs of Recording': 2,
+      'Screenshot 1 - Footage Size (GB)': 1,
+      'Screenshot 2 - Hrs of Recording': 1,
+      'Screenshot 2 - Footage Size (GB)': 0.5,
+      'Screenshot 3 - Hrs of Recording': 4,
+      'Screenshot 3 - Footage Size (GB)': 3,
       'Resubmission Remarks': '',
     });
     expect(readHeaders(workbook, 'Template')).not.toContain('Footage Size Per Camera Per Hr (MB)');
+    expect(readHeaders(workbook, 'Template')).not.toContain('Footage Size (GB)');
   });
 
   it('exports CCTV Details data using the matching upload columns', () => {
@@ -302,16 +321,22 @@ describe('TC Center CCTV Excel tools', () => {
       'No. of Nodes': 2,
       'CCTV Setup Type': 'IP CCTV',
       '# Camera Count': 24,
-      'Hrs of Recording': 2,
-      'Footage Size (GB)': 1,
-      'Footage Size Per Camera Per Hr (MB)': 22,
+      'Screenshot 1 - Hrs of Recording': 2,
+      'Screenshot 1 - Footage Size (GB)': 1,
+      'Screenshot 2 - Hrs of Recording': 1,
+      'Screenshot 2 - Footage Size (GB)': 0.5,
+      'Screenshot 3 - Hrs of Recording': 4,
+      'Screenshot 3 - Footage Size (GB)': 3,
+      'Footage Size (GB)': 3,
+      'Footage Size Per Camera Per Hr (MB)': 32,
       'Resubmission Remarks': '',
     });
   });
 
   it('parses all CCTV Details upload columns', async () => {
     const worksheet = XLSX.utils.aoa_to_sheet([templateHeaders, [
-      'North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center', 2, 'IP CCTV', 24, 2, 1, 'Corrected setup',
+      'North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center', 2, 'IP CCTV', 24,
+      2, 1, 1, 0.5, 4, 3, 'Corrected setup',
     ]]);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'CCTV Details');
@@ -330,8 +355,12 @@ describe('TC Center CCTV Excel tools', () => {
       nodes: '2',
       cctvSetupType: 'IP CCTV',
       cameraCount: '24',
-      recordingHours: '2',
-      footageSizeGb: '1',
+      screenshot1RecordingHours: '2',
+      screenshot1FootageSizeGb: '1',
+      screenshot2RecordingHours: '1',
+      screenshot2FootageSizeGb: '0.5',
+      screenshot3RecordingHours: '4',
+      screenshot3FootageSizeGb: '3',
       resubmissionRemarks: 'Corrected setup',
     }]);
   });

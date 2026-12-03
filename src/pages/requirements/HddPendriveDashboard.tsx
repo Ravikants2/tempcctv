@@ -6,7 +6,7 @@ import { Input, Select } from '../../components/ui/FormFields';
 import { SortableTable } from '../../components/ui/SortableTable';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { useAuth } from '../../context/AuthContext';
-import { calculateFootageSizePerCameraPerHourMb } from '../../utils/cctvDetails';
+import { getCCTVDetailSummary } from '../../utils/cctvDetails';
 import {
   getHddDashboardMetrics,
   getHddDashboardRows,
@@ -65,13 +65,13 @@ function options(values: string[]) {
     .map(value => ({ value, label: value }));
 }
 
+function getRequirementMb(row: HddDashboardRow): number | undefined {
+  return row.detail ? getCCTVDetailSummary(row.detail)?.footageSizePerCameraPerHourMb : undefined;
+}
+
 function matchesBand(row: HddDashboardRow, bandKey: string): boolean {
   const band = HDD_REQUIREMENT_BANDS.find(item => item.key === bandKey);
-  const value = row.detail && calculateFootageSizePerCameraPerHourMb(
-    row.detail.footageSizeGb,
-    row.detail.cameraCount,
-    row.detail.recordingHours
-  );
+  const value = getRequirementMb(row);
   if (!band || value === undefined || value < 0) return false;
   return (value > band.min && value <= band.max) || (band.min === 0 && value === 0);
 }
@@ -92,12 +92,7 @@ export default function HddPendriveDashboard() {
   const centersInState = centersInZone.filter(center => !filters.state || center.state === filters.state);
   const centersInCity = centersInState.filter(center => !filters.city || center.city === filters.city);
   const highRequirementRows = rows.filter(row =>
-    row.detail &&
-    (calculateFootageSizePerCameraPerHourMb(
-      row.detail.footageSizeGb,
-      row.detail.cameraCount,
-      row.detail.recordingHours
-    ) ?? 0) > 150
+    (getRequirementMb(row) ?? 0) > 150
   );
   const highPageCount = Math.max(1, Math.ceil(highRequirementRows.length / PAGE_SIZE));
   const currentHighPage = Math.min(highRequirementPage, highPageCount);
@@ -152,18 +147,10 @@ export default function HddPendriveDashboard() {
           case 'pendingApproval': return row.detail?.approvalStatus === 'pending';
           case 'sentBack': return row.detail?.approvalStatus === 'returned';
           case 'reopened': return Boolean(row.center.cctvEditEnabled);
-          case 'over150Mb': return Boolean(row.detail && (calculateFootageSizePerCameraPerHourMb(
-            row.detail.footageSizeGb,
-            row.detail.cameraCount,
-            row.detail.recordingHours
-          ) ?? 0) > 150);
+          case 'over150Mb': return (getRequirementMb(row) ?? 0) > 150;
           case 'over150MbPendingApproval':
             return Boolean(row.detail &&
-              (calculateFootageSizePerCameraPerHourMb(
-                row.detail.footageSizeGb,
-                row.detail.cameraCount,
-                row.detail.recordingHours
-              ) ?? 0) > 150 &&
+              (getRequirementMb(row) ?? 0) > 150 &&
               row.detail.approvalStatus === 'pending');
           case 'requirementBand': return matchesBand(row, drilldown.bandKey || '');
         }
@@ -230,11 +217,7 @@ export default function HddPendriveDashboard() {
                       <td className="whitespace-nowrap px-3 py-3">{row.detail?.cctvSetupType ?? '—'}</td>
                       <td className="whitespace-nowrap px-3 py-3">{row.detail?.cameraCount ?? '—'}</td>
                       <td className="whitespace-nowrap px-3 py-3">{row.detail
-                        ? calculateFootageSizePerCameraPerHourMb(
-                          row.detail.footageSizeGb,
-                          row.detail.cameraCount,
-                          row.detail.recordingHours
-                        ) ?? '—'
+                        ? getRequirementMb(row) ?? '—'
                         : '—'}</td>
                       <td className="whitespace-nowrap px-3 py-3"><Badge variant={statusVariants[status]}>{status}</Badge></td>
                       <td className="whitespace-nowrap px-3 py-3">{row.dataDate || '—'}</td>
@@ -429,11 +412,7 @@ export default function HddPendriveDashboard() {
                     <td className="whitespace-nowrap px-3 py-3 font-mono text-xs">{row.center.tcCode}</td>
                     <td className="whitespace-nowrap px-3 py-3">{row.center.tcName}</td>
                     <td className="whitespace-nowrap px-3 py-3 font-semibold">{row.detail
-                      ? calculateFootageSizePerCameraPerHourMb(
-                        row.detail.footageSizeGb,
-                        row.detail.cameraCount,
-                        row.detail.recordingHours
-                      ) ?? '—'
+                      ? getRequirementMb(row) ?? '—'
                       : '—'}</td>
                     <td className="whitespace-nowrap px-3 py-3"><Badge variant={statusVariants[status]}>{status}</Badge></td>
                   </tr>

@@ -81,7 +81,8 @@ export interface TCCenterCCTVDetail {
   nodes: number;
   cctvSetupType: string;
   cameraCount: number;
-  recordingHours: number;
+  recordings?: TCCenterCCTVRecordingEntry[];
+  recordingHours?: number;
   footageSizeGb: number;
   screenshots?: TCCenterCCTVScreenshot[];
   revision?: number;
@@ -94,6 +95,12 @@ export interface TCCenterCCTVDetail {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TCCenterCCTVRecordingEntry {
+  recordingHours?: number;
+  footageSizeGb?: number;
+  screenshot?: TCCenterCCTVScreenshot;
 }
 
 export interface TCCenterCCTVScreenshot {
@@ -112,9 +119,15 @@ export interface TCCenterCCTVExcelRow {
   nodes: string | number;
   cctvSetupType: string;
   cameraCount: string | number;
-  recordingHours: string | number;
+  recordingHours?: string | number;
   footageSizeGb: string | number;
   footageSizePerCameraPerHourMb: string | number;
+  screenshot1RecordingHours?: string | number;
+  screenshot1FootageSizeGb?: string | number;
+  screenshot2RecordingHours?: string | number;
+  screenshot2FootageSizeGb?: string | number;
+  screenshot3RecordingHours?: string | number;
+  screenshot3FootageSizeGb?: string | number;
 }
 
 export interface VendorMaster {

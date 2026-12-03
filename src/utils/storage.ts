@@ -84,16 +84,32 @@ export function normalizeAppData(data: Partial<AppData>): AppData {
         legacyRevisionNumbers.set(code, Math.max(nextRevision, detail.revision || 0));
       }
     });
-  const cctvDetails = (Array.isArray(data.cctvDetails) ? data.cctvDetails : []).map(detail => ({
-    ...detail,
-    screenshots: Array.isArray(detail.screenshots) ? detail.screenshots : [],
-    revision: detail.revision && Number.isInteger(detail.revision) && detail.revision > 0
-      ? detail.revision
-      : cctvRevisionCounts.get(detail.id) || 1,
-    approvalStatus: ['draft', 'pending', 'returned', 'approved'].includes(detail.approvalStatus)
-      ? detail.approvalStatus
-      : 'pending' as const,
-  }));
+  const cctvDetails = (Array.isArray(data.cctvDetails) ? data.cctvDetails : []).map(detail => {
+    const {
+      screenshots: rawScreenshots,
+      recordingHours: legacyRecordingHours,
+      ...detailWithoutLegacyFields
+    } = detail;
+    const legacyScreenshots = Array.isArray(rawScreenshots) ? rawScreenshots : [];
+    const recordings = Array.from({ length: 3 }, (_, index) => {
+      const entry = Array.isArray(detail.recordings)
+        ? detail.recordings[index] || {}
+        : index === 0
+          ? { recordingHours: legacyRecordingHours, footageSizeGb: detail.footageSizeGb }
+          : {};
+      return { ...entry, screenshot: entry.screenshot || legacyScreenshots[index] };
+    });
+    return {
+      ...detailWithoutLegacyFields,
+      recordings,
+      revision: detail.revision && Number.isInteger(detail.revision) && detail.revision > 0
+        ? detail.revision
+        : cctvRevisionCounts.get(detail.id) || 1,
+      approvalStatus: ['draft', 'pending', 'returned', 'approved'].includes(detail.approvalStatus)
+        ? detail.approvalStatus
+        : 'pending' as const,
+    };
+  });
   return {
     ...initial,
     ...data,

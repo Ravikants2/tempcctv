@@ -27,12 +27,15 @@ const makeDetail = (index: number, approvalStatus: TCCenterCCTVDetail['approvalS
   nodes: 1,
   cctvSetupType: 'IP CCTV',
   cameraCount: 20,
-  recordingHours: 1,
   footageSizeGb: 20 * 3 / 1024,
-  screenshots: Array.from({ length: 3 }, (_, screenshotIndex) => ({
-    name: `screenshot-${screenshotIndex + 1}.jpg`,
-    mimeType: 'image/jpeg',
-    dataUrl: 'data:image/jpeg;base64,evidence',
+  recordings: Array.from({ length: 3 }, (_, screenshotIndex) => ({
+    recordingHours: 1,
+    footageSizeGb: 20 * 3 / 1024,
+    screenshot: {
+      name: `screenshot-${screenshotIndex + 1}.jpg`,
+      mimeType: 'image/jpeg',
+      dataUrl: 'data:image/jpeg;base64,evidence',
+    },
   })),
   approvalStatus,
   createdBy: 'uploader',
@@ -112,10 +115,63 @@ describe('HddPendriveApprovalPage', () => {
     expect(addAuditLog).toHaveBeenCalledTimes(2);
   });
 
+  it('lets approvers open screenshots separately and correct recording entries before approval', () => {
+    render(<HddPendriveApprovalPage />);
+
+    const screenshotLink = screen.getAllByRole('link', { name: 'Open screenshot 1 in a new window' })[0];
+    expect(screenshotLink).toHaveAttribute('target', '_blank');
+    expect(screenshotLink).toHaveAttribute('href', 'data:image/jpeg;base64,evidence');
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Review & approve' })[0]);
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 1 Footage Size (GB)' }), {
+      target: { value: '2' },
+    });
+    expect(screen.getByText('Corrected maximum: 2 GB · 103 MB per camera per hour')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve corrected submission' }));
+
+    expect(updatedData?.cctvDetails[0]).toMatchObject({
+      approvalStatus: 'approved',
+      footageSizeGb: 2,
+      recordings: [
+        { recordingHours: 1, footageSizeGb: 2 },
+        { recordingHours: 1, footageSizeGb: 20 * 3 / 1024 },
+        { recordingHours: 1, footageSizeGb: 20 * 3 / 1024 },
+      ],
+    });
+    expect(addAuditLog).toHaveBeenCalledWith(
+      'UPDATE',
+      'TCCenterCCTVDetail',
+      'detail-1',
+      expect.objectContaining({ approvalStatus: 'pending' }),
+      expect.objectContaining({ approvalStatus: 'approved', footageSizeGb: 2 })
+    );
+  });
+
+  it('blocks corrected approval when a recording entry is invalid', () => {
+    render(<HddPendriveApprovalPage />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Review & approve' })[0]);
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 1 Hrs of Recording' }), {
+      target: { value: '0' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve corrected submission' }));
+
+    expect(updatedData).toBeUndefined();
+    expect(screen.getByText('Enter positive recording hours and a non-negative footage size for each screenshot.')).toBeInTheDocument();
+  });
+
   it('keeps drafts out of the approval queue and blocks approval without three screenshots', () => {
     mockData.cctvDetails = [
-      { ...makeDetail(1), approvalStatus: 'draft', screenshots: [] },
-      { ...makeDetail(2), screenshots: [] },
+      {
+        ...makeDetail(1),
+        approvalStatus: 'draft',
+        recordings: Array.from({ length: 3 }, () => ({ recordingHours: 1, footageSizeGb: 1 })),
+      },
+      {
+        ...makeDetail(2),
+        recordings: Array.from({ length: 3 }, () => ({ recordingHours: 1, footageSizeGb: 1 })),
+      },
     ];
     render(<HddPendriveApprovalPage />);
 
@@ -128,7 +184,7 @@ describe('HddPendriveApprovalPage', () => {
 
     expect(updatedData).toBeUndefined();
     expect(mockData.cctvDetails[1].approvalStatus).toBe('pending');
-    expect(screen.getByText('CCTV Details can only be approved after all three screenshots are uploaded.')).toBeInTheDocument();
+    expect(screen.getByText('CCTV Details can only be approved after all three entries have valid values and a screenshot.')).toBeInTheDocument();
   });
 
   it('auto-selects every pending TC Code when a zone is selected', () => {

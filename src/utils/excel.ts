@@ -327,12 +327,17 @@ const tcCenterCCTVColumns: Array<[string, keyof TCCenterCCTVExcelRow]> = [
   ['No. of Nodes', 'nodes'],
   ['CCTV Setup Type', 'cctvSetupType'],
   ['# Camera Count', 'cameraCount'],
-  ['Hrs of Recording', 'recordingHours'],
+  ['Screenshot 1 - Hrs of Recording', 'screenshot1RecordingHours'],
+  ['Screenshot 1 - Footage Size (GB)', 'screenshot1FootageSizeGb'],
+  ['Screenshot 2 - Hrs of Recording', 'screenshot2RecordingHours'],
+  ['Screenshot 2 - Footage Size (GB)', 'screenshot2FootageSizeGb'],
+  ['Screenshot 3 - Hrs of Recording', 'screenshot3RecordingHours'],
+  ['Screenshot 3 - Footage Size (GB)', 'screenshot3FootageSizeGb'],
   ['Footage Size (GB)', 'footageSizeGb'],
   ['Footage Size Per Camera Per Hr (MB)', 'footageSizePerCameraPerHourMb'],
 ];
 const tcCenterCCTVInputColumns = tcCenterCCTVColumns
-  .filter(([, key]) => key !== 'footageSizePerCameraPerHourMb');
+  .filter(([, key]) => key !== 'footageSizeGb' && key !== 'footageSizePerCameraPerHourMb');
 
 type TCCenterCCTVExportRow = TCCenterCCTVExcelRow & { resubmissionRemarks?: string };
 
@@ -373,8 +378,12 @@ export interface TCCenterCCTVImportRow {
   nodes?: string;
   cctvSetupType?: string;
   cameraCount?: string;
-  recordingHours?: string;
-  footageSizeGb?: string;
+  screenshot1RecordingHours?: string;
+  screenshot1FootageSizeGb?: string;
+  screenshot2RecordingHours?: string;
+  screenshot2FootageSizeGb?: string;
+  screenshot3RecordingHours?: string;
+  screenshot3FootageSizeGb?: string;
   resubmissionRemarks?: string;
 }
 

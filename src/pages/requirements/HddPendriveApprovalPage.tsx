@@ -2,11 +2,17 @@ import { useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, CornerUpLeft } from 'lucide-react';
 import { Alert, Badge, Modal } from '../../components/ui/index';
 import { Button } from '../../components/ui/Button';
-import { Select, Textarea } from '../../components/ui/FormFields';
+import { Input, Select, Textarea } from '../../components/ui/FormFields';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasHddPermission } from './hddPendriveTabs';
-import { calculateFootageSizePerCameraPerHourMb } from '../../utils/cctvDetails';
+import {
+  calculateFootageSizePerCameraPerHourMb,
+  getCCTVDetailSummary,
+  getCCTVRecordingEntries,
+  getMaximumCCTVRecording,
+  hasCompleteCCTVEvidence,
+} from '../../utils/cctvDetails';
 import {
   CCTV_DETAIL_COLUMNS,
   createEmptyCCTVDetailsFilters,
@@ -15,9 +21,20 @@ import {
   getCCTVDetailsFilterOptions,
   updateCCTVDetailsFilter,
 } from '../../utils/cctvDetails';
-import type { ApprovalStatus, CCTVApprovalStatus, TCCenterCCTVExcelRow } from '../../types';
+import type {
+  ApprovalStatus,
+  CCTVApprovalStatus,
+  TCCenterCCTVDetail,
+  TCCenterCCTVExcelRow,
+  TCCenterCCTVRecordingEntry,
+} from '../../types';
 
 const PAGE_SIZE = 10;
+
+interface RecordingEntryDraft {
+  recordingHours: string;
+  footageSizeGb: string;
+}
 
 const approvalStatusLabels: Record<CCTVApprovalStatus, string> = {
   draft: 'Draft',
@@ -44,6 +61,9 @@ export default function HddPendriveApprovalPage() {
   const [returnTargetIds, setReturnTargetIds] = useState<string[]>([]);
   const [returnRemarks, setReturnRemarks] = useState('');
   const [returnError, setReturnError] = useState('');
+  const [approvalDetail, setApprovalDetail] = useState<TCCenterCCTVDetail | null>(null);
+  const [approvalRecordings, setApprovalRecordings] = useState<RecordingEntryDraft[]>([]);
+  const [approvalError, setApprovalError] = useState('');
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [sort, setSort] = useState<{ key: ApprovalSortKey; direction: 'asc' | 'desc' }>({
     key: 'submittedAt',
@@ -55,6 +75,8 @@ export default function HddPendriveApprovalPage() {
     .filter(detail => detail.approvalStatus !== 'draft' && (!statusFilter || detail.approvalStatus === statusFilter))
     .map(detail => {
       const center = centerByCode.get(detail.tcCode.trim().toLocaleLowerCase());
+      const summary = getCCTVDetailSummary(detail);
+      const recordings = getCCTVRecordingEntries(detail);
       return {
         id: detail.id,
         detail,
@@ -68,13 +90,15 @@ export default function HddPendriveApprovalPage() {
           nodes: detail.nodes,
           cctvSetupType: detail.cctvSetupType,
           cameraCount: detail.cameraCount,
-          recordingHours: detail.recordingHours,
-          footageSizeGb: detail.footageSizeGb,
-          footageSizePerCameraPerHourMb: calculateFootageSizePerCameraPerHourMb(
-            detail.footageSizeGb,
-            detail.cameraCount,
-            detail.recordingHours
-          ) ?? '',
+          recordingHours: '',
+          footageSizeGb: summary?.footageSizeGb ?? '',
+          footageSizePerCameraPerHourMb: summary?.footageSizePerCameraPerHourMb ?? '',
+          screenshot1RecordingHours: recordings[0].recordingHours ?? '',
+          screenshot1FootageSizeGb: recordings[0].footageSizeGb ?? '',
+          screenshot2RecordingHours: recordings[1].recordingHours ?? '',
+          screenshot2FootageSizeGb: recordings[1].footageSizeGb ?? '',
+          screenshot3RecordingHours: recordings[2].recordingHours ?? '',
+          screenshot3FootageSizeGb: recordings[2].footageSizeGb ?? '',
         } satisfies TCCenterCCTVExcelRow,
       };
     });
@@ -150,13 +174,13 @@ export default function HddPendriveApprovalPage() {
     const decisionIds = ids.filter(id => {
       const detail = beforeById.get(id);
       return detail?.approvalStatus === 'pending' &&
-        (status !== 'approved' || detail.screenshots?.length === 3);
+        (status !== 'approved' || hasCompleteCCTVEvidence(detail));
     });
     if (decisionIds.length === 0) {
       setAlert({
         type: 'error',
         message: status === 'approved'
-          ? 'CCTV Details can only be approved after all three screenshots are uploaded.'
+          ? 'CCTV Details can only be approved after all three entries have valid values and a screenshot.'
           : 'No pending CCTV Details records are available for this decision.',
       });
       return;
@@ -193,7 +217,7 @@ export default function HddPendriveApprovalPage() {
     setAlert(skipped > 0
       ? {
           type: 'error',
-          message: `${decisionIds.length} record${decisionIds.length === 1 ? '' : 's'} processed. ${skipped} record${skipped === 1 ? '' : 's'} not approved because three screenshots are required.`,
+          message: `${decisionIds.length} record${decisionIds.length === 1 ? '' : 's'} processed. ${skipped} record${skipped === 1 ? '' : 's'} not approved because all three entries need values and a screenshot.`,
         }
       : {
           type: 'success',
@@ -202,6 +226,82 @@ export default function HddPendriveApprovalPage() {
   };
 
   const approve = (ids: string[]) => makeDecision(ids, 'approved');
+
+  const openApprovalReview = (detail: TCCenterCCTVDetail) => {
+    setApprovalDetail(detail);
+    setApprovalRecordings(getCCTVRecordingEntries(detail).map(entry => ({
+      recordingHours: entry.recordingHours === undefined ? '' : String(entry.recordingHours),
+      footageSizeGb: entry.footageSizeGb === undefined ? '' : String(entry.footageSizeGb),
+    })));
+    setApprovalError('');
+  };
+
+  const approveReviewedSubmission = () => {
+    if (!approvalDetail) return;
+    const currentDetail = data.cctvDetails.find(detail => detail.id === approvalDetail.id);
+    if (!currentDetail || currentDetail.approvalStatus !== 'pending') {
+      setApprovalError('This CCTV submission is no longer pending approval. Refresh the page and review the current submission.');
+      return;
+    }
+
+    const currentEntries = getCCTVRecordingEntries(currentDetail);
+    const recordings: TCCenterCCTVRecordingEntry[] = approvalRecordings.map((entry, index) => {
+      const recordingHours = entry.recordingHours.trim() ? Number(entry.recordingHours) : NaN;
+      const footageSizeGb = entry.footageSizeGb.trim() ? Number(entry.footageSizeGb) : NaN;
+      return {
+        ...currentEntries[index],
+        recordingHours: Number.isFinite(recordingHours) && recordingHours > 0 ? recordingHours : undefined,
+        footageSizeGb: Number.isFinite(footageSizeGb) && footageSizeGb >= 0 ? footageSizeGb : undefined,
+      };
+    });
+
+    if (recordings.length !== 3 || recordings.some(entry =>
+      entry.recordingHours === undefined || entry.footageSizeGb === undefined
+    )) {
+      setApprovalError('Enter positive recording hours and a non-negative footage size for each screenshot.');
+      return;
+    }
+
+    const correctedDetail = {
+      ...currentDetail,
+      recordings,
+    };
+    if (!hasCompleteCCTVEvidence(correctedDetail)) {
+      setApprovalError('All three screenshots and their valid recording values are required before approval.');
+      return;
+    }
+    const summary = getMaximumCCTVRecording(recordings, currentDetail.cameraCount);
+    if (!summary) {
+      setApprovalError('Could not calculate the maximum footage requirement. Check the three recording entries.');
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const approvedDetail: TCCenterCCTVDetail = {
+      ...correctedDetail,
+      footageSizeGb: summary.footageSizeGb,
+      approvalStatus: 'approved',
+      approvalRemarks: '',
+      reviewedBy: currentUser?.id,
+      reviewedAt: now,
+      updatedAt: now,
+    };
+    updateData(previous => ({
+      ...previous,
+      cctvDetails: previous.cctvDetails.map(detail =>
+        detail.id === approvedDetail.id && detail.approvalStatus === 'pending'
+          ? approvedDetail
+          : detail
+      ),
+    }));
+    addAuditLog('UPDATE', 'TCCenterCCTVDetail', approvedDetail.id, currentDetail, approvedDetail);
+    setApprovalDetail(null);
+    setApprovalError('');
+    setAlert({
+      type: 'success',
+      message: `CCTV Details for ${approvedDetail.tcCode} corrected and approved.`,
+    });
+  };
 
   const openReturnDialog = (ids: string[]) => {
     setReturnTargetIds(ids);
@@ -222,6 +322,12 @@ export default function HddPendriveApprovalPage() {
 
   const allPendingSelected = pendingPageRows.length > 0 &&
     pendingPageRows.every(item => selectedPendingIds.includes(item.id));
+  const approvalSummary = approvalDetail
+    ? getMaximumCCTVRecording(approvalRecordings.map(entry => ({
+        recordingHours: entry.recordingHours.trim() ? Number(entry.recordingHours) : NaN,
+        footageSizeGb: entry.footageSizeGb.trim() ? Number(entry.footageSizeGb) : NaN,
+      })), approvalDetail.cameraCount)
+    : undefined;
 
   return (
     <section
@@ -341,14 +447,21 @@ export default function HddPendriveApprovalPage() {
                 {CCTV_DETAIL_COLUMNS.map(({ key }) => <td key={key} className="whitespace-nowrap px-3 py-3">{row[key]}</td>)}
                 <td className="px-3 py-3">
                   <div className="flex gap-1">
-                    {(detail.screenshots || []).map((screenshot, index) => (
-                      <img
-                        key={`${screenshot.name}-${index}`}
-                        src={screenshot.dataUrl}
-                        alt={`${detail.tcCode} screenshot ${index + 1}`}
-                        title={screenshot.name}
-                        className="h-12 w-16 rounded border border-slate-200 object-contain"
-                      />
+                    {getCCTVRecordingEntries(detail).map((entry, index) => entry.screenshot && (
+                      <a
+                        key={`${entry.screenshot.name}-${index}`}
+                        href={entry.screenshot.dataUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open screenshot ${index + 1} in a new window`}
+                        title={`Open ${entry.screenshot.name} in a new window`}
+                      >
+                        <img
+                          src={entry.screenshot.dataUrl}
+                          alt={`${detail.tcCode} screenshot ${index + 1}`}
+                          className="h-12 w-16 rounded border border-slate-200 object-contain"
+                        />
+                      </a>
                     ))}
                   </div>
                 </td>
@@ -362,9 +475,9 @@ export default function HddPendriveApprovalPage() {
                   <td className="whitespace-nowrap px-3 py-3">
                     {detail.approvalStatus === 'pending' && (
                       <div className="flex gap-2">
-                        {detail.screenshots?.length === 3
-                          ? <Button variant="primary" size="sm" onClick={() => approve([id])}>Approve</Button>
-                          : <span className="self-center text-xs text-amber-700">Three screenshots required</span>}
+                        {hasCompleteCCTVEvidence(detail)
+                          ? <Button variant="primary" size="sm" onClick={() => openApprovalReview(detail)}>Review &amp; approve</Button>
+                          : <span className="self-center text-xs text-amber-700">Complete all three entries and screenshots</span>}
                         <Button variant="outline" size="sm" onClick={() => openReturnDialog([id])}>Send back</Button>
                       </div>
                     )}
@@ -383,6 +496,87 @@ export default function HddPendriveApprovalPage() {
         </table>
         <TablePagination page={currentPage} pageSize={PAGE_SIZE} totalItems={matchingRows.length} onPageChange={setPage} />
       </div>
+
+      <Modal
+        open={Boolean(approvalDetail)}
+        onClose={() => setApprovalDetail(null)}
+        title={approvalDetail ? `Review CCTV Details · ${approvalDetail.tcCode}` : 'Review CCTV Details'}
+        size="lg"
+      >
+        {approvalDetail && (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Review the submitted evidence and adjust recording hours or footage size if needed. The corrected values will be saved with this submission when you approve it.
+            </p>
+            {approvalError && <Alert type="error">{approvalError}</Alert>}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {getCCTVRecordingEntries(approvalDetail).map((entry, index) => {
+                const draft = approvalRecordings[index] || { recordingHours: '', footageSizeGb: '' };
+                const rate = calculateFootageSizePerCameraPerHourMb(
+                  Number(draft.footageSizeGb),
+                  approvalDetail.cameraCount,
+                  Number(draft.recordingHours)
+                );
+                return (
+                  <div key={index} className="space-y-2 rounded-lg border border-slate-200 p-3">
+                    <h2 className="font-medium text-slate-800">Screenshot {index + 1}</h2>
+                    {entry.screenshot && (
+                      <a
+                        href={entry.screenshot.dataUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open screenshot ${index + 1} in a new window`}
+                        className="block"
+                      >
+                        <img
+                          src={entry.screenshot.dataUrl}
+                          alt={`${approvalDetail.tcCode} screenshot ${index + 1}`}
+                          title={`Open ${entry.screenshot.name} in a new window`}
+                          className="h-36 w-full rounded border border-slate-200 object-contain"
+                        />
+                      </a>
+                    )}
+                    <Input
+                      label={`Screenshot ${index + 1} Hrs of Recording`}
+                      type="number"
+                      min="0.01"
+                      step="any"
+                      value={draft.recordingHours}
+                      onChange={event => {
+                        setApprovalError('');
+                        setApprovalRecordings(previous => previous.map((item, itemIndex) =>
+                          itemIndex === index ? { ...item, recordingHours: event.target.value } : item
+                        ));
+                      }}
+                    />
+                    <Input
+                      label={`Screenshot ${index + 1} Footage Size (GB)`}
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={draft.footageSizeGb}
+                      onChange={event => {
+                        setApprovalError('');
+                        setApprovalRecordings(previous => previous.map((item, itemIndex) =>
+                          itemIndex === index ? { ...item, footageSizeGb: event.target.value } : item
+                        ));
+                      }}
+                    />
+                    <p className="text-xs text-slate-600">Calculated: {rate ?? '—'} MB per camera per hour</p>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-sm font-medium text-slate-800">
+              Corrected maximum: {approvalSummary?.footageSizeGb ?? '—'} GB · {approvalSummary?.footageSizePerCameraPerHourMb ?? '—'} MB per camera per hour
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setApprovalDetail(null)}>Cancel</Button>
+              <Button variant="primary" onClick={approveReviewedSubmission}>Approve corrected submission</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={returnTargetIds.length > 0}

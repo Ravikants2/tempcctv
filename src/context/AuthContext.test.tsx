@@ -46,7 +46,13 @@ function CctvAuditProbe() {
       <button
         onClick={() => addAuditLog('CREATE', 'TCCenterCCTVDetail', 'detail-1', undefined, {
           id: 'detail-1',
-          screenshots: [{ name: 'evidence.jpg', mimeType: 'image/jpeg', dataUrl: 'data:image/jpeg;base64,private-image' }],
+          recordings: [{
+            screenshot: {
+              name: 'evidence.jpg',
+              mimeType: 'image/jpeg',
+              dataUrl: 'data:image/jpeg;base64,private-image',
+            },
+          }],
         })}
       >
         Add CCTV audit entry

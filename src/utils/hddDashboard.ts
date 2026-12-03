@@ -1,5 +1,5 @@
 import type { CCTVApprovalStatus, TCCenterCCTVDetail, TCCenterMaster } from '../types';
-import { calculateFootageSizePerCameraPerHourMb, getLatestCCTVDetails } from './cctvDetails';
+import { getCCTVDetailSummary, getLatestCCTVDetails } from './cctvDetails';
 
 export interface HddDashboardFilters {
   zone: string;
@@ -55,11 +55,7 @@ export const HDD_REQUIREMENT_BANDS = [
 
 function getRequirementMb(detail?: TCCenterCCTVDetail): number | undefined {
   if (!detail) return undefined;
-  return calculateFootageSizePerCameraPerHourMb(
-    detail.footageSizeGb,
-    detail.cameraCount,
-    detail.recordingHours
-  );
+  return getCCTVDetailSummary(detail)?.footageSizePerCameraPerHourMb;
 }
 
 export function getHddDashboardRows(

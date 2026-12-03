@@ -135,8 +135,19 @@ describe('Cloudflare Worker API client', () => {
       { ...tcCenter, cctvEditEnabled: false },
     ]);
     expect(normalizeAppData({ tcCenters: [tcCenter] }).cctvDetails).toEqual([]);
+    const legacyCctvDetail = Object.fromEntries(
+      Object.entries(cctvDetail).filter(([key]) => key !== 'recordingHours')
+    );
     expect(normalizeAppData({ cctvDetails: [cctvDetail] }).cctvDetails).toEqual([
-      { ...cctvDetail, screenshots: [], revision: 1 },
+      {
+        ...legacyCctvDetail,
+        recordings: [
+          { recordingHours: 1, footageSizeGb: cctvDetail.footageSizeGb },
+          {},
+          {},
+        ],
+        revision: 1,
+      },
     ]);
     const legacyCctvData = JSON.parse(JSON.stringify({ cctvDetails: [cctvDetail] }));
     delete legacyCctvData.cctvDetails[0].approvalStatus;

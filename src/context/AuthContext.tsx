@@ -176,17 +176,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const auditSnapshot = (value: unknown) => {
       if (entityType !== 'TCCenterCCTVDetail' || !value || typeof value !== 'object') return value;
-      const detail = value as Record<string, unknown>;
-      return {
-        ...detail,
-        screenshots: Array.isArray(detail.screenshots)
-          ? detail.screenshots.map(screenshot => {
-              if (!screenshot || typeof screenshot !== 'object') return screenshot;
-              const metadata = screenshot as Record<string, unknown>;
-              return { name: metadata.name, mimeType: metadata.mimeType };
-            })
-          : detail.screenshots,
+      const stripImageData = (item: unknown): unknown => {
+        if (Array.isArray(item)) return item.map(stripImageData);
+        if (!item || typeof item !== 'object') return item;
+        return Object.fromEntries(Object.entries(item)
+          .filter(([key]) => key.toLocaleLowerCase() !== 'dataurl')
+          .map(([key, nestedValue]) => [key, stripImageData(nestedValue)]));
       };
+      return stripImageData(value);
     };
     setData(prev => {
       const next = {

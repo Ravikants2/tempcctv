@@ -22,6 +22,7 @@ import {
   type TCCenterCCTVDetail,
   type TCCenterCCTVExcelRow,
   type TCCenterMaster,
+  type TCCenterCCTVRecordingEntry,
   type TCCenterStatus,
   type TCCenterCCTVScreenshot,
 } from '../../types';
@@ -30,6 +31,9 @@ import {
   calculateFootageSizePerCameraPerHourMb,
   createEmptyCCTVDetailsFilters,
   filterCCTVDetails,
+  getCCTVDetailSummary,
+  getCCTVRecordingEntries,
+  getMaximumCCTVRecording,
   getLatestCCTVDetails,
   getCCTVDetailsFilterOptions,
   normalizeNumericTCCodeSearch,
@@ -80,8 +84,12 @@ interface TCCenterCCTVPreview extends TCCenterCCTVImportRow {
   nodes: string;
   cctvSetupType: string;
   cameraCount: string;
-  recordingHours: string;
-  footageSizeGb: string;
+  screenshot1RecordingHours: string;
+  screenshot1FootageSizeGb: string;
+  screenshot2RecordingHours: string;
+  screenshot2FootageSizeGb: string;
+  screenshot3RecordingHours: string;
+  screenshot3FootageSizeGb: string;
   resubmissionRemarks: string;
   status: 'NEW' | 'UPDATE' | 'ERROR';
   error?: string;
@@ -98,14 +106,18 @@ interface TCCenterFormDraft {
   tcStatus: TCCenterStatus;
 }
 
+interface CCTVEditorRecording {
+  recordingHours: string;
+  footageSizeGb: string;
+  screenshot?: TCCenterCCTVScreenshot;
+}
+
 interface CCTVEditorDraft {
   centerCode: string;
   nodes: string;
   cctvSetupType: string;
   cameraCount: string;
-  recordingHours: string;
-  footageSizeGb: string;
-  screenshots: TCCenterCCTVScreenshot[];
+  recordings: CCTVEditorRecording[];
   resubmissionRemarks: string;
 }
 
@@ -128,12 +140,47 @@ function parseNonNegativeNumber(value: string, integer: boolean): number | undef
   return parsed;
 }
 
+function getCCTVExcelRecordingValues(detail?: TCCenterCCTVDetail): Pick<
+  TCCenterCCTVExcelRow,
+  | 'screenshot1RecordingHours'
+  | 'screenshot1FootageSizeGb'
+  | 'screenshot2RecordingHours'
+  | 'screenshot2FootageSizeGb'
+  | 'screenshot3RecordingHours'
+  | 'screenshot3FootageSizeGb'
+> {
+  const entries = detail ? getCCTVRecordingEntries(detail) : [];
+  return {
+    screenshot1RecordingHours: entries[0]?.recordingHours ?? '',
+    screenshot1FootageSizeGb: entries[0]?.footageSizeGb ?? '',
+    screenshot2RecordingHours: entries[1]?.recordingHours ?? '',
+    screenshot2FootageSizeGb: entries[1]?.footageSizeGb ?? '',
+    screenshot3RecordingHours: entries[2]?.recordingHours ?? '',
+    screenshot3FootageSizeGb: entries[2]?.footageSizeGb ?? '',
+  };
+}
+
+function getCCTVPreviewRecordings(row: TCCenterCCTVPreview): TCCenterCCTVRecordingEntry[] {
+  return [
+    { recordingHours: Number(row.screenshot1RecordingHours), footageSizeGb: Number(row.screenshot1FootageSizeGb) },
+    { recordingHours: Number(row.screenshot2RecordingHours), footageSizeGb: Number(row.screenshot2FootageSizeGb) },
+    { recordingHours: Number(row.screenshot3RecordingHours), footageSizeGb: Number(row.screenshot3FootageSizeGb) },
+  ];
+}
+
+function getCCTVEditorSummary(draft: CCTVEditorDraft) {
+  return getMaximumCCTVRecording(draft.recordings.map(entry => ({
+    recordingHours: Number(entry.recordingHours),
+    footageSizeGb: Number(entry.footageSizeGb),
+  })), Number(draft.cameraCount));
+}
+
 export default function HddPendriveRequirementPage() {
   const { pathname } = useLocation();
   const { data, updateData, addAuditLog, currentUser, can } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cctvFileInputRef = useRef<HTMLInputElement>(null);
-  const cctvScreenshotInputRef = useRef<HTMLInputElement>(null);
+  const cctvScreenshotInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [activeSearch, setActiveSearch] = useState('');
   const [cctvColumnFilters, setCctvColumnFilters] = useState(createEmptyCCTVDetailsFilters);
   const [cctvPage, setCctvPage] = useState(1);
@@ -273,6 +320,7 @@ export default function HddPendriveRequirementPage() {
   ]));
   const cctvRows: Array<TCCenterCCTVExcelRow & { resubmissionRemarks?: string }> = activeCenters.map(center => {
     const detail = latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase());
+    const summary = detail ? getCCTVDetailSummary(detail) : undefined;
     return {
       zone: center.zone,
       state: center.state,
@@ -283,11 +331,9 @@ export default function HddPendriveRequirementPage() {
       nodes: detail?.nodes ?? '',
       cctvSetupType: detail?.cctvSetupType ?? '',
       cameraCount: detail?.cameraCount ?? '',
-      recordingHours: detail?.recordingHours ?? '',
-      footageSizeGb: detail?.footageSizeGb ?? '',
-      footageSizePerCameraPerHourMb: detail
-        ? calculateFootageSizePerCameraPerHourMb(detail.footageSizeGb, detail.cameraCount, detail.recordingHours) ?? ''
-        : '',
+      footageSizeGb: summary?.footageSizeGb ?? '',
+      footageSizePerCameraPerHourMb: summary?.footageSizePerCameraPerHourMb ?? '',
+      ...getCCTVExcelRecordingValues(detail),
       resubmissionRemarks: detail?.submissionRemarks || '',
     };
   });
@@ -304,6 +350,7 @@ export default function HddPendriveRequirementPage() {
     if (detail.approvalStatus !== 'approved') return [];
     const center = centerByCode.get(detail.tcCode.trim().toLocaleLowerCase());
     if (!center) return [];
+    const summary = getCCTVDetailSummary(detail);
     return [{
       zone: center.zone,
       state: center.state,
@@ -314,13 +361,9 @@ export default function HddPendriveRequirementPage() {
       nodes: detail.nodes,
       cctvSetupType: detail.cctvSetupType,
       cameraCount: detail.cameraCount,
-      recordingHours: detail.recordingHours,
-      footageSizeGb: detail.footageSizeGb,
-      footageSizePerCameraPerHourMb: calculateFootageSizePerCameraPerHourMb(
-        detail.footageSizeGb,
-        detail.cameraCount,
-        detail.recordingHours
-      ) ?? '',
+      footageSizeGb: summary?.footageSizeGb ?? '',
+      footageSizePerCameraPerHourMb: summary?.footageSizePerCameraPerHourMb ?? '',
+      ...getCCTVExcelRecordingValues(detail),
     }];
   });
   const updateMasterDataFilter = (key: keyof TCCenterCCTVExcelRow, value: string) => {
@@ -365,8 +408,12 @@ export default function HddPendriveRequirementPage() {
           nodes: row.nodes?.trim() || '',
           cctvSetupType: row.cctvSetupType?.trim() || '',
           cameraCount: row.cameraCount?.trim() || '',
-          recordingHours: row.recordingHours?.trim() || '',
-          footageSizeGb: row.footageSizeGb?.trim() || '',
+          screenshot1RecordingHours: row.screenshot1RecordingHours?.trim() || '',
+          screenshot1FootageSizeGb: row.screenshot1FootageSizeGb?.trim() || '',
+          screenshot2RecordingHours: row.screenshot2RecordingHours?.trim() || '',
+          screenshot2FootageSizeGb: row.screenshot2FootageSizeGb?.trim() || '',
+          screenshot3RecordingHours: row.screenshot3RecordingHours?.trim() || '',
+          screenshot3FootageSizeGb: row.screenshot3FootageSizeGb?.trim() || '',
           resubmissionRemarks: row.resubmissionRemarks?.trim() || '',
         };
         const codeKey = normalized.tcCode.toLocaleLowerCase();
@@ -381,7 +428,9 @@ export default function HddPendriveRequirementPage() {
         if ([
           normalized.zone, normalized.state, normalized.city, normalized.tcCode, normalized.tcType,
           normalized.tcName, normalized.nodes, normalized.cctvSetupType, normalized.cameraCount,
-          normalized.recordingHours, normalized.footageSizeGb,
+          normalized.screenshot1RecordingHours, normalized.screenshot1FootageSizeGb,
+          normalized.screenshot2RecordingHours, normalized.screenshot2FootageSizeGb,
+          normalized.screenshot3RecordingHours, normalized.screenshot3FootageSizeGb,
         ].some(value => !value)) {
           return errorRow('All TC identity and CCTV Details fields are required');
         }
@@ -404,17 +453,28 @@ export default function HddPendriveRequirementPage() {
         }
         const nodes = parseNonNegativeNumber(normalized.nodes, true);
         const cameraCount = parseNonNegativeNumber(normalized.cameraCount, true);
-        const recordingHours = parseNonNegativeNumber(normalized.recordingHours, false);
-        const footageSizeGb = parseNonNegativeNumber(normalized.footageSizeGb, false);
+        const recordings: TCCenterCCTVRecordingEntry[] = [
+          {
+            recordingHours: parseNonNegativeNumber(normalized.screenshot1RecordingHours, false),
+            footageSizeGb: parseNonNegativeNumber(normalized.screenshot1FootageSizeGb, false),
+          },
+          {
+            recordingHours: parseNonNegativeNumber(normalized.screenshot2RecordingHours, false),
+            footageSizeGb: parseNonNegativeNumber(normalized.screenshot2FootageSizeGb, false),
+          },
+          {
+            recordingHours: parseNonNegativeNumber(normalized.screenshot3RecordingHours, false),
+            footageSizeGb: parseNonNegativeNumber(normalized.screenshot3FootageSizeGb, false),
+          },
+        ];
         if (
           nodes === undefined ||
           cameraCount === undefined ||
           cameraCount === 0 ||
-          recordingHours === undefined ||
-          recordingHours === 0 ||
-          footageSizeGb === undefined
+          recordings.some(entry => entry.recordingHours === undefined || entry.recordingHours === 0 ||
+            entry.footageSizeGb === undefined)
         ) {
-          return errorRow('Nodes and camera count must be whole numbers; camera count and recording hours must be greater than zero; footage size must be non-negative');
+          return errorRow('Nodes and camera count must be whole numbers; each screenshot recording time must be positive and each footage size must be non-negative');
         }
 
         const existing = latestDetailByCode.get(codeKey);
@@ -443,21 +503,25 @@ export default function HddPendriveRequirementPage() {
       setAlert({ type: 'error', msg: 'Your session has expired. Sign in again before importing CCTV Details.' });
       return;
     }
-    const importedDetails: TCCenterCCTVDetail[] = cctvPreview
-      .filter(row => row.status !== 'ERROR')
-      .map(row => {
-        const codeKey = row.tcCode.trim().toLocaleLowerCase();
-        const existing = latestDetailByCode.get(codeKey);
-        const now = new Date().toISOString();
-        return {
+    const importedDetails: TCCenterCCTVDetail[] = [];
+    for (const row of cctvPreview.filter(item => item.status !== 'ERROR')) {
+      const codeKey = row.tcCode.trim().toLocaleLowerCase();
+      const existing = latestDetailByCode.get(codeKey);
+      const now = new Date().toISOString();
+      const recordings = getCCTVPreviewRecordings(row);
+      const summary = getMaximumCCTVRecording(recordings, Number(row.cameraCount));
+      if (!summary) {
+        setAlert({ type: 'error', msg: `CCTV data for ${row.tcCode} is incomplete. Upload the complete template and try again.` });
+        return;
+      }
+      importedDetails.push({
           id: uuidv4(),
           tcCode: row.tcCode,
           nodes: Number(row.nodes),
           cctvSetupType: row.cctvSetupType,
           cameraCount: Number(row.cameraCount),
-          recordingHours: Number(row.recordingHours),
-          footageSizeGb: Number(row.footageSizeGb),
-          screenshots: [],
+          recordings,
+          footageSizeGb: summary.footageSizeGb,
           revision: (existing?.revision || 1) + 1,
           previousRevisionId: existing?.id,
           approvalStatus: 'draft',
@@ -468,8 +532,8 @@ export default function HddPendriveRequirementPage() {
           createdBy: currentUser.id,
           createdAt: now,
           updatedAt: now,
-        };
       });
+    }
     const relockedCenters = data.tcCenters.filter(center =>
       center.cctvEditEnabled &&
       importedDetails.some(detail => {
@@ -503,7 +567,7 @@ export default function HddPendriveRequirementPage() {
     });
     setAlert({
       type: 'success',
-      msg: `Imported ${importedDetails.length} CCTV Details records as drafts. Add three screenshots per TC Code to send them for approval.`,
+      msg: `Imported ${importedDetails.length} CCTV Details records as drafts. Upload one screenshot for each recording entry to send them for approval.`,
     });
     setCctvPreview(null);
   };
@@ -665,37 +729,40 @@ export default function HddPendriveRequirementPage() {
   const openCCTVEditor = (center: TCCenterMaster) => {
     if (!canHdd('hdd:cctv-details:edit')) return;
     const detail = latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase());
+    const recordings: TCCenterCCTVRecordingEntry[] = detail
+      ? getCCTVRecordingEntries(detail)
+      : Array.from({ length: 3 }, () => ({}));
     setCctvEditorError('');
     setCctvEditor({
       centerCode: center.tcCode,
       nodes: detail ? String(detail.nodes) : '',
       cctvSetupType: detail?.cctvSetupType || '',
       cameraCount: detail ? String(detail.cameraCount) : '',
-      recordingHours: detail ? String(detail.recordingHours ?? '') : '',
-      footageSizeGb: detail ? String(detail.footageSizeGb ?? '') : '',
-      screenshots: detail?.approvalStatus === 'draft' ? detail.screenshots || [] : [],
+      recordings: recordings.map(entry => ({
+        recordingHours: entry.recordingHours === undefined ? '' : String(entry.recordingHours),
+        footageSizeGb: entry.footageSizeGb === undefined ? '' : String(entry.footageSizeGb),
+        screenshot: detail?.approvalStatus === 'draft' ? entry.screenshot : undefined,
+      })),
       resubmissionRemarks: detail?.approvalStatus === 'draft' ? detail.submissionRemarks || '' : '',
     });
   };
 
-  const handleCCTVScreenshotSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files || []);
+  const handleCCTVScreenshotSelection = async (event: React.ChangeEvent<HTMLInputElement>, index: number) => {
+    const file = event.target.files?.[0];
     event.target.value = '';
-    if (!files.length || !cctvEditor) return;
-    if (cctvEditor.screenshots.length + files.length > 3) {
-      setCctvEditorError('Upload no more than three screenshots per TC Code.');
-      return;
-    }
+    if (!file || !cctvEditor) return;
 
     setCctvEditorError('');
     setIsProcessingScreenshots(true);
     try {
-      const screenshots: TCCenterCCTVScreenshot[] = [];
-      for (const file of files) {
-        screenshots.push(await compressCCTVScreenshot(file));
-      }
+      const screenshot = await compressCCTVScreenshot(file);
       setCctvEditor(previous => previous
-        ? { ...previous, screenshots: [...previous.screenshots, ...screenshots] }
+        ? {
+            ...previous,
+            recordings: previous.recordings.map((entry, entryIndex) =>
+              entryIndex === index ? { ...entry, screenshot } : entry
+            ),
+          }
         : previous);
     } catch (error) {
       setCctvEditorError(error instanceof Error ? error.message : 'Failed to process CCTV screenshots.');
@@ -706,7 +773,12 @@ export default function HddPendriveRequirementPage() {
 
   const removeCCTVScreenshot = (index: number) => {
     setCctvEditor(previous => previous
-      ? { ...previous, screenshots: previous.screenshots.filter((_, itemIndex) => itemIndex !== index) }
+      ? {
+          ...previous,
+          recordings: previous.recordings.map((entry, entryIndex) =>
+            entryIndex === index ? { ...entry, screenshot: undefined } : entry
+          ),
+        }
       : previous);
   };
 
@@ -735,18 +807,25 @@ export default function HddPendriveRequirementPage() {
     }
     const nodes = parseNonNegativeNumber(cctvEditor.nodes, true);
     const cameraCount = parseNonNegativeNumber(cctvEditor.cameraCount, true);
-    const recordingHours = parseNonNegativeNumber(cctvEditor.recordingHours, false);
-    const footageSizeGb = parseNonNegativeNumber(cctvEditor.footageSizeGb, false);
+    const recordings: TCCenterCCTVRecordingEntry[] = cctvEditor.recordings.map(entry => ({
+      recordingHours: parseNonNegativeNumber(entry.recordingHours, false),
+      footageSizeGb: parseNonNegativeNumber(entry.footageSizeGb, false),
+      screenshot: entry.screenshot,
+    }));
     if (
       nodes === undefined ||
       cameraCount === undefined ||
       cameraCount === 0 ||
-      recordingHours === undefined ||
-      recordingHours === 0 ||
-      footageSizeGb === undefined ||
+      recordings.some(entry => entry.recordingHours === undefined || entry.recordingHours === 0 ||
+        entry.footageSizeGb === undefined) ||
       !cctvEditor.cctvSetupType.trim()
     ) {
-      setCctvEditorError('Enter a setup type, whole-number nodes and camera count, positive camera count and recording hours, and a non-negative footage size.');
+      setCctvEditorError('Enter a setup type, whole-number nodes and camera count, and positive recording hours and non-negative footage size for each screenshot.');
+      return;
+    }
+    const summary = getMaximumCCTVRecording(recordings, cameraCount);
+    if (!summary) {
+      setCctvEditorError('Could not calculate the maximum footage requirement. Check the three screenshot entries.');
       return;
     }
     const now = new Date().toISOString();
@@ -756,12 +835,11 @@ export default function HddPendriveRequirementPage() {
       nodes,
       cctvSetupType: cctvEditor.cctvSetupType.trim(),
       cameraCount,
-      recordingHours,
-      footageSizeGb,
-      screenshots: cctvEditor.screenshots,
+      recordings,
+      footageSizeGb: summary.footageSizeGb,
       revision: (existing?.revision || 1) + 1,
       previousRevisionId: existing?.id,
-      approvalStatus: cctvEditor.screenshots.length === 3 ? 'pending' : 'draft',
+      approvalStatus: recordings.every(entry => Boolean(entry.screenshot)) ? 'pending' : 'draft',
       approvalRemarks: '',
       submissionRemarks: remarks,
       createdBy: currentUser.id,
@@ -787,7 +865,7 @@ export default function HddPendriveRequirementPage() {
       type: 'success',
       msg: revision.approvalStatus === 'pending'
         ? `CCTV Details for ${center.tcCode} sent for approval.`
-        : `CCTV Details for ${center.tcCode} saved as a draft. Add three screenshots to send it for approval.`,
+        : `CCTV Details for ${center.tcCode} saved as a draft. Add a screenshot for each recording entry to send it for approval.`,
     });
   };
 
@@ -1046,13 +1124,23 @@ export default function HddPendriveRequirementPage() {
                 <SortableTable className="w-full text-xs">
                   <thead>
                     <tr className="bg-gray-50">
-                      {['Status', 'TC Code', 'No. of Nodes', 'CCTV Setup Type', '# Camera Count', 'Hrs of Recording', 'Footage Size (GB)', 'Footage Size Per Camera Per Hr (MB)', 'Resubmission Remarks', 'Error'].map(heading => (
+                      {[
+                        'Status', 'TC Code', 'No. of Nodes', 'CCTV Setup Type', '# Camera Count',
+                        'Screenshot 1 Hrs', 'Screenshot 1 GB', 'Screenshot 2 Hrs', 'Screenshot 2 GB',
+                        'Screenshot 3 Hrs', 'Screenshot 3 GB', 'Max Footage Size (GB)',
+                        'Max Per Camera Per Hr (MB)', 'Resubmission Remarks', 'Error',
+                      ].map(heading => (
                         <th key={heading} className="px-2 py-1 text-left font-medium text-gray-600">{heading}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {cctvPreview.map((row, index) => (
+                    {cctvPreview.map((row, index) => {
+                      const summary = getMaximumCCTVRecording(
+                        getCCTVPreviewRecordings(row),
+                        Number(row.cameraCount)
+                      );
+                      return (
                       <tr key={`${row.tcCode}-${index}`} className="border-t">
                         <td className="px-2 py-1">
                           <Badge variant={row.status === 'NEW' ? 'success' : row.status === 'UPDATE' ? 'info' : 'error'}>{row.status}</Badge>
@@ -1061,17 +1149,19 @@ export default function HddPendriveRequirementPage() {
                         <td className="px-2 py-1">{row.nodes}</td>
                         <td className="px-2 py-1">{row.cctvSetupType}</td>
                         <td className="px-2 py-1">{row.cameraCount}</td>
-                        <td className="px-2 py-1">{row.recordingHours}</td>
-                        <td className="px-2 py-1">{row.footageSizeGb}</td>
-                        <td className="px-2 py-1">{calculateFootageSizePerCameraPerHourMb(
-                          Number(row.footageSizeGb),
-                          Number(row.cameraCount),
-                          Number(row.recordingHours)
-                        ) ?? '—'}</td>
+                        <td className="px-2 py-1">{row.screenshot1RecordingHours}</td>
+                        <td className="px-2 py-1">{row.screenshot1FootageSizeGb}</td>
+                        <td className="px-2 py-1">{row.screenshot2RecordingHours}</td>
+                        <td className="px-2 py-1">{row.screenshot2FootageSizeGb}</td>
+                        <td className="px-2 py-1">{row.screenshot3RecordingHours}</td>
+                        <td className="px-2 py-1">{row.screenshot3FootageSizeGb}</td>
+                        <td className="px-2 py-1">{summary?.footageSizeGb ?? '—'}</td>
+                        <td className="px-2 py-1">{summary?.footageSizePerCameraPerHourMb ?? '—'}</td>
                         <td className="px-2 py-1">{row.resubmissionRemarks}</td>
                         <td className="px-2 py-1 text-red-600">{row.error}</td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </SortableTable>
               </div>
@@ -1130,7 +1220,7 @@ export default function HddPendriveRequirementPage() {
                 <tbody>
                   {filteredCctvRows.length === 0 ? (
                     <tr>
-                      <td colSpan={16} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={CCTV_DETAIL_COLUMNS.length + 4} className="px-4 py-8 text-center text-gray-400">
                         {cctvRows.length === 0 ? 'No active TC Centers available.' : 'No CCTV Details match the filters.'}
                       </td>
                     </tr>
@@ -1153,7 +1243,6 @@ export default function HddPendriveRequirementPage() {
                       <td className="px-4 py-3">{row.nodes === '' ? '—' : row.nodes}</td>
                       <td className="px-4 py-3">{row.cctvSetupType || '—'}</td>
                       <td className="px-4 py-3">{row.cameraCount === '' ? '—' : row.cameraCount}</td>
-                      <td className="px-4 py-3">{row.recordingHours === '' ? '—' : row.recordingHours}</td>
                       <td className="px-4 py-3">{row.footageSizeGb === '' ? '—' : row.footageSizeGb}</td>
                       <td className="px-4 py-3">{row.footageSizePerCameraPerHourMb === '' ? '—' : row.footageSizePerCameraPerHourMb}</td>
                       <td className="max-w-xs px-4 py-3">{detail?.approvalRemarks || detail?.submissionRemarks || '—'}</td>
@@ -1162,7 +1251,7 @@ export default function HddPendriveRequirementPage() {
                           detail.approvalStatus === 'approved' ? <Badge variant="success">Approved</Badge> :
                             detail.approvalStatus === 'returned' ? <Badge variant="error">Sent Back</Badge> :
                               detail.approvalStatus === 'draft'
-                                ? <Badge variant="neutral">Draft ({detail.screenshots?.length || 0}/3 screenshots)</Badge>
+                                ? <Badge variant="neutral">Draft ({getCCTVRecordingEntries(detail).filter(entry => entry.screenshot).length}/3 screenshots)</Badge>
                                 : <Badge variant="warning">Sent for Approval</Badge>}
                       </td>
                       <td className="px-4 py-3">{detail?.revision || '—'}</td>
@@ -1347,73 +1436,121 @@ export default function HddPendriveRequirementPage() {
               onChange={event => setCctvEditor(previous => previous ? { ...previous, cctvSetupType: event.target.value } : previous)} />
             <Input label="# Camera Count" type="number" min="0" step="1" value={cctvEditor.cameraCount}
               onChange={event => setCctvEditor(previous => previous ? { ...previous, cameraCount: event.target.value } : previous)} />
-            <Input label="Hrs of Recording" type="number" min="0.01" step="any"
-              value={cctvEditor.recordingHours}
-              onChange={event => setCctvEditor(previous => previous
-                ? { ...previous, recordingHours: event.target.value }
-                : previous)} />
-            <Input label="Footage Size (GB)" type="number" min="0" step="any"
-              value={cctvEditor.footageSizeGb}
-              onChange={event => setCctvEditor(previous => previous
-                ? { ...previous, footageSizeGb: event.target.value }
-                : previous)} />
             <Input
-              label="Footage Size Per Camera Per Hr (MB)"
-              value={calculateFootageSizePerCameraPerHourMb(
-                Number(cctvEditor.footageSizeGb),
-                Number(cctvEditor.cameraCount),
-                Number(cctvEditor.recordingHours)
-              ) ?? ''}
+              label="Max Footage Size (GB)"
+              value={getCCTVEditorSummary(cctvEditor)?.footageSizeGb ?? ''}
+              readOnly
+            />
+            <Input
+              label="Max Footage Size Per Camera Per Hr (MB)"
+              value={getCCTVEditorSummary(cctvEditor)?.footageSizePerCameraPerHourMb ?? ''}
               readOnly
             />
             <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-sm font-medium text-slate-700">Evidence screenshots ({cctvEditor.screenshots.length}/3)</p>
-                  <p className="text-xs text-slate-500">Attach three JPG or PNG screenshots to send this TC Code for approval. Fewer than three are saved as a draft.</p>
-                </div>
-                <input
-                  ref={cctvScreenshotInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png"
-                  multiple
-                  aria-label="Upload CCTV screenshots"
-                  className="hidden"
-                  onChange={handleCCTVScreenshotSelection}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isProcessingScreenshots || cctvEditor.screenshots.length === 3}
-                  onClick={() => cctvScreenshotInputRef.current?.click()}
-                >
-                  <Upload size={14} />{isProcessingScreenshots ? 'Processing...' : 'Upload screenshots'}
-                </Button>
-              </div>
-              {cctvEditor.screenshots.length > 0 && (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  {cctvEditor.screenshots.map((screenshot, index) => (
-                    <div key={`${screenshot.name}-${index}`} className="relative rounded border border-slate-200 p-2">
-                      <img
-                        src={screenshot.dataUrl}
-                        alt={`${cctvEditor.centerCode} screenshot ${index + 1}`}
-                        className="h-24 w-full rounded object-contain"
+              <p className="text-sm font-medium text-slate-700">
+                Screenshot evidence ({cctvEditor.recordings.filter(entry => entry.screenshot).length}/3)
+              </p>
+              <p className="text-xs text-slate-500">
+                Enter recording hours and footage size for each screenshot. The highest calculated MB/hour and its footage size are shown above.
+              </p>
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+                {cctvEditor.recordings.map((entry, index) => {
+                  const screenshotNumber = index + 1;
+                  const rate = calculateFootageSizePerCameraPerHourMb(
+                    Number(entry.footageSizeGb),
+                    Number(cctvEditor.cameraCount),
+                    Number(entry.recordingHours)
+                  );
+                  return (
+                    <div key={screenshotNumber} className="space-y-2 rounded-lg border border-slate-200 p-3">
+                      <p className="font-medium text-slate-800">Screenshot {screenshotNumber}</p>
+                      <Input
+                        label={`Screenshot ${screenshotNumber} Hrs of Recording`}
+                        type="number"
+                        min="0.01"
+                        step="any"
+                        value={entry.recordingHours}
+                        onChange={event => setCctvEditor(previous => previous
+                          ? {
+                              ...previous,
+                              recordings: previous.recordings.map((recording, recordingIndex) =>
+                                recordingIndex === index
+                                  ? { ...recording, recordingHours: event.target.value }
+                                  : recording
+                              ),
+                            }
+                          : previous)}
                       />
-                      <p className="truncate text-xs text-slate-600">{screenshot.name}</p>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Remove screenshot ${index + 1}`}
-                        className="absolute right-1 top-1 bg-white"
-                        onClick={() => removeCCTVScreenshot(index)}
-                      >
-                        Remove
-                      </Button>
+                      <Input
+                        label={`Screenshot ${screenshotNumber} Footage Size (GB)`}
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={entry.footageSizeGb}
+                        onChange={event => setCctvEditor(previous => previous
+                          ? {
+                              ...previous,
+                              recordings: previous.recordings.map((recording, recordingIndex) =>
+                                recordingIndex === index
+                                  ? { ...recording, footageSizeGb: event.target.value }
+                                  : recording
+                              ),
+                            }
+                          : previous)}
+                      />
+                      <p className="text-sm text-slate-600">Calculated: {rate ?? '—'} MB per camera per hour</p>
+                      <input
+                        ref={input => { cctvScreenshotInputRefs.current[index] = input; }}
+                        type="file"
+                        accept="image/jpeg,image/png"
+                        aria-label={`Upload screenshot ${screenshotNumber}`}
+                        className="hidden"
+                        onChange={event => handleCCTVScreenshotSelection(event, index)}
+                      />
+                      {entry.screenshot ? (
+                        <div className="space-y-2">
+                          <img
+                            src={entry.screenshot.dataUrl}
+                            alt={`${cctvEditor.centerCode} screenshot ${screenshotNumber}`}
+                            className="h-24 w-full rounded object-contain"
+                          />
+                          <p className="truncate text-xs text-slate-600">{entry.screenshot.name}</p>
+                          <div className="flex gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={isProcessingScreenshots}
+                              onClick={() => cctvScreenshotInputRefs.current[index]?.click()}
+                            >
+                              Replace
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Remove screenshot ${screenshotNumber}`}
+                              onClick={() => removeCCTVScreenshot(index)}
+                            >
+                              Remove
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isProcessingScreenshots}
+                          onClick={() => cctvScreenshotInputRefs.current[index]?.click()}
+                        >
+                          <Upload size={14} />{isProcessingScreenshots ? 'Processing...' : `Upload screenshot ${screenshotNumber}`}
+                        </Button>
+                      )}
                     </div>
-                  ))}
-                </div>
-              )}
+                  );
+                })}
+              </div>
             </div>
             <Textarea
               label="Resubmission remarks"
@@ -1427,7 +1564,7 @@ export default function HddPendriveRequirementPage() {
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setCctvEditor(null)}>Cancel</Button>
               <Button disabled={isProcessingScreenshots} onClick={saveCCTVEditor}>
-                {cctvEditor.screenshots.length === 3 ? 'Send for Approval' : 'Save Draft'}
+                {cctvEditor.recordings.every(entry => entry.screenshot) ? 'Send for Approval' : 'Save Draft'}
               </Button>
             </div>
           </div>
@@ -1441,42 +1578,52 @@ export default function HddPendriveRequirementPage() {
         size="lg"
       >
         <div className="space-y-3">
-          {historyRows.map(detail => (
+          {historyRows.map(detail => {
+            const summary = getCCTVDetailSummary(detail);
+            return (
             <article key={detail.id} className="rounded-lg border border-slate-200 p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold text-slate-800">Version {detail.revision || 1}</h3>
                 <Badge variant={detail.approvalStatus === 'approved' ? 'success' : detail.approvalStatus === 'returned' ? 'error' : detail.approvalStatus === 'draft' ? 'neutral' : 'warning'}>
-                  {detail.approvalStatus === 'approved' ? 'Approved' : detail.approvalStatus === 'returned' ? 'Sent Back' : detail.approvalStatus === 'draft' ? `Draft (${detail.screenshots?.length || 0}/3 screenshots)` : 'Sent for Approval'}
+                  {detail.approvalStatus === 'approved' ? 'Approved' : detail.approvalStatus === 'returned' ? 'Sent Back' : detail.approvalStatus === 'draft' ? `Draft (${getCCTVRecordingEntries(detail).filter(entry => entry.screenshot).length}/3 screenshots)` : 'Sent for Approval'}
                 </Badge>
               </div>
               <p className="text-sm text-slate-700">
-                {detail.nodes} nodes · {detail.cctvSetupType} · {detail.cameraCount} cameras · {detail.recordingHours} recording hours · {detail.footageSizeGb} GB footage · {calculateFootageSizePerCameraPerHourMb(
-                  detail.footageSizeGb,
-                  detail.cameraCount,
-                  detail.recordingHours
-                ) ?? '—'} MB per camera per hour
+                {detail.nodes} nodes · {detail.cctvSetupType} · {detail.cameraCount} cameras · max {summary?.footageSizeGb ?? '—'} GB footage · {summary?.footageSizePerCameraPerHourMb ?? '—'} MB per camera per hour
               </p>
               {detail.submissionRemarks && <p className="mt-2 text-sm"><strong>Resubmission remarks:</strong> {detail.submissionRemarks}</p>}
               {detail.approvalRemarks && <p className="mt-1 text-sm"><strong>Reviewer remarks:</strong> {detail.approvalRemarks}</p>}
-              {(detail.screenshots || []).length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {(detail.screenshots || []).map((screenshot, index) => (
-                    <img
-                      key={`${screenshot.name}-${index}`}
-                      src={screenshot.dataUrl}
-                      alt={`${detail.tcCode} screenshot ${index + 1}`}
-                      title={screenshot.name}
-                      className="h-20 w-28 rounded border border-slate-200 object-contain"
-                    />
-                  ))}
-                </div>
-              )}
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {getCCTVRecordingEntries(detail).map((entry, index) => (
+                  <div key={index} className="rounded border border-slate-200 p-2 text-sm">
+                    <p className="font-medium">Screenshot {index + 1}</p>
+                    <p>Recording hours: {entry.recordingHours ?? '—'}</p>
+                    <p>Footage size: {entry.footageSizeGb ?? '—'} GB</p>
+                    <p>Calculated rate: {entry.recordingHours !== undefined && entry.footageSizeGb !== undefined
+                      ? calculateFootageSizePerCameraPerHourMb(
+                        entry.footageSizeGb,
+                        detail.cameraCount,
+                        entry.recordingHours
+                      ) ?? '—'
+                      : '—'} MB per camera per hour</p>
+                    {entry.screenshot && (
+                      <img
+                        src={entry.screenshot.dataUrl}
+                        alt={`${detail.tcCode} screenshot ${index + 1}`}
+                        title={entry.screenshot.name}
+                        className="mt-2 h-20 w-full rounded border border-slate-200 object-contain"
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
               <p className="mt-2 text-xs text-slate-500">
                 Submitted {new Date(detail.createdAt).toLocaleString()}
                 {detail.reviewedAt ? ` · Reviewed ${new Date(detail.reviewedAt).toLocaleString()}` : ''}
               </p>
             </article>
-          ))}
+            );
+          })}
         </div>
       </Modal>
     </div>

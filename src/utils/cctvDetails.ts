@@ -1,4 +1,70 @@
-import type { TCCenterCCTVDetail, TCCenterCCTVExcelRow } from '../types';
+import type {
+  TCCenterCCTVDetail,
+  TCCenterCCTVExcelRow,
+  TCCenterCCTVRecordingEntry,
+} from '../types';
+
+export interface CCTVRecordingSummary {
+  recordingHours: number;
+  footageSizeGb: number;
+  footageSizePerCameraPerHourMb: number;
+  screenshotIndex: number;
+}
+
+export function getCCTVRecordingEntries(detail: TCCenterCCTVDetail): TCCenterCCTVRecordingEntry[] {
+  const legacyScreenshots = detail.screenshots || [];
+  if (Array.isArray(detail.recordings)) {
+    return Array.from({ length: 3 }, (_, index) => {
+      const entry = detail.recordings?.[index] || {};
+      return { ...entry, screenshot: entry.screenshot || legacyScreenshots[index] };
+    });
+  }
+  return [
+    {
+      recordingHours: detail.recordingHours,
+      footageSizeGb: detail.footageSizeGb,
+      screenshot: legacyScreenshots[0],
+    },
+    { screenshot: legacyScreenshots[1] },
+    { screenshot: legacyScreenshots[2] },
+  ];
+}
+
+export function getMaximumCCTVRecording(
+  entries: TCCenterCCTVRecordingEntry[],
+  cameraCount: number
+): CCTVRecordingSummary | undefined {
+  let maximum: CCTVRecordingSummary | undefined;
+  entries.forEach((entry, screenshotIndex) => {
+    if (entry.recordingHours === undefined || entry.footageSizeGb === undefined) return;
+    const requirement = calculateFootageSizePerCameraPerHourMb(
+      entry.footageSizeGb,
+      cameraCount,
+      entry.recordingHours
+    );
+    if (requirement === undefined || (maximum && requirement <= maximum.footageSizePerCameraPerHourMb)) return;
+    maximum = {
+      recordingHours: entry.recordingHours,
+      footageSizeGb: entry.footageSizeGb,
+      footageSizePerCameraPerHourMb: requirement,
+      screenshotIndex,
+    };
+  });
+  return maximum;
+}
+
+export function getCCTVDetailSummary(detail: TCCenterCCTVDetail): CCTVRecordingSummary | undefined {
+  return getMaximumCCTVRecording(getCCTVRecordingEntries(detail), detail.cameraCount);
+}
+
+export function hasCompleteCCTVEvidence(detail: TCCenterCCTVDetail): boolean {
+  return getCCTVRecordingEntries(detail).every(entry =>
+    Boolean(entry.screenshot) &&
+    entry.recordingHours !== undefined &&
+    entry.footageSizeGb !== undefined &&
+    calculateFootageSizePerCameraPerHourMb(entry.footageSizeGb, detail.cameraCount, entry.recordingHours) !== undefined
+  );
+}
 
 export function getLatestCCTVDetails(details: TCCenterCCTVDetail[]): TCCenterCCTVDetail[] {
   const latestByCode = new Map<string, TCCenterCCTVDetail>();
@@ -42,7 +108,6 @@ export const CCTV_DETAIL_COLUMNS: Array<{ key: keyof TCCenterCCTVExcelRow; label
   { key: 'nodes', label: 'No. of Nodes' },
   { key: 'cctvSetupType', label: 'CCTV Setup Type' },
   { key: 'cameraCount', label: '# Camera Count' },
-  { key: 'recordingHours', label: 'Hrs of Recording' },
   { key: 'footageSizeGb', label: 'Footage Size (GB)' },
   { key: 'footageSizePerCameraPerHourMb', label: 'Footage Size Per Camera Per Hr (MB)' },
 ];
@@ -65,6 +130,12 @@ export function createEmptyCCTVDetailsFilters(): CCTVDetailsFilters {
     recordingHours: '',
     footageSizeGb: '',
     footageSizePerCameraPerHourMb: '',
+    screenshot1RecordingHours: '',
+    screenshot1FootageSizeGb: '',
+    screenshot2RecordingHours: '',
+    screenshot2FootageSizeGb: '',
+    screenshot3RecordingHours: '',
+    screenshot3FootageSizeGb: '',
   };
 }
 
