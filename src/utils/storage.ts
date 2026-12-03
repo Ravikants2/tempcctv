@@ -86,10 +86,11 @@ export function normalizeAppData(data: Partial<AppData>): AppData {
     });
   const cctvDetails = (Array.isArray(data.cctvDetails) ? data.cctvDetails : []).map(detail => ({
     ...detail,
+    screenshots: Array.isArray(detail.screenshots) ? detail.screenshots : [],
     revision: detail.revision && Number.isInteger(detail.revision) && detail.revision > 0
       ? detail.revision
       : cctvRevisionCounts.get(detail.id) || 1,
-    approvalStatus: ['pending', 'returned', 'approved'].includes(detail.approvalStatus)
+    approvalStatus: ['draft', 'pending', 'returned', 'approved'].includes(detail.approvalStatus)
       ? detail.approvalStatus
       : 'pending' as const,
   }));
@@ -266,7 +267,7 @@ export async function saveData(data: AppData, onError?: (error: Error) => void):
   try {
     const databaseBytes = new TextEncoder().encode(JSON.stringify(data, null, 2)).byteLength;
     if (databaseBytes > MAX_DATABASE_BYTES) {
-      throw apiError('The database exceeds the 16 MB limit. Remove or reduce quotation PDFs, then retry.', 413);
+      throw apiError('The database exceeds the 16 MB limit. Remove or reduce quotation files or CCTV screenshots, then retry.', 413);
     }
     const result = await apiRequest<{ data: Partial<AppData> }>('/api/data', {
       method: 'PUT',

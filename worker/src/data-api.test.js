@@ -15,6 +15,8 @@ const env = {
 function emptyDatabase() {
   return {
     users: [],
+    tcCenters: [],
+    cctvDetails: [],
     requirements: [],
     vendors: [],
     installations: [],
@@ -326,6 +328,16 @@ describe('secure GitHub data API', () => {
         data: {
           ...emptyDatabase(),
           users: [{ ...user, passwordHash: undefined }],
+          cctvDetails: [{
+            id: 'cctv-detail-1',
+            tcCode: 'TC-1001',
+            approvalStatus: 'draft',
+            screenshots: [{
+              name: 'evidence.jpg',
+              mimeType: 'image/jpeg',
+              dataUrl: 'data:image/jpeg;base64,private-image',
+            }],
+          }],
           requirements: [{ id: 'requirement-1', zone: 'North' }],
           postExamObservations: [{
             id: 'observation-1',
@@ -345,6 +357,8 @@ describe('secure GitHub data API', () => {
     expect(response.status).toBe(200);
     expect(savedPayloads.at(-1).authVersion).toBe(1);
     expect(savedPayloads.at(-1).users[0].passwordHash).toBe(passwordHash);
+    expect(savedPayloads.at(-1).cctvDetails[0].screenshots[0].dataUrl)
+      .toBe('data:image/jpeg;base64,private-image');
     expect(savedPayloads.at(-1).postExamObservations).toHaveLength(1);
     expect(savedPayloads.at(-1).auditLogs).toEqual(expect.arrayContaining([
       expect.objectContaining({
@@ -360,6 +374,14 @@ describe('secure GitHub data API', () => {
         userId: user.id,
       }),
     ]));
+    const cctvAuditEntry = savedPayloads.at(-1).auditLogs.find(entry =>
+      entry.entityType === 'TCCenterCCTVDetail' && entry.entityId === 'cctv-detail-1'
+    );
+    expect(JSON.parse(cctvAuditEntry.afterJson).screenshots).toEqual([{
+      name: 'evidence.jpg',
+      mimeType: 'image/jpeg',
+    }]);
+    expect(cctvAuditEntry.afterJson).not.toContain('private-image');
 
     const sessionResponse = await handleDataApi(
       request('/api/auth/session', 'GET', undefined, token),

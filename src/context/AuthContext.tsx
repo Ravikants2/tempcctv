@@ -174,6 +174,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       return;
     }
+    const auditSnapshot = (value: unknown) => {
+      if (entityType !== 'TCCenterCCTVDetail' || !value || typeof value !== 'object') return value;
+      const detail = value as Record<string, unknown>;
+      return {
+        ...detail,
+        screenshots: Array.isArray(detail.screenshots)
+          ? detail.screenshots.map(screenshot => {
+              if (!screenshot || typeof screenshot !== 'object') return screenshot;
+              const metadata = screenshot as Record<string, unknown>;
+              return { name: metadata.name, mimeType: metadata.mimeType };
+            })
+          : detail.screenshots,
+      };
+    };
     setData(prev => {
       const next = {
         ...prev,
@@ -181,8 +195,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           id: uuidv4(),
           userId: currentUser?.id || 'system',
           action, entityType, entityId,
-          beforeJson: before ? JSON.stringify(before) : undefined,
-          afterJson: after ? JSON.stringify(after) : undefined,
+          beforeJson: before ? JSON.stringify(auditSnapshot(before)) : undefined,
+          afterJson: after ? JSON.stringify(auditSnapshot(after)) : undefined,
           timestamp: new Date().toISOString(),
         }],
       };

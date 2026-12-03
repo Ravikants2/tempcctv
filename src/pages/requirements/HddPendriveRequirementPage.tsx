@@ -23,6 +23,7 @@ import {
   type TCCenterCCTVExcelRow,
   type TCCenterMaster,
   type TCCenterStatus,
+  type TCCenterCCTVScreenshot,
 } from '../../types';
 import {
   CCTV_DETAIL_COLUMNS,
@@ -35,6 +36,7 @@ import {
   updateCCTVDetailsFilter,
 } from '../../utils/cctvDetails';
 import { Download, Upload } from 'lucide-react';
+import { compressCCTVScreenshot } from '../../utils/cctvScreenshots';
 import HddPendriveDashboard from './HddPendriveDashboard';
 import HddPendriveApprovalPage from './HddPendriveApprovalPage';
 import { getAccessibleHddTabs, hasHddPermission, hddPendriveTabs } from './hddPendriveTabs';
@@ -103,6 +105,7 @@ interface CCTVEditorDraft {
   cameraCount: string;
   recordingHours: string;
   footageSizeGb: string;
+  screenshots: TCCenterCCTVScreenshot[];
   resubmissionRemarks: string;
 }
 
@@ -130,6 +133,7 @@ export default function HddPendriveRequirementPage() {
   const { data, updateData, addAuditLog, currentUser, can } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cctvFileInputRef = useRef<HTMLInputElement>(null);
+  const cctvScreenshotInputRef = useRef<HTMLInputElement>(null);
   const [activeSearch, setActiveSearch] = useState('');
   const [cctvColumnFilters, setCctvColumnFilters] = useState(createEmptyCCTVDetailsFilters);
   const [cctvPage, setCctvPage] = useState(1);
@@ -149,6 +153,7 @@ export default function HddPendriveRequirementPage() {
   const [centerFormError, setCenterFormError] = useState('');
   const [cctvEditor, setCctvEditor] = useState<CCTVEditorDraft | null>(null);
   const [cctvEditorError, setCctvEditorError] = useState('');
+  const [isProcessingScreenshots, setIsProcessingScreenshots] = useState(false);
   const [historyCenterCode, setHistoryCenterCode] = useState('');
   const [page, setPage] = useState(1);
   const activeTab = hddPendriveTabs.find(tab => pathname.endsWith(`/${tab.slug}`));
@@ -452,9 +457,10 @@ export default function HddPendriveRequirementPage() {
           cameraCount: Number(row.cameraCount),
           recordingHours: Number(row.recordingHours),
           footageSizeGb: Number(row.footageSizeGb),
+          screenshots: [],
           revision: (existing?.revision || 1) + 1,
           previousRevisionId: existing?.id,
-          approvalStatus: 'pending',
+          approvalStatus: 'draft',
           approvalRemarks: '',
           submissionRemarks: row.resubmissionRemarks,
           reviewedBy: undefined,
@@ -495,7 +501,10 @@ export default function HddPendriveRequirementPage() {
         updatedAt: now,
       });
     });
-    setAlert({ type: 'success', msg: `Imported ${importedDetails.length} CCTV Details records.` });
+    setAlert({
+      type: 'success',
+      msg: `Imported ${importedDetails.length} CCTV Details records as drafts. Add three screenshots per TC Code to send them for approval.`,
+    });
     setCctvPreview(null);
   };
 
@@ -664,8 +673,41 @@ export default function HddPendriveRequirementPage() {
       cameraCount: detail ? String(detail.cameraCount) : '',
       recordingHours: detail ? String(detail.recordingHours ?? '') : '',
       footageSizeGb: detail ? String(detail.footageSizeGb ?? '') : '',
-      resubmissionRemarks: '',
+      screenshots: detail?.approvalStatus === 'draft' ? detail.screenshots || [] : [],
+      resubmissionRemarks: detail?.approvalStatus === 'draft' ? detail.submissionRemarks || '' : '',
     });
+  };
+
+  const handleCCTVScreenshotSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!files.length || !cctvEditor) return;
+    if (cctvEditor.screenshots.length + files.length > 3) {
+      setCctvEditorError('Upload no more than three screenshots per TC Code.');
+      return;
+    }
+
+    setCctvEditorError('');
+    setIsProcessingScreenshots(true);
+    try {
+      const screenshots: TCCenterCCTVScreenshot[] = [];
+      for (const file of files) {
+        screenshots.push(await compressCCTVScreenshot(file));
+      }
+      setCctvEditor(previous => previous
+        ? { ...previous, screenshots: [...previous.screenshots, ...screenshots] }
+        : previous);
+    } catch (error) {
+      setCctvEditorError(error instanceof Error ? error.message : 'Failed to process CCTV screenshots.');
+    } finally {
+      setIsProcessingScreenshots(false);
+    }
+  };
+
+  const removeCCTVScreenshot = (index: number) => {
+    setCctvEditor(previous => previous
+      ? { ...previous, screenshots: previous.screenshots.filter((_, itemIndex) => itemIndex !== index) }
+      : previous);
   };
 
   const saveCCTVEditor = () => {
@@ -716,9 +758,10 @@ export default function HddPendriveRequirementPage() {
       cameraCount,
       recordingHours,
       footageSizeGb,
+      screenshots: cctvEditor.screenshots,
       revision: (existing?.revision || 1) + 1,
       previousRevisionId: existing?.id,
-      approvalStatus: 'pending',
+      approvalStatus: cctvEditor.screenshots.length === 3 ? 'pending' : 'draft',
       approvalRemarks: '',
       submissionRemarks: remarks,
       createdBy: currentUser.id,
@@ -740,7 +783,12 @@ export default function HddPendriveRequirementPage() {
       addAuditLog('UPDATE', 'TCCenterMaster', center.id, center, relockCenter);
     }
     setCctvEditor(null);
-    setAlert({ type: 'success', msg: `CCTV Details for ${center.tcCode} sent for approval.` });
+    setAlert({
+      type: 'success',
+      msg: revision.approvalStatus === 'pending'
+        ? `CCTV Details for ${center.tcCode} sent for approval.`
+        : `CCTV Details for ${center.tcCode} saved as a draft. Add three screenshots to send it for approval.`,
+    });
   };
 
   const historyRows = historyCenterCode
@@ -957,7 +1005,7 @@ export default function HddPendriveRequirementPage() {
             <div>
               <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">HDD/Pen Drive Requirement</p>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">CCTV Details</h1>
-              <p className="mt-1 text-sm text-slate-500">Pending records show as Sent for Approval. Sent-back revisions require remarks; approved records need a one-time admin unlock before editing.</p>
+              <p className="mt-1 text-sm text-slate-500">Records are saved as drafts until three screenshots are attached. Sent-back revisions require remarks; approved records need a one-time admin unlock before editing.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => downloadTCCenterCCTVTemplate(cctvRows)}>
@@ -1113,7 +1161,9 @@ export default function HddPendriveRequirementPage() {
                         {!detail ? <Badge variant="neutral">Not submitted</Badge> :
                           detail.approvalStatus === 'approved' ? <Badge variant="success">Approved</Badge> :
                             detail.approvalStatus === 'returned' ? <Badge variant="error">Sent Back</Badge> :
-                              <Badge variant="warning">Sent for Approval</Badge>}
+                              detail.approvalStatus === 'draft'
+                                ? <Badge variant="neutral">Draft ({detail.screenshots?.length || 0}/3 screenshots)</Badge>
+                                : <Badge variant="warning">Sent for Approval</Badge>}
                       </td>
                       <td className="px-4 py-3">{detail?.revision || '—'}</td>
                       <td className="px-4 py-3">
@@ -1316,6 +1366,55 @@ export default function HddPendriveRequirementPage() {
               ) ?? ''}
               readOnly
             />
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-medium text-slate-700">Evidence screenshots ({cctvEditor.screenshots.length}/3)</p>
+                  <p className="text-xs text-slate-500">Attach three JPG or PNG screenshots to send this TC Code for approval. Fewer than three are saved as a draft.</p>
+                </div>
+                <input
+                  ref={cctvScreenshotInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  multiple
+                  aria-label="Upload CCTV screenshots"
+                  className="hidden"
+                  onChange={handleCCTVScreenshotSelection}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isProcessingScreenshots || cctvEditor.screenshots.length === 3}
+                  onClick={() => cctvScreenshotInputRef.current?.click()}
+                >
+                  <Upload size={14} />{isProcessingScreenshots ? 'Processing...' : 'Upload screenshots'}
+                </Button>
+              </div>
+              {cctvEditor.screenshots.length > 0 && (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {cctvEditor.screenshots.map((screenshot, index) => (
+                    <div key={`${screenshot.name}-${index}`} className="relative rounded border border-slate-200 p-2">
+                      <img
+                        src={screenshot.dataUrl}
+                        alt={`${cctvEditor.centerCode} screenshot ${index + 1}`}
+                        className="h-24 w-full rounded object-contain"
+                      />
+                      <p className="truncate text-xs text-slate-600">{screenshot.name}</p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Remove screenshot ${index + 1}`}
+                        className="absolute right-1 top-1 bg-white"
+                        onClick={() => removeCCTVScreenshot(index)}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
             <Textarea
               label="Resubmission remarks"
               value={cctvEditor.resubmissionRemarks}
@@ -1327,7 +1426,9 @@ export default function HddPendriveRequirementPage() {
             />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setCctvEditor(null)}>Cancel</Button>
-              <Button onClick={saveCCTVEditor}>Send for Approval</Button>
+              <Button disabled={isProcessingScreenshots} onClick={saveCCTVEditor}>
+                {cctvEditor.screenshots.length === 3 ? 'Send for Approval' : 'Save Draft'}
+              </Button>
             </div>
           </div>
         )}
@@ -1344,8 +1445,8 @@ export default function HddPendriveRequirementPage() {
             <article key={detail.id} className="rounded-lg border border-slate-200 p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold text-slate-800">Version {detail.revision || 1}</h3>
-                <Badge variant={detail.approvalStatus === 'approved' ? 'success' : detail.approvalStatus === 'returned' ? 'error' : 'warning'}>
-                  {detail.approvalStatus === 'approved' ? 'Approved' : detail.approvalStatus === 'returned' ? 'Sent Back' : 'Sent for Approval'}
+                <Badge variant={detail.approvalStatus === 'approved' ? 'success' : detail.approvalStatus === 'returned' ? 'error' : detail.approvalStatus === 'draft' ? 'neutral' : 'warning'}>
+                  {detail.approvalStatus === 'approved' ? 'Approved' : detail.approvalStatus === 'returned' ? 'Sent Back' : detail.approvalStatus === 'draft' ? `Draft (${detail.screenshots?.length || 0}/3 screenshots)` : 'Sent for Approval'}
                 </Badge>
               </div>
               <p className="text-sm text-slate-700">
@@ -1357,6 +1458,19 @@ export default function HddPendriveRequirementPage() {
               </p>
               {detail.submissionRemarks && <p className="mt-2 text-sm"><strong>Resubmission remarks:</strong> {detail.submissionRemarks}</p>}
               {detail.approvalRemarks && <p className="mt-1 text-sm"><strong>Reviewer remarks:</strong> {detail.approvalRemarks}</p>}
+              {(detail.screenshots || []).length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {(detail.screenshots || []).map((screenshot, index) => (
+                    <img
+                      key={`${screenshot.name}-${index}`}
+                      src={screenshot.dataUrl}
+                      alt={`${detail.tcCode} screenshot ${index + 1}`}
+                      title={screenshot.name}
+                      className="h-20 w-28 rounded border border-slate-200 object-contain"
+                    />
+                  ))}
+                </div>
+              )}
               <p className="mt-2 text-xs text-slate-500">
                 Submitted {new Date(detail.createdAt).toLocaleString()}
                 {detail.reviewedAt ? ` · Reviewed ${new Date(detail.reviewedAt).toLocaleString()}` : ''}

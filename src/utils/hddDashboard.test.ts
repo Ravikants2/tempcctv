@@ -91,6 +91,7 @@ describe('HDD dashboard aggregation', () => {
       estimatedMbPerHour: 2250,
       pendingToReceive: 1,
       approved: 0,
+      drafts: 0,
       pendingApproval: 1,
       sentBack: 1,
       reopened: 1,
@@ -105,6 +106,7 @@ describe('HDD dashboard aggregation', () => {
         received: 1,
         pendingToReceive: 1,
         approved: 0,
+        drafts: 0,
         pendingApproval: 1,
         sentBack: 0,
         reopened: 1,
@@ -117,6 +119,7 @@ describe('HDD dashboard aggregation', () => {
         received: 1,
         pendingToReceive: 0,
         approved: 0,
+        drafts: 0,
         pendingApproval: 0,
         sentBack: 1,
         reopened: 0,
@@ -124,6 +127,17 @@ describe('HDD dashboard aggregation', () => {
         over150MbPendingApproval: 0,
       },
     ]);
+  });
+
+  it('counts drafts separately from approval-pending records', () => {
+    const rows = getHddDashboardRows(
+      [center('draft-center', '1001', 'East 1', '2026-01-01')],
+      [detail('draft-detail', '1001', 1, 'draft', 50, '2026-01-02T00:00:00.000Z')],
+      filters
+    );
+
+    expect(getHddDashboardMetrics(rows)).toMatchObject({ received: 1, drafts: 1, pendingApproval: 0 });
+    expect(getHddDashboardZoneStats(rows)[0]).toMatchObject({ drafts: 1, pendingApproval: 0 });
   });
 
   it('filters centers by zone, location, and TC Status', () => {

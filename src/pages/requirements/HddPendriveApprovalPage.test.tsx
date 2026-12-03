@@ -29,6 +29,11 @@ const makeDetail = (index: number, approvalStatus: TCCenterCCTVDetail['approvalS
   cameraCount: 20,
   recordingHours: 1,
   footageSizeGb: 20 * 3 / 1024,
+  screenshots: Array.from({ length: 3 }, (_, screenshotIndex) => ({
+    name: `screenshot-${screenshotIndex + 1}.jpg`,
+    mimeType: 'image/jpeg',
+    dataUrl: 'data:image/jpeg;base64,evidence',
+  })),
   approvalStatus,
   createdBy: 'uploader',
   createdAt: '2026-01-01',
@@ -105,6 +110,25 @@ describe('HddPendriveApprovalPage', () => {
 
     expect(updatedData?.cctvDetails.map(detail => detail.approvalStatus)).toEqual(['approved', 'approved']);
     expect(addAuditLog).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps drafts out of the approval queue and blocks approval without three screenshots', () => {
+    mockData.cctvDetails = [
+      { ...makeDetail(1), approvalStatus: 'draft', screenshots: [] },
+      { ...makeDetail(2), screenshots: [] },
+    ];
+    render(<HddPendriveApprovalPage />);
+
+    expect(screen.queryByRole('cell', { name: 'TC-1' })).not.toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'TC-2' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all pending rows on this page' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve selected (1)' }));
+
+    expect(updatedData).toBeUndefined();
+    expect(mockData.cctvDetails[1].approvalStatus).toBe('pending');
+    expect(screen.getByText('CCTV Details can only be approved after all three screenshots are uploaded.')).toBeInTheDocument();
   });
 
   it('auto-selects every pending TC Code when a zone is selected', () => {

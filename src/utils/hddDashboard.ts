@@ -1,4 +1,4 @@
-import type { ApprovalStatus, TCCenterCCTVDetail, TCCenterMaster } from '../types';
+import type { CCTVApprovalStatus, TCCenterCCTVDetail, TCCenterMaster } from '../types';
 import { calculateFootageSizePerCameraPerHourMb, getLatestCCTVDetails } from './cctvDetails';
 
 export interface HddDashboardFilters {
@@ -24,6 +24,7 @@ export interface HddDashboardMetrics {
   estimatedMbPerHour: number;
   pendingToReceive: number;
   approved: number;
+  drafts: number;
   pendingApproval: number;
   sentBack: number;
   reopened: number;
@@ -37,6 +38,7 @@ export interface HddDashboardZoneStats {
   received: number;
   pendingToReceive: number;
   approved: number;
+  drafts: number;
   pendingApproval: number;
   sentBack: number;
   reopened: number;
@@ -106,6 +108,7 @@ export function getHddDashboardMetrics(rows: HddDashboardRow[]): HddDashboardMet
     ),
     pendingToReceive: rows.length - withData.length,
     approved: withData.filter(row => row.detail?.approvalStatus === 'approved').length,
+    drafts: withData.filter(row => row.detail?.approvalStatus === 'draft').length,
     pendingApproval: withData.filter(row => row.detail?.approvalStatus === 'pending').length,
     sentBack: withData.filter(row => row.detail?.approvalStatus === 'returned').length,
     reopened: rows.filter(row => row.center.cctvEditEnabled).length,
@@ -142,6 +145,7 @@ export function getHddDashboardZoneStats(rows: HddDashboardRow[]): HddDashboardZ
       received: zoneRows.filter(row => row.detail).length,
       pendingToReceive: zoneRows.filter(row => !row.detail).length,
       approved: zoneRows.filter(row => row.detail?.approvalStatus === 'approved').length,
+      drafts: zoneRows.filter(row => row.detail?.approvalStatus === 'draft').length,
       pendingApproval: zoneRows.filter(row => row.detail?.approvalStatus === 'pending').length,
       sentBack: zoneRows.filter(row => row.detail?.approvalStatus === 'returned').length,
       reopened: zoneRows.filter(row => row.center.cctvEditEnabled).length,
@@ -157,7 +161,8 @@ export function getHddDashboardZoneStats(rows: HddDashboardRow[]): HddDashboardZ
     }));
 }
 
-export function getHddDashboardStatusLabel(status?: ApprovalStatus): string {
+export function getHddDashboardStatusLabel(status?: CCTVApprovalStatus): string {
+  if (status === 'draft') return 'Draft';
   if (status === 'approved') return 'Approved';
   if (status === 'returned') return 'Sent Back';
   if (status === 'pending') return 'Pending Approval';

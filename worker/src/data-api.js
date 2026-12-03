@@ -8,6 +8,8 @@ const DATA_PATH = 'db.json';
 const GITHUB_READ_RETRY_DELAYS = [150, 300];
 const COLLECTIONS = {
   users: 'User',
+  tcCenters: 'TCCenterMaster',
+  cctvDetails: 'TCCenterCCTVDetail',
   requirements: 'RequirementMaster',
   vendors: 'VendorMaster',
   installations: 'InstallationRecord',
@@ -46,6 +48,8 @@ function jsonResponse(body, status, origin) {
 function emptyDatabase() {
   return {
     users: [],
+    tcCenters: [],
+    cctvDetails: [],
     requirements: [],
     vendors: [],
     installations: [],

@@ -39,6 +39,23 @@ function HddDataProbe() {
   );
 }
 
+function CctvAuditProbe() {
+  const { addAuditLog, data } = useAuth();
+  return (
+    <>
+      <button
+        onClick={() => addAuditLog('CREATE', 'TCCenterCCTVDetail', 'detail-1', undefined, {
+          id: 'detail-1',
+          screenshots: [{ name: 'evidence.jpg', mimeType: 'image/jpeg', dataUrl: 'data:image/jpeg;base64,private-image' }],
+        })}
+      >
+        Add CCTV audit entry
+      </button>
+      <output data-testid="cctv-audit">{data.auditLogs.map(entry => entry.afterJson || '').join('|')}</output>
+    </>
+  );
+}
+
 describe('AuthProvider login failures', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -114,6 +131,22 @@ describe('HDD zone data access', () => {
     render(<AuthProvider><HddDataProbe /></AuthProvider>);
 
     await waitFor(() => expect(screen.getByTestId('hdd-data')).toHaveTextContent('TC-1,TC-2|TC-1,TC-2'));
+  });
+
+  describe('CCTV audit data', () => {
+    it('stores screenshot metadata in audit entries without duplicating image data', async () => {
+      const user: User = { id: 'admin', name: 'Admin', email: 'admin@example.com', role: 'super_admin' };
+      storageMocks.restoreSession.mockResolvedValue({ user, data: getInitialData() });
+      render(<AuthProvider><CctvAuditProbe /></AuthProvider>);
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Add CCTV audit entry' })).toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: 'Add CCTV audit entry' }));
+
+      await waitFor(() => expect(screen.getByTestId('cctv-audit')).toHaveTextContent('evidence.jpg'));
+      const auditJson = screen.getByTestId('cctv-audit').textContent || '';
+      expect(auditJson).toContain('"mimeType":"image/jpeg"');
+      expect(auditJson).not.toContain('private-image');
+    });
   });
 
   it('limits custom HDD users to their assigned zones', async () => {

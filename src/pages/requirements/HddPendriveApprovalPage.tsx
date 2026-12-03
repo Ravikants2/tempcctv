@@ -15,17 +15,19 @@ import {
   getCCTVDetailsFilterOptions,
   updateCCTVDetailsFilter,
 } from '../../utils/cctvDetails';
-import type { ApprovalStatus, TCCenterCCTVExcelRow } from '../../types';
+import type { ApprovalStatus, CCTVApprovalStatus, TCCenterCCTVExcelRow } from '../../types';
 
 const PAGE_SIZE = 10;
 
-const approvalStatusLabels: Record<ApprovalStatus, string> = {
+const approvalStatusLabels: Record<CCTVApprovalStatus, string> = {
+  draft: 'Draft',
   pending: 'Sent for Approval',
   approved: 'Approved',
   returned: 'Sent Back',
 };
 
-const approvalStatusVariants: Record<ApprovalStatus, 'warning' | 'success' | 'error'> = {
+const approvalStatusVariants: Record<CCTVApprovalStatus, 'neutral' | 'warning' | 'success' | 'error'> = {
+  draft: 'neutral',
   pending: 'warning',
   approved: 'success',
   returned: 'error',
@@ -50,7 +52,7 @@ export default function HddPendriveApprovalPage() {
 
   const centerByCode = new Map(data.tcCenters.map(center => [center.tcCode.trim().toLocaleLowerCase(), center]));
   const rows = getLatestCCTVDetails(data.cctvDetails)
-    .filter(detail => !statusFilter || detail.approvalStatus === statusFilter)
+    .filter(detail => detail.approvalStatus !== 'draft' && (!statusFilter || detail.approvalStatus === statusFilter))
     .map(detail => {
       const center = centerByCode.get(detail.tcCode.trim().toLocaleLowerCase());
       return {
@@ -145,10 +147,24 @@ export default function HddPendriveApprovalPage() {
   const makeDecision = (ids: string[], status: ApprovalStatus, remarks = '') => {
     const now = new Date().toISOString();
     const beforeById = new Map(data.cctvDetails.map(detail => [detail.id, detail]));
+    const decisionIds = ids.filter(id => {
+      const detail = beforeById.get(id);
+      return detail?.approvalStatus === 'pending' &&
+        (status !== 'approved' || detail.screenshots?.length === 3);
+    });
+    if (decisionIds.length === 0) {
+      setAlert({
+        type: 'error',
+        message: status === 'approved'
+          ? 'CCTV Details can only be approved after all three screenshots are uploaded.'
+          : 'No pending CCTV Details records are available for this decision.',
+      });
+      return;
+    }
     updateData(previous => ({
       ...previous,
       cctvDetails: previous.cctvDetails.map(detail =>
-        ids.includes(detail.id) && detail.approvalStatus === 'pending'
+        decisionIds.includes(detail.id) && detail.approvalStatus === 'pending'
           ? {
               ...detail,
               approvalStatus: status,
@@ -160,7 +176,7 @@ export default function HddPendriveApprovalPage() {
           : detail
       ),
     }));
-    ids.forEach(id => {
+    decisionIds.forEach(id => {
       const before = beforeById.get(id);
       if (!before || before.approvalStatus !== 'pending') return;
       addAuditLog('UPDATE', 'TCCenterCCTVDetail', id, before, {
@@ -173,10 +189,16 @@ export default function HddPendriveApprovalPage() {
       });
     });
     setSelectedIds([]);
-    setAlert({
-      type: 'success',
-      message: `${ids.length} CCTV Details record${ids.length === 1 ? '' : 's'} ${status === 'approved' ? 'approved' : 'sent back'}.`,
-    });
+    const skipped = ids.length - decisionIds.length;
+    setAlert(skipped > 0
+      ? {
+          type: 'error',
+          message: `${decisionIds.length} record${decisionIds.length === 1 ? '' : 's'} processed. ${skipped} record${skipped === 1 ? '' : 's'} not approved because three screenshots are required.`,
+        }
+      : {
+          type: 'success',
+          message: `${decisionIds.length} CCTV Details record${decisionIds.length === 1 ? '' : 's'} ${status === 'approved' ? 'approved' : 'sent back'}.`,
+        });
   };
 
   const approve = (ids: string[]) => makeDecision(ids, 'approved');
@@ -291,6 +313,7 @@ export default function HddPendriveApprovalPage() {
                 </th>
               )}
               {CCTV_DETAIL_COLUMNS.map(column => sortableHeader(column.label, column.key))}
+              <th scope="col" className="px-3 py-3">Evidence</th>
               {sortableHeader('Version', 'revision')}
               {sortableHeader('Status', 'status')}
               {sortableHeader('Remarks', 'remarks')}
@@ -316,6 +339,19 @@ export default function HddPendriveApprovalPage() {
                   </td>
                 )}
                 {CCTV_DETAIL_COLUMNS.map(({ key }) => <td key={key} className="whitespace-nowrap px-3 py-3">{row[key]}</td>)}
+                <td className="px-3 py-3">
+                  <div className="flex gap-1">
+                    {(detail.screenshots || []).map((screenshot, index) => (
+                      <img
+                        key={`${screenshot.name}-${index}`}
+                        src={screenshot.dataUrl}
+                        alt={`${detail.tcCode} screenshot ${index + 1}`}
+                        title={screenshot.name}
+                        className="h-12 w-16 rounded border border-slate-200 object-contain"
+                      />
+                    ))}
+                  </div>
+                </td>
                 <td className="whitespace-nowrap px-3 py-3">{detail.revision || 1}</td>
                 <td className="whitespace-nowrap px-3 py-3">
                   <Badge variant={approvalStatusVariants[detail.approvalStatus]}>{approvalStatusLabels[detail.approvalStatus]}</Badge>
@@ -326,7 +362,9 @@ export default function HddPendriveApprovalPage() {
                   <td className="whitespace-nowrap px-3 py-3">
                     {detail.approvalStatus === 'pending' && (
                       <div className="flex gap-2">
-                        <Button variant="primary" size="sm" onClick={() => approve([id])}>Approve</Button>
+                        {detail.screenshots?.length === 3
+                          ? <Button variant="primary" size="sm" onClick={() => approve([id])}>Approve</Button>
+                          : <span className="self-center text-xs text-amber-700">Three screenshots required</span>}
                         <Button variant="outline" size="sm" onClick={() => openReturnDialog([id])}>Send back</Button>
                       </div>
                     )}
@@ -336,7 +374,7 @@ export default function HddPendriveApprovalPage() {
             ))}
             {pageRows.length === 0 && (
               <tr>
-                <td colSpan={CCTV_DETAIL_COLUMNS.length + 4 + Number(hasSelectionColumn) + Number(canDecide)} className="px-4 py-10 text-center text-sm text-slate-500">
+                <td colSpan={CCTV_DETAIL_COLUMNS.length + 5 + Number(hasSelectionColumn) + Number(canDecide)} className="px-4 py-10 text-center text-sm text-slate-500">
                   No CCTV Details match the selected filters.
                 </td>
               </tr>

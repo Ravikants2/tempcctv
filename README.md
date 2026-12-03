@@ -41,7 +41,7 @@ flowchart LR
 | Web application | React + TypeScript SPA, built with Vite and hosted on GitHub Pages. |
 | Authentication | Worker-managed app accounts, PBKDF2 password hashes, and an eight-hour signed session kept in browser session storage. Users do not provide GitHub credentials. |
 | API and persistence | Cloudflare Worker reads/writes the complete `db.json` through the GitHub Contents API. A repository-scoped GitHub token is held as a Worker secret. |
-| PDFs | Quotation PDFs are base64-embedded in `db.json`; work orders are generated in the browser and currently identify themselves as dummy operational work orders. |
+| Files | Quotation PDFs and compressed CCTV evidence screenshots are base64-embedded in `db.json`; work orders are generated in the browser and currently identify themselves as dummy operational work orders. |
 | Save behavior | Changes are saved as application data snapshots. The database has a 16 MB configured limit; the browser now reports an over-limit save before sending it. |
 | Roles, zones, and client reports | The UI has role/page/action permission checks, zone-scoped views, and per-user client assignments for Reports. The current general data API does **not** enforce every feature permission, zone boundary, or report-client boundary server-side. These are demo limitations, not acceptable production authorization boundaries. |
 | Operations | Worker Observability is disabled. Login events and last-login timestamps are not currently recorded. Existing sign-in audit entries are historical. |
@@ -102,7 +102,7 @@ The current design is useful for a demo, but the full-database GitHub write mode
 
 - The HDD dashboard reports center coverage, received/pending CCTV data, approval and returned queues by zone, reopened edits, and per-camera hourly footage-size bands. CCTV Details captures recording hours and footage size in GB; the per-camera hourly size in MB is calculated automatically using the camera count. Dashboard detail views are paginated and can open the corresponding CCTV Details or Approval tab.
 - Super Admins and Sub Admins can maintain TC Center details by spreadsheet or manual entry and can enable a one-time CCTV edit for an approved TC Code.
-- CCTV Details are limited to active TC Centers. Authorized users can edit records until approval; a sent-back record requires resubmission remarks, and each save creates a revision for history.
+- CCTV Details are limited to active TC Centers. Authorized users can save records as drafts; three JPG/PNG screenshots are required before a record enters the approval queue. Screenshots are compressed and stored with each revision. Excel imports create drafts, and users can attach screenshots later in the app. A sent-back record requires resubmission remarks, and each save creates a revision for history.
 - Master Data consolidates the latest approved CCTV revision for each TC Code, with column filters and numeric-only TC Code search. CCTV Details also provides numeric-only TC Code search.
 - Approvers can review and approve or return records, including bulk actions for pending records in a selected zone. Configure zonal approvers as custom roles with the appropriate HDD Approval permissions and zone assignments.
 

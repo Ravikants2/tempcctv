@@ -66,7 +66,7 @@ describe('Cloudflare Worker API client', () => {
     }];
 
     await expect(saveData(data)).rejects.toMatchObject({
-      message: 'The database exceeds the 16 MB limit. Remove or reduce quotation PDFs, then retry.',
+      message: 'The database exceeds the 16 MB limit. Remove or reduce quotation files or CCTV screenshots, then retry.',
       status: 413,
     });
     expect(fetchMock).not.toHaveBeenCalled();
@@ -136,7 +136,7 @@ describe('Cloudflare Worker API client', () => {
     ]);
     expect(normalizeAppData({ tcCenters: [tcCenter] }).cctvDetails).toEqual([]);
     expect(normalizeAppData({ cctvDetails: [cctvDetail] }).cctvDetails).toEqual([
-      { ...cctvDetail, revision: 1 },
+      { ...cctvDetail, screenshots: [], revision: 1 },
     ]);
     const legacyCctvData = JSON.parse(JSON.stringify({ cctvDetails: [cctvDetail] }));
     delete legacyCctvData.cctvDetails[0].approvalStatus;

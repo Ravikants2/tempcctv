@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppData } from '../../types';
@@ -12,6 +12,13 @@ vi.mock('../../utils/excel', async importOriginal => {
   const actual = await importOriginal<typeof import('../../utils/excel')>();
   return { ...actual, parseTCCenterCCTVFile: vi.fn(), parseTCCenterFile: vi.fn() };
 });
+vi.mock('../../utils/cctvScreenshots', () => ({
+  compressCCTVScreenshot: vi.fn(async (file: File) => ({
+    name: file.name,
+    mimeType: 'image/jpeg',
+    dataUrl: 'data:image/jpeg;base64,compressed',
+  })),
+}));
 
 describe('HddPendriveRequirementPage', () => {
   let mockData: AppData;
@@ -553,7 +560,7 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByText('Showing 11–11 of 11')).toBeInTheDocument();
   });
 
-  it('imports CCTV Details for an active TC Code', async () => {
+  it('imports CCTV Details as a draft for an active TC Code', async () => {
     vi.mocked(parseTCCenterCCTVFile).mockResolvedValue([{
       zone: 'North 1',
       state: 'Delhi',
@@ -583,11 +590,12 @@ describe('HddPendriveRequirementPage', () => {
       cameraCount: 24,
       recordingHours: 1,
       footageSizeGb: 0.08203125,
-      approvalStatus: 'pending',
+      screenshots: [],
+      approvalStatus: 'draft',
     }]);
   });
 
-  it('resubmits returned CCTV Details as pending and clears prior review metadata', async () => {
+  it('imports returned CCTV Details as drafts and keeps prior review metadata on history', async () => {
     mockData.cctvDetails = [{
       id: 'cctv-detail-1',
       tcCode: 'TC-1001',
@@ -632,13 +640,15 @@ describe('HddPendriveRequirementPage', () => {
       approvalRemarks: 'Update the camera count',
     });
     expect(updatedData?.cctvDetails[1]).toMatchObject({
-      approvalStatus: 'pending',
+      approvalStatus: 'draft',
       revision: 2,
       previousRevisionId: 'cctv-detail-1',
       submissionRemarks: 'Updated the camera count.',
       nodes: 3,
       cameraCount: 28,
+      screenshots: [],
     });
+    expect(updatedData?.cctvDetails[1].approvalStatus).toBe('draft');
   });
 
   it('requires remarks when editing a sent-back record and preserves its prior revision', () => {
@@ -665,18 +675,18 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('textbox', { name: 'Footage Size Per Camera Per Hr (MB)' }))
       .toHaveAttribute('readonly');
     fireEvent.change(screen.getByRole('spinbutton', { name: 'No. of Nodes' }), { target: { value: '3' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send for Approval' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
     expect(screen.getByText('Resubmission remarks are required for sent-back CCTV Details.')).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Resubmission remarks' }), {
       target: { value: 'Updated the node count.' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Send for Approval' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
 
     expect(updatedData?.cctvDetails).toHaveLength(2);
     expect(updatedData?.cctvDetails[0].approvalStatus).toBe('returned');
     expect(updatedData?.cctvDetails[1]).toMatchObject({
-      approvalStatus: 'pending',
+      approvalStatus: 'draft',
       revision: 2,
       submissionRemarks: 'Updated the node count.',
       nodes: 3,
@@ -705,16 +715,43 @@ describe('HddPendriveRequirementPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByRole('spinbutton', { name: 'No. of Nodes' }), { target: { value: '3' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send for Approval' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
 
     expect(updatedData?.cctvDetails[0].approvalStatus).toBe('approved');
     expect(updatedData?.cctvDetails[1]).toMatchObject({
-      approvalStatus: 'pending',
+      approvalStatus: 'draft',
       revision: 2,
       previousRevisionId: 'cctv-detail-approved',
       nodes: 3,
     });
     expect(updatedData?.tcCenters[0].cctvEditEnabled).toBe(false);
+  });
+
+  it('sends CCTV Details for approval only after three screenshots are attached', async () => {
+    const { container } = renderPage('/hdd-pendrive-requirement/cctv-details');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Details' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'No. of Nodes' }), { target: { value: '2' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'CCTV Setup Type' }), { target: { value: 'IP CCTV' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: '# Camera Count' }), { target: { value: '24' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Hrs of Recording' }), { target: { value: '1' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Footage Size (GB)' }), { target: { value: '0.08203125' } });
+
+    const screenshotInput = container.querySelector<HTMLInputElement>('input[aria-label="Upload CCTV screenshots"]');
+    fireEvent.change(screenshotInput!, {
+      target: { files: [
+        new File(['one'], 'one.jpg', { type: 'image/jpeg' }),
+        new File(['two'], 'two.png', { type: 'image/png' }),
+        new File(['three'], 'three.jpg', { type: 'image/jpeg' }),
+      ] },
+    });
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send for Approval' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Send for Approval' }));
+
+    expect(updatedData?.cctvDetails[0]).toMatchObject({
+      approvalStatus: 'pending',
+      screenshots: [{ name: 'one.jpg' }, { name: 'two.png' }, { name: 'three.jpg' }],
+    });
   });
 
   it('lets only Super Admin and Sub Admin view TC Center Details', () => {
