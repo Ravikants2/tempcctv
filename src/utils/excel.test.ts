@@ -242,7 +242,12 @@ describe('TC Center CCTV Excel tools', () => {
     vi.restoreAllMocks();
   });
 
-  const headers = [
+  const templateHeaders = [
+    'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'No. of Nodes',
+    'CCTV Setup Type', '# Camera Count', 'Hrs of Recording', 'Footage Size (GB)',
+    'Resubmission Remarks',
+  ];
+  const exportHeaders = [
     'Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'No. of Nodes',
     'CCTV Setup Type', '# Camera Count', 'Hrs of Recording', 'Footage Size (GB)',
     'Footage Size Per Camera Per Hr (MB)', 'Resubmission Remarks',
@@ -268,7 +273,7 @@ describe('TC Center CCTV Excel tools', () => {
     downloadTCCenterCCTVTemplate([row]);
 
     const workbook = writeFile.mock.calls[0][0];
-    expect(readHeaders(workbook, 'Template')).toEqual(headers);
+    expect(readHeaders(workbook, 'Template')).toEqual(templateHeaders);
     expect(readRows(workbook, 'Template')[0]).toMatchObject({
       'Zone': 'North 1',
       'TC Code': '37512',
@@ -277,9 +282,7 @@ describe('TC Center CCTV Excel tools', () => {
       '# Camera Count': 24,
       'Resubmission Remarks': '',
     });
-    expect(workbook.Sheets.Template.L2).toMatchObject({
-      f: 'IF(OR(I2="",J2="",K2="",I2=0,J2=0),"",ROUNDUP(K2/I2/J2*1024,0))',
-    });
+    expect(readHeaders(workbook, 'Template')).not.toContain('Footage Size Per Camera Per Hr (MB)');
   });
 
   it('exports CCTV Details data using the matching upload columns', () => {
@@ -288,7 +291,7 @@ describe('TC Center CCTV Excel tools', () => {
     exportTCCenterCCTVDataToExcel([row]);
 
     const workbook = writeFile.mock.calls[0][0];
-    expect(readHeaders(workbook, 'CCTV Details')).toEqual(headers);
+    expect(readHeaders(workbook, 'CCTV Details')).toEqual(exportHeaders);
     expect(readRows(workbook, 'CCTV Details')[0]).toMatchObject({
       'Zone': 'North 1',
       'State': 'Delhi',
@@ -307,8 +310,8 @@ describe('TC Center CCTV Excel tools', () => {
   });
 
   it('parses all CCTV Details upload columns', async () => {
-    const worksheet = XLSX.utils.aoa_to_sheet([headers, [
-      'North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center', 2, 'IP CCTV', 24, 2, 1, 22, 'Corrected setup',
+    const worksheet = XLSX.utils.aoa_to_sheet([templateHeaders, [
+      'North 1', 'Delhi', 'New Delhi', 'TC-1001', 'College', 'Central Test Center', 2, 'IP CCTV', 24, 2, 1, 'Corrected setup',
     ]]);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'CCTV Details');
