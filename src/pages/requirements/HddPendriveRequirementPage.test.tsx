@@ -875,6 +875,55 @@ describe('HddPendriveRequirementPage', () => {
     });
   });
 
+  it('sends an existing draft for approval when screenshots are added without changing recording values', async () => {
+    mockData.cctvDetails = [{
+      id: 'cctv-detail-draft',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'Center set up',
+      cameraCount: 24,
+      recordings: [
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+      ],
+      footageSizeGb: 0.08203125,
+      approvalStatus: 'draft',
+      revision: 1,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    }];
+    const { container } = renderPage('/hdd-pendrive-requirement/cctv-details');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    confirmCCTVStandard();
+    for (const number of ['1', '2', '3']) {
+      const screenshotInput = container.querySelector<HTMLInputElement>(`input[aria-label="Upload screenshot ${number}"]`);
+      fireEvent.change(screenshotInput!, {
+        target: { files: [new File([number], `${number}.jpg`, { type: 'image/jpeg' })] },
+      });
+      await waitFor(() => expect(screen.getByRole('textbox', { name: `Screenshot ${number} Exam Name` })).toBeInTheDocument());
+      fireEvent.change(screen.getByRole('textbox', { name: `Screenshot ${number} Exam Name` }), {
+        target: { value: `Exam ${number}` },
+      });
+      fireEvent.change(screen.getByLabelText(`Screenshot ${number} Exam Date`), {
+        target: { value: '2026-12-04' },
+      });
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send for Approval' }));
+
+    expect(updatedData?.cctvDetails[1]).toMatchObject({
+      approvalStatus: 'pending',
+      recordings: [
+        { recordingHours: 1, footageSizeGb: 0.08203125, screenshot: { name: '1.jpg' } },
+        { recordingHours: 1, footageSizeGb: 0.08203125, screenshot: { name: '2.jpg' } },
+        { recordingHours: 1, footageSizeGb: 0.08203125, screenshot: { name: '3.jpg' } },
+      ],
+    });
+  });
+
   it('shows the configuration standard parameters in a standalone page', () => {
     renderPage('/camera-configuration-standard');
 

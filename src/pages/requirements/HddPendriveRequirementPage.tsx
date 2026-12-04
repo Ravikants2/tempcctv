@@ -897,12 +897,12 @@ export default function HddPendriveRequirementPage() {
       entry.footageSizeGb !== existingEntries[index]?.footageSizeGb
     );
     const screenshotsRequired = cameraCountChanged || recordingHoursChanged || footageSizeChanged;
-    if (screenshotsRequired && recordings.some(entry =>
-      !entry.screenshot ||
-      !entry.screenshot.examName?.trim() ||
-      !entry.screenshot.examDate?.trim()
-    )) {
-      setCctvEditorError('When camera count, recording hours, or footage size changes, attach all three screenshots and enter Exam name and Exam date for each.');
+    if (
+      (screenshotsRequired && recordings.some(entry => !entry.screenshot)) ||
+      recordings.some(entry => entry.screenshot &&
+        (!entry.screenshot.examName?.trim() || !entry.screenshot.examDate?.trim()))
+    ) {
+      setCctvEditorError('When camera count, recording hours, or footage size changes, attach all three screenshots. Enter Exam name and Exam date for every attached screenshot.');
       return;
     }
     const now = new Date().toISOString();
@@ -917,9 +917,7 @@ export default function HddPendriveRequirementPage() {
       footageSizeGb: summary.footageSizeGb,
       revision: (existing?.revision || 1) + 1,
       previousRevisionId: existing?.id,
-      approvalStatus: !existing || screenshotsRequired
-        ? (recordings.every(entry => Boolean(entry.screenshot)) ? 'pending' : 'draft')
-        : 'draft',
+      approvalStatus: recordings.every(entry => Boolean(entry.screenshot)) ? 'pending' : 'draft',
       approvalRemarks: '',
       submissionRemarks: remarks,
       createdBy: currentUser.id,
