@@ -35,6 +35,8 @@ const makeDetail = (index: number, approvalStatus: TCCenterCCTVDetail['approvalS
       name: `screenshot-${screenshotIndex + 1}.jpg`,
       mimeType: 'image/jpeg',
       dataUrl: 'data:image/jpeg;base64,evidence',
+      examName: `Exam ${screenshotIndex + 1}`,
+      examDate: '2026-01-01',
     },
   })),
   approvalStatus,
@@ -123,6 +125,8 @@ describe('HddPendriveApprovalPage', () => {
     expect(screenshotLink).toHaveAttribute('href', 'data:image/jpeg;base64,evidence');
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Review & approve' })[0]);
+    expect(screen.getByText('Exam: Exam 1')).toBeInTheDocument();
+    expect(screen.getAllByText('Exam date: 2026-01-01')).toHaveLength(3);
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 1 Footage Size (GB)' }), {
       target: { value: '2' },
     });
@@ -175,6 +179,25 @@ describe('HddPendriveApprovalPage', () => {
       approvalStatus: 'approved',
       surveillanceReviewedBy: 'reviewer',
     });
+  });
+
+  it.each([
+    { stage: 'initial' as const, pendingStatus: 'pending' as const },
+    { stage: 'surveillance' as const, pendingStatus: 'surveillance_pending' as const },
+  ])('makes CCTV revision history available in $stage review', ({ stage, pendingStatus }) => {
+    mockData.cctvDetails = [
+      { ...makeDetail(1, 'returned'), id: 'detail-1-v1', revision: 1 },
+      { ...makeDetail(1, pendingStatus), id: 'detail-1-v2', revision: 2, createdAt: '2026-01-02' },
+    ];
+    render(<HddPendriveApprovalPage stage={stage} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'History (2)' }));
+
+    expect(screen.getByRole('heading', { name: 'CCTV Details history · TC-1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Version 1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Version 2' })).toBeInTheDocument();
+    expect(screen.getAllByText('Exam: Exam 1')).toHaveLength(2);
+    expect(screen.getAllByText('Exam date: 2026-01-01')).toHaveLength(6);
   });
 
   it('keeps drafts out of the approval queue and blocks approval without three screenshots', () => {

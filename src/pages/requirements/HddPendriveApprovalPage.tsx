@@ -75,6 +75,7 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [cctvScreenshotViewer, setCctvScreenshotViewer] = useState<{ screenshot: TCCenterCCTVScreenshot; title: string } | null>(null);
   const [cctvScreenshotZoom, setCctvScreenshotZoom] = useState(1);
+  const [historyCenterCode, setHistoryCenterCode] = useState('');
   const [sort, setSort] = useState<{ key: ApprovalSortKey; direction: 'asc' | 'desc' }>({
     key: 'submittedAt',
     direction: 'desc',
@@ -112,6 +113,11 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
         } satisfies TCCenterCCTVExcelRow,
       };
     });
+  const historyRows = historyCenterCode
+    ? data.cctvDetails
+        .filter(detail => detail.tcCode.trim().toLocaleLowerCase() === historyCenterCode.trim().toLocaleLowerCase())
+        .sort((left, right) => (right.revision || 1) - (left.revision || 1))
+    : [];
   const filteredRows = new Set(filterCCTVDetails(rows.map(item => item.row), filters));
   const matchingRows = rows
     .filter(({ row }) => filteredRows.has(row))
@@ -448,6 +454,7 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
               )}
               {CCTV_DETAIL_COLUMNS.map(column => sortableHeader(column.label, column.key))}
               <th scope="col" className="px-3 py-3">Evidence</th>
+              <th scope="col" className="px-3 py-3">History</th>
               {sortableHeader('Version', 'revision')}
               {sortableHeader('Status', 'status')}
               {sortableHeader('Remarks', 'remarks')}
@@ -498,6 +505,13 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
                     ))}
                   </div>
                 </td>
+                <td className="whitespace-nowrap px-3 py-3">
+                  <Button variant="ghost" size="sm" onClick={() => setHistoryCenterCode(detail.tcCode)}>
+                    History ({data.cctvDetails.filter(item =>
+                      item.tcCode.trim().toLocaleLowerCase() === detail.tcCode.trim().toLocaleLowerCase()
+                    ).length})
+                  </Button>
+                </td>
                 <td className="whitespace-nowrap px-3 py-3">{detail.revision || 1}</td>
                 <td className="whitespace-nowrap px-3 py-3">
                   <Badge variant={approvalStatusVariants[detail.approvalStatus]}>{approvalStatusLabels[detail.approvalStatus]}</Badge>
@@ -520,7 +534,7 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
             ))}
             {pageRows.length === 0 && (
               <tr>
-                <td colSpan={CCTV_DETAIL_COLUMNS.length + 5 + Number(hasSelectionColumn) + Number(canDecide)} className="px-4 py-10 text-center text-sm text-slate-500">
+                <td colSpan={CCTV_DETAIL_COLUMNS.length + 6 + Number(hasSelectionColumn) + Number(canDecide)} className="px-4 py-10 text-center text-sm text-slate-500">
                   No CCTV Details match the selected filters.
                 </td>
               </tr>
@@ -554,23 +568,26 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
                   <div key={index} className="space-y-2 rounded-lg border border-slate-200 p-3">
                     <h2 className="font-medium text-slate-800">Screenshot {index + 1}</h2>
                     {entry.screenshot && (
-                      <a
-                        aria-label={`Open screenshot ${index + 1} in a new window`}
-                        className="block"
-                        href={entry.screenshot.dataUrl}
-                        onClick={event => {
-                          event.preventDefault();
-                          setCctvScreenshotZoom(1);
-                          setCctvScreenshotViewer({ screenshot: entry.screenshot!, title: `${approvalDetail.tcCode} · Screenshot ${index + 1}` });
-                        }}
-                      >
-                        <img
-                          src={entry.screenshot.dataUrl}
-                          alt={`${approvalDetail.tcCode} screenshot ${index + 1}`}
-                          title={`Open ${entry.screenshot.name} in a new window`}
-                          className="h-36 w-full rounded border border-slate-200 object-contain"
-                        />
-                      </a>
+                      <div className="space-y-1">
+                        <button
+                          type="button"
+                          aria-label={`Open screenshot ${index + 1} in a new window`}
+                          className="block w-full"
+                          onClick={() => {
+                            setCctvScreenshotZoom(1);
+                            setCctvScreenshotViewer({ screenshot: entry.screenshot!, title: `${approvalDetail.tcCode} · Screenshot ${index + 1}` });
+                          }}
+                        >
+                          <img
+                            src={entry.screenshot.dataUrl}
+                            alt={`${approvalDetail.tcCode} screenshot ${index + 1}`}
+                            title={entry.screenshot.name}
+                            className="h-36 w-full rounded border border-slate-200 object-contain"
+                          />
+                        </button>
+                        <p className="text-xs text-slate-600">Exam: {entry.screenshot.examName || 'Not provided'}</p>
+                        <p className="text-xs text-slate-600">Exam date: {entry.screenshot.examDate || 'Not provided'}</p>
+                      </div>
                     )}
                     <Input
                       label={`Screenshot ${index + 1} Hrs of Recording`}
@@ -614,6 +631,68 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={Boolean(historyCenterCode)}
+        onClose={() => setHistoryCenterCode('')}
+        title={`CCTV Details history · ${historyCenterCode}`}
+        size="2xl"
+      >
+        <div className="max-h-[70vh] space-y-3 overflow-y-auto">
+          {historyRows.map(detail => {
+            const summary = getCCTVDetailSummary(detail);
+            return (
+              <article key={detail.id} className="rounded-lg border border-slate-200 p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-semibold text-slate-800">Version {detail.revision || 1}</h2>
+                  <Badge variant={approvalStatusVariants[detail.approvalStatus]}>
+                    {approvalStatusLabels[detail.approvalStatus]}
+                  </Badge>
+                </div>
+                <p className="text-sm text-slate-700">
+                  {detail.nodes} nodes · {detail.cctvSetupType} · {detail.cameraCount} cameras · max {summary?.footageSizeGb ?? '—'} GB footage · {summary?.footageSizePerCameraPerHourMb ?? '—'} MB per camera per hour
+                </p>
+                <p className="mt-1 text-xs text-slate-500">Submitted: {new Date(detail.createdAt).toLocaleString()}</p>
+                {detail.submissionRemarks && <p className="mt-2 text-sm"><strong>Submission remarks:</strong> {detail.submissionRemarks}</p>}
+                {detail.approvalRemarks && <p className="mt-1 text-sm"><strong>Reviewer remarks:</strong> {detail.approvalRemarks}</p>}
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {getCCTVRecordingEntries(detail).map((entry, index) => (
+                    <div key={index} className="rounded border border-slate-200 p-2 text-sm">
+                      <p className="font-medium">Screenshot {index + 1}</p>
+                      <p>Recording hours: {entry.recordingHours ?? '—'}</p>
+                      <p>Footage size: {entry.footageSizeGb ?? '—'} GB</p>
+                      {entry.screenshot && (
+                        <>
+                          <button
+                            type="button"
+                            className="mt-2 block w-full"
+                            aria-label={`Open history screenshot ${index + 1} for version ${detail.revision || 1}`}
+                            onClick={() => {
+                              setCctvScreenshotZoom(1);
+                              setCctvScreenshotViewer({
+                                screenshot: entry.screenshot!,
+                                title: `${detail.tcCode} · Version ${detail.revision || 1} · Screenshot ${index + 1}`,
+                              });
+                            }}
+                          >
+                            <img
+                              src={entry.screenshot.dataUrl}
+                              alt={`${detail.tcCode} screenshot ${index + 1}`}
+                              className="h-20 w-full rounded border border-slate-200 object-contain"
+                            />
+                          </button>
+                          <p className="mt-1 text-xs text-slate-600">Exam: {entry.screenshot.examName || 'Not provided'}</p>
+                          <p className="text-xs text-slate-600">Exam date: {entry.screenshot.examDate || 'Not provided'}</p>
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </Modal>
 
       <Modal
