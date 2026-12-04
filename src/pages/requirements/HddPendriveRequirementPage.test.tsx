@@ -411,6 +411,8 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('columnheader', { name: 'Footage Size (GB)' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Footage Size Per Camera Per Hr (MB)' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Per Camera per hrs requirement (in MB)' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Scrollable CCTV Details table' })).toHaveClass('overflow-auto');
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toHaveClass('sticky', 'right-0');
   });
 
   it('shows consolidated Master Data for approved latest revisions and filters every column', () => {
