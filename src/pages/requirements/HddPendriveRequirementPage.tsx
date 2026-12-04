@@ -46,6 +46,7 @@ import {
 } from '../../utils/tcCenterOptions';
 import { Download, Upload } from 'lucide-react';
 import { compressCCTVScreenshot } from '../../utils/cctvScreenshots';
+import { CCTVStandardConfirmation } from './CCTVConfigurationStandardPage';
 import HddPendriveDashboard from './HddPendriveDashboard';
 import HddPendriveApprovalPage from './HddPendriveApprovalPage';
 import { getAccessibleHddTabs, hasHddPermission, hddPendriveTabs } from './hddPendriveTabs';
@@ -122,6 +123,7 @@ interface CCTVEditorDraft {
   nodes: string;
   cctvSetupType: string;
   cameraCount: string;
+  configuredAsPerStandard: boolean;
   recordings: CCTVEditorRecording[];
   resubmissionRemarks: string;
 }
@@ -200,6 +202,7 @@ export default function HddPendriveRequirementPage() {
   });
   const [preview, setPreview] = useState<TCCenterPreview[] | null>(null);
   const [cctvPreview, setCctvPreview] = useState<TCCenterCCTVPreview[] | null>(null);
+  const [cctvStandardConfirmed, setCctvStandardConfirmed] = useState(false);
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
   const [centerDraft, setCenterDraft] = useState<TCCenterFormDraft | null>(null);
   const [centerFormError, setCenterFormError] = useState('');
@@ -420,6 +423,7 @@ export default function HddPendriveRequirementPage() {
     const file = event.target.files?.[0];
     if (!file) return;
     setCctvPreview(null);
+    setCctvStandardConfirmed(false);
     try {
       const rows = await parseTCCenterCCTVFile(file);
       if (rows.length === 0) {
@@ -534,6 +538,10 @@ export default function HddPendriveRequirementPage() {
 
   const confirmCCTVImport = () => {
     if (!cctvPreview) return;
+    if (!cctvStandardConfirmed) {
+      setAlert({ type: 'error', msg: 'Confirm that the camera/NVR/DVR is configured as per the Standard before importing.' });
+      return;
+    }
     if (!currentUser) {
       setAlert({ type: 'error', msg: 'Your session has expired. Sign in again before importing CCTV Details.' });
       return;
@@ -555,6 +563,7 @@ export default function HddPendriveRequirementPage() {
           nodes: Number(row.nodes),
           cctvSetupType: row.cctvSetupType,
           cameraCount: Number(row.cameraCount),
+          configuredAsPerStandard: true,
           recordings,
           footageSizeGb: summary.footageSizeGb,
           revision: (existing?.revision || 1) + 1,
@@ -605,6 +614,7 @@ export default function HddPendriveRequirementPage() {
       msg: `Imported ${importedDetails.length} CCTV Details records as drafts. Upload one screenshot for each recording entry to send them for approval.`,
     });
     setCctvPreview(null);
+    setCctvStandardConfirmed(false);
   };
 
   const confirmImport = () => {
@@ -778,6 +788,7 @@ export default function HddPendriveRequirementPage() {
       nodes: detail ? String(detail.nodes) : '',
       cctvSetupType: canonicalizeOption(detail?.cctvSetupType || '', CCTV_SETUP_TYPE_OPTIONS) || '',
       cameraCount: detail ? String(detail.cameraCount) : '',
+      configuredAsPerStandard: false,
       recordings: recordings.map(entry => ({
         recordingHours: entry.recordingHours === undefined ? '' : String(entry.recordingHours),
         footageSizeGb: entry.footageSizeGb === undefined ? '' : String(entry.footageSizeGb),
@@ -828,6 +839,10 @@ export default function HddPendriveRequirementPage() {
       setCctvEditorError('You do not have permission to edit CCTV Details.');
       return;
     }
+    if (!cctvEditor.configuredAsPerStandard) {
+      setCctvEditorError('Confirm that the camera/NVR/DVR is configured as per the Standard.');
+      return;
+    }
     const center = data.tcCenters.find(item =>
       item.tcCode.trim().toLocaleLowerCase() === cctvEditor.centerCode.trim().toLocaleLowerCase()
     );
@@ -876,6 +891,7 @@ export default function HddPendriveRequirementPage() {
       nodes,
       cctvSetupType,
       cameraCount,
+      configuredAsPerStandard: true,
       recordings,
       footageSizeGb: summary.footageSizeGb,
       revision: (existing?.revision || 1) + 1,
@@ -1207,11 +1223,19 @@ export default function HddPendriveRequirementPage() {
                   </tbody>
                 </SortableTable>
               </div>
+              <CCTVStandardConfirmation
+                id="bulk-cctv-standard-confirmation"
+                checked={cctvStandardConfirmed}
+                onChange={setCctvStandardConfirmed}
+              />
               <div className="mt-3 flex gap-2">
-                <Button size="sm" onClick={confirmCCTVImport} disabled={cctvPreview.every(row => row.status === 'ERROR')}>
+                <Button size="sm" onClick={confirmCCTVImport} disabled={!cctvStandardConfirmed || cctvPreview.every(row => row.status === 'ERROR')}>
                   Confirm Import
                 </Button>
-                <Button variant="secondary" size="sm" onClick={() => setCctvPreview(null)}>Cancel</Button>
+                <Button variant="secondary" size="sm" onClick={() => {
+                  setCctvPreview(null);
+                  setCctvStandardConfirmed(false);
+                }}>Cancel</Button>
               </div>
             </div>
           )}
@@ -1511,6 +1535,13 @@ export default function HddPendriveRequirementPage() {
             />
             <Input label="# Camera Count" type="number" min="0" step="1" value={cctvEditor.cameraCount}
               onChange={event => setCctvEditor(previous => previous ? { ...previous, cameraCount: event.target.value } : previous)} />
+            <CCTVStandardConfirmation
+              id="single-cctv-standard-confirmation"
+              checked={cctvEditor.configuredAsPerStandard}
+              onChange={checked => setCctvEditor(previous => previous
+                ? { ...previous, configuredAsPerStandard: checked }
+                : previous)}
+            />
             <Input
               label="Max Footage Size (GB)"
               value={getCCTVEditorSummary(cctvEditor)?.footageSizeGb ?? ''}
@@ -1638,7 +1669,7 @@ export default function HddPendriveRequirementPage() {
             />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setCctvEditor(null)}>Cancel</Button>
-              <Button disabled={isProcessingScreenshots} onClick={saveCCTVEditor}>
+              <Button disabled={isProcessingScreenshots || !cctvEditor.configuredAsPerStandard} onClick={saveCCTVEditor}>
                 {cctvEditor.recordings.every(entry => entry.screenshot) ? 'Send for Approval' : 'Save Draft'}
               </Button>
             </div>

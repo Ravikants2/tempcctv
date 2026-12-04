@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getInitialData } from '../../utils/storage';
 import { parseTCCenterCCTVFile, parseTCCenterFile } from '../../utils/excel';
 import HddPendriveRequirementPage from './HddPendriveRequirementPage';
+import CCTVConfigurationStandardPage from './CCTVConfigurationStandardPage';
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../utils/excel', async importOriginal => {
@@ -93,9 +94,14 @@ describe('HddPendriveRequirementPage', () => {
   const renderPage = (path: string) => render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
+        <Route path="/camera-configuration-standard" element={<CCTVConfigurationStandardPage />} />
         <Route path="/hdd-pendrive-requirement/*" element={<HddPendriveRequirementPage />} />
       </Routes>
     </MemoryRouter>
+  );
+
+  const confirmCCTVStandard = () => fireEvent.click(
+    screen.getByRole('checkbox', { name: 'Confirm camera/NVR/DVR configured as per Standard' })
   );
 
   it('opens the dashboard when navigating to the parent tab', () => {
@@ -620,6 +626,9 @@ describe('HddPendriveRequirementPage', () => {
     fireEvent.change(fileInput!, { target: { files: [file] } });
 
     expect(await screen.findByText('NEW')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Standard' })).toHaveAttribute('target', '_blank');
+    confirmCCTVStandard();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Import' }));
 
     expect(updatedData?.cctvDetails).toMatchObject([{
@@ -627,6 +636,7 @@ describe('HddPendriveRequirementPage', () => {
       nodes: 2,
       cctvSetupType: 'Venue',
       cameraCount: 24,
+      configuredAsPerStandard: true,
       recordings: [
         { recordingHours: 1, footageSizeGb: 0.08203125 },
         { recordingHours: 1, footageSizeGb: 0.08203125 },
@@ -678,6 +688,7 @@ describe('HddPendriveRequirementPage', () => {
 
     fireEvent.change(fileInput!, { target: { files: [file] } });
     expect(await screen.findByText('UPDATE')).toBeInTheDocument();
+    confirmCCTVStandard();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Import' }));
 
     expect(updatedData?.cctvDetails[0]).toMatchObject({
@@ -726,6 +737,7 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('textbox', { name: 'Max Footage Size Per Camera Per Hr (MB)' }))
       .toHaveAttribute('readonly');
     fireEvent.change(screen.getByRole('spinbutton', { name: 'No. of Nodes' }), { target: { value: '3' } });
+    confirmCCTVStandard();
     fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
     expect(screen.getByText('Resubmission remarks are required for sent-back CCTV Details.')).toBeInTheDocument();
 
@@ -774,6 +786,7 @@ describe('HddPendriveRequirementPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByRole('spinbutton', { name: 'No. of Nodes' }), { target: { value: '3' } });
+    confirmCCTVStandard();
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 2 Hrs of Recording' }), { target: { value: '1' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 2 Footage Size (GB)' }), { target: { value: '0.08203125' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 3 Hrs of Recording' }), { target: { value: '1' } });
@@ -815,11 +828,15 @@ describe('HddPendriveRequirementPage', () => {
       });
     });
 
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send for Approval' })).toBeDisabled());
+    expect(screen.getByRole('link', { name: 'Standard' })).toHaveAttribute('target', '_blank');
+    confirmCCTVStandard();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send for Approval' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Send for Approval' }));
 
     expect(updatedData?.cctvDetails[0]).toMatchObject({
       approvalStatus: 'pending',
+      configuredAsPerStandard: true,
       footageSizeGb: 0.24609375,
       recordings: [
         { recordingHours: 1, footageSizeGb: 0.08203125, screenshot: { name: '1.jpg' } },
@@ -827,6 +844,16 @@ describe('HddPendriveRequirementPage', () => {
         { recordingHours: 1, footageSizeGb: 0.24609375, screenshot: { name: '3.jpg' } },
       ],
     });
+  });
+
+  it('shows the configuration standard parameters in a standalone page', () => {
+    renderPage('/camera-configuration-standard');
+
+    expect(screen.getByRole('heading', { name: 'CCTV Configuration Standard' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Main Stream (Recording)' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Sub Stream (iCamera Live Streaming)' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Resolution 1280 × 720 \(720P\) 640 × 360 \(360P\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /H\.265\+ ON —/ })).toBeInTheDocument();
   });
 
   it('lets only Super Admin and Sub Admin view TC Center Details', () => {

@@ -81,6 +81,7 @@ export interface TCCenterCCTVDetail {
   nodes: number;
   cctvSetupType: string;
   cameraCount: number;
+  configuredAsPerStandard?: boolean;
   recordings?: TCCenterCCTVRecordingEntry[];
   recordingHours?: number;
   footageSizeGb: number;
