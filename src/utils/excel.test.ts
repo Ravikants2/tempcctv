@@ -289,7 +289,7 @@ describe('TC Center CCTV Excel tools', () => {
       'Zone': 'North 1',
       'TC Code': '37512',
       'No. of Nodes': 2,
-      'CCTV Setup Type': 'Venue',
+      'CCTV Setup Type': 'Center set up',
       '# Camera Count': 24,
       'Screenshot 1 - Hrs of Recording': 2,
       'Screenshot 1 - Footage Size (GB)': 1,

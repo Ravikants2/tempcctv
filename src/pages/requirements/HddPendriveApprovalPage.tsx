@@ -26,6 +26,7 @@ import type {
   TCCenterCCTVDetail,
   TCCenterCCTVExcelRow,
   TCCenterCCTVRecordingEntry,
+  TCCenterCCTVScreenshot,
 } from '../../types';
 
 const PAGE_SIZE = 10;
@@ -72,6 +73,8 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
   const [approvalRecordings, setApprovalRecordings] = useState<RecordingEntryDraft[]>([]);
   const [approvalError, setApprovalError] = useState('');
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [cctvScreenshotViewer, setCctvScreenshotViewer] = useState<{ screenshot: TCCenterCCTVScreenshot; title: string } | null>(null);
+  const [cctvScreenshotZoom, setCctvScreenshotZoom] = useState(1);
   const [sort, setSort] = useState<{ key: ApprovalSortKey; direction: 'asc' | 'desc' }>({
     key: 'submittedAt',
     direction: 'desc',
@@ -474,12 +477,17 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
                   <div className="flex gap-1">
                     {getCCTVRecordingEntries(detail).map((entry, index) => entry.screenshot && (
                       <a
+                        type="button"
                         key={`${entry.screenshot.name}-${index}`}
-                        href={entry.screenshot.dataUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
                         aria-label={`Open screenshot ${index + 1} in a new window`}
                         title={`Open ${entry.screenshot.name} in a new window`}
+                        href={entry.screenshot.dataUrl}
+                        target="_blank"
+                        onClick={event => {
+                          event.preventDefault();
+                          setCctvScreenshotZoom(1);
+                          setCctvScreenshotViewer({ screenshot: entry.screenshot!, title: `${detail.tcCode} · Screenshot ${index + 1}` });
+                        }}
                       >
                         <img
                           src={entry.screenshot.dataUrl}
@@ -547,11 +555,14 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
                     <h2 className="font-medium text-slate-800">Screenshot {index + 1}</h2>
                     {entry.screenshot && (
                       <a
-                        href={entry.screenshot.dataUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
                         aria-label={`Open screenshot ${index + 1} in a new window`}
                         className="block"
+                        href={entry.screenshot.dataUrl}
+                        onClick={event => {
+                          event.preventDefault();
+                          setCctvScreenshotZoom(1);
+                          setCctvScreenshotViewer({ screenshot: entry.screenshot!, title: `${approvalDetail.tcCode} · Screenshot ${index + 1}` });
+                        }}
                       >
                         <img
                           src={entry.screenshot.dataUrl}
@@ -600,6 +611,37 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
               <Button variant="primary" onClick={approveReviewedSubmission}>
                 {isSurveillanceStage ? 'Finalize approval' : 'Approve for Surveillance Team'}
               </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(cctvScreenshotViewer)}
+        onClose={() => setCctvScreenshotViewer(null)}
+        title={cctvScreenshotViewer?.title || 'CCTV Screenshot'}
+        size="2xl"
+      >
+        {cctvScreenshotViewer && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-slate-700">
+                Exam: {cctvScreenshotViewer.screenshot.examName || 'Not provided'}
+                {' · '}Date: {cctvScreenshotViewer.screenshot.examDate || 'Not provided'}
+              </p>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setCctvScreenshotZoom(value => Math.max(0.5, value - 0.25))}>Zoom out</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => setCctvScreenshotZoom(value => Math.min(4, value + 0.25))}>Zoom in</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => setCctvScreenshotZoom(1)}>Reset</Button>
+              </div>
+            </div>
+            <div className="max-h-[70vh] overflow-auto rounded border border-slate-200 bg-slate-50">
+              <img
+                src={cctvScreenshotViewer.screenshot.dataUrl}
+                alt={cctvScreenshotViewer.title}
+                className="mx-auto h-auto max-w-none origin-top"
+                style={{ width: `${cctvScreenshotZoom * 100}%` }}
+              />
             </div>
           </div>
         )}

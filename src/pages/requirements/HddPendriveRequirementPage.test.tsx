@@ -302,11 +302,16 @@ describe('HddPendriveRequirementPage', () => {
       id: 'cctv-detail-approved',
       tcCode: 'TC-1001',
       nodes: 2,
-      cctvSetupType: 'Venue',
+      cctvSetupType: 'Center set up',
       cameraCount: 24,
       recordingHours: 1,
       footageSizeGb: 0.08203125,
       approvalStatus: 'approved',
+      recordings: [
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+      ],
       surveillanceReviewedAt: '2026-01-02T00:00:00.000Z',
       revision: 1,
       createdBy: 'admin',
@@ -389,7 +394,7 @@ describe('HddPendriveRequirementPage', () => {
       id: 'cctv-detail-1',
       tcCode: 'TC-1001',
       nodes: 2,
-      cctvSetupType: 'Venue',
+      cctvSetupType: 'Center set up',
       cameraCount: 24,
       recordingHours: 1,
       footageSizeGb: 0.08203125,
@@ -402,7 +407,7 @@ describe('HddPendriveRequirementPage', () => {
 
     expect(screen.getByRole('cell', { name: 'Old Center Name' })).toBeInTheDocument();
     expect(screen.queryByRole('cell', { name: 'Inactive Center' })).not.toBeInTheDocument();
-    expect(screen.getByRole('cell', { name: 'Venue' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Center set up' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: '4' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'No. of Nodes' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'CCTV Setup Type' })).toBeInTheDocument();
@@ -434,11 +439,16 @@ describe('HddPendriveRequirementPage', () => {
         id: 'cctv-detail-approved',
         tcCode: 'TC-1001',
         nodes: 2,
-        cctvSetupType: 'Venue',
+        cctvSetupType: 'Center set up',
         cameraCount: 24,
         recordingHours: 1,
         footageSizeGb: 0.08203125,
         approvalStatus: 'approved',
+        recordings: [
+          { recordingHours: 1, footageSizeGb: 0.08203125 },
+          { recordingHours: 1, footageSizeGb: 0.08203125 },
+          { recordingHours: 1, footageSizeGb: 0.08203125 },
+        ],
         revision: 1,
         createdBy: 'admin',
         createdAt: '2026-01-01',
@@ -636,7 +646,7 @@ describe('HddPendriveRequirementPage', () => {
     expect(updatedData?.cctvDetails).toMatchObject([{
       tcCode: 'TC-1001',
       nodes: 2,
-      cctvSetupType: 'Venue',
+      cctvSetupType: 'Center set up',
       cameraCount: 24,
       configuredAsPerStandard: true,
       recordings: [
@@ -726,6 +736,11 @@ describe('HddPendriveRequirementPage', () => {
       footageSizeGb: 0.08203125,
       approvalStatus: 'returned',
       approvalRemarks: 'Correct the camera count',
+      recordings: [
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+      ],
       revision: 1,
       createdBy: 'admin',
       createdAt: '2026-01-01',
@@ -779,6 +794,11 @@ describe('HddPendriveRequirementPage', () => {
       recordingHours: 1,
       footageSizeGb: 0.08203125,
       approvalStatus: 'approved',
+      recordings: [
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+      ],
       revision: 1,
       createdBy: 'admin',
       createdAt: '2026-01-01',
@@ -815,9 +835,9 @@ describe('HddPendriveRequirementPage', () => {
     const { container } = renderPage('/hdd-pendrive-requirement/cctv-details');
     fireEvent.click(screen.getByRole('button', { name: 'Add Details' }));
     fireEvent.change(screen.getByRole('spinbutton', { name: 'No. of Nodes' }), { target: { value: '2' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'CCTV Setup Type' }), { target: { value: 'Venue' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'CCTV Setup Type' }), { target: { value: 'Center set up' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: '# Camera Count' }), { target: { value: '24' } });
-    ['1', '2', '3'].forEach((number, index) => {
+    ['1', '2', '3'].forEach(async (number, index) => {
       fireEvent.change(screen.getByRole('spinbutton', { name: `Screenshot ${number} Hrs of Recording` }), {
         target: { value: '1' },
       });
@@ -827,6 +847,13 @@ describe('HddPendriveRequirementPage', () => {
       const screenshotInput = container.querySelector<HTMLInputElement>(`input[aria-label="Upload screenshot ${number}"]`);
       fireEvent.change(screenshotInput!, {
         target: { files: [new File([number], `${number}.jpg`, { type: 'image/jpeg' })] },
+      });
+      await waitFor(() => expect(screen.getByRole('textbox', { name: `Screenshot ${number} Exam Name` })).toBeInTheDocument());
+      fireEvent.change(screen.getByRole('textbox', { name: `Screenshot ${number} Exam Name` }), {
+        target: { value: `Exam ${number}` },
+      });
+      fireEvent.change(screen.getByLabelText(`Screenshot ${number} Exam Date`), {
+        target: { value: '2026-12-04' },
       });
     });
 
@@ -998,7 +1025,7 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeDisabled();
   });
 
-  it('rejects CCTV Setup Type values outside Venue and Vendor in Excel imports', async () => {
+  it('rejects unsupported CCTV Setup Type values in Excel imports', async () => {
     vi.mocked(parseTCCenterCCTVFile).mockResolvedValue([{
       zone: 'North 1',
       state: 'Delhi',
@@ -1022,7 +1049,7 @@ describe('HddPendriveRequirementPage', () => {
 
     fireEvent.change(fileInput!, { target: { files: [file] } });
 
-    expect(await screen.findByText('CCTV Setup Type must be Venue or Vendor')).toBeInTheDocument();
+    expect(await screen.findByText('CCTV Setup Type must be Center set up or Temp. Set up')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeDisabled();
   });
 });

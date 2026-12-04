@@ -110,6 +110,8 @@ export interface TCCenterCCTVScreenshot {
   name: string;
   mimeType: string;
   dataUrl: string;
+  examName?: string;
+  examDate?: string;
 }
 
 export interface TCCenterCCTVExcelRow {

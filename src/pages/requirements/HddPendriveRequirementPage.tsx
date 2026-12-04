@@ -209,6 +209,8 @@ export default function HddPendriveRequirementPage() {
   const [cctvEditor, setCctvEditor] = useState<CCTVEditorDraft | null>(null);
   const [cctvEditorError, setCctvEditorError] = useState('');
   const [isProcessingScreenshots, setIsProcessingScreenshots] = useState(false);
+  const [cctvScreenshotViewer, setCctvScreenshotViewer] = useState<{ screenshot: TCCenterCCTVScreenshot; title: string } | null>(null);
+  const [cctvScreenshotZoom, setCctvScreenshotZoom] = useState(1);
   const [historyCenterCode, setHistoryCenterCode] = useState('');
   const [page, setPage] = useState(1);
   const activeTab = hddPendriveTabs.find(tab => pathname.endsWith(`/${tab.slug}`));
@@ -363,7 +365,7 @@ export default function HddPendriveRequirementPage() {
       tcType: canonicalizeOption(center.tcType, TC_TYPE_OPTIONS) || 'Data',
       tcName: center.tcName,
       nodes: detail?.nodes ?? '',
-      cctvSetupType: detail?.cctvSetupType ?? '',
+      cctvSetupType: canonicalizeOption(detail?.cctvSetupType ?? '', CCTV_SETUP_TYPE_OPTIONS) || '',
       cameraCount: detail?.cameraCount ?? '',
       footageSizeGb: summary?.footageSizeGb ?? '',
       footageSizePerCameraPerHourMb: summary?.footageSizePerCameraPerHourMb ?? '',
@@ -393,7 +395,7 @@ export default function HddPendriveRequirementPage() {
       tcType: center.tcType,
       tcName: center.tcName,
       nodes: detail.nodes,
-      cctvSetupType: detail.cctvSetupType,
+      cctvSetupType: canonicalizeOption(detail.cctvSetupType, CCTV_SETUP_TYPE_OPTIONS) || detail.cctvSetupType,
       cameraCount: detail.cameraCount,
       footageSizeGb: summary?.footageSizeGb ?? '',
       footageSizePerCameraPerHourMb: summary?.footageSizePerCameraPerHourMb ?? '',
@@ -792,7 +794,9 @@ export default function HddPendriveRequirementPage() {
       recordings: recordings.map(entry => ({
         recordingHours: entry.recordingHours === undefined ? '' : String(entry.recordingHours),
         footageSizeGb: entry.footageSizeGb === undefined ? '' : String(entry.footageSizeGb),
-        screenshot: detail?.approvalStatus === 'draft' ? entry.screenshot : undefined,
+        screenshot: detail && ['draft', 'returned', 'surveillance_pending', 'pending'].includes(detail.approvalStatus)
+          ? entry.screenshot
+          : undefined,
       })),
       resubmissionRemarks: detail?.approvalStatus === 'draft' ? detail.submissionRemarks || '' : '',
     });
@@ -884,6 +888,23 @@ export default function HddPendriveRequirementPage() {
       setCctvEditorError('Could not calculate the maximum footage requirement. Check the three screenshot entries.');
       return;
     }
+    const existingEntries = existing ? getCCTVRecordingEntries(existing) : [];
+    const cameraCountChanged = !existing || cameraCount !== existing.cameraCount;
+    const recordingHoursChanged = !existing || recordings.some((entry, index) =>
+      entry.recordingHours !== existingEntries[index]?.recordingHours
+    );
+    const footageSizeChanged = !existing || recordings.some((entry, index) =>
+      entry.footageSizeGb !== existingEntries[index]?.footageSizeGb
+    );
+    const screenshotsRequired = cameraCountChanged || recordingHoursChanged || footageSizeChanged;
+    if (screenshotsRequired && recordings.some(entry =>
+      !entry.screenshot ||
+      !entry.screenshot.examName?.trim() ||
+      !entry.screenshot.examDate?.trim()
+    )) {
+      setCctvEditorError('When camera count, recording hours, or footage size changes, attach all three screenshots and enter Exam name and Exam date for each.');
+      return;
+    }
     const now = new Date().toISOString();
     const revision: TCCenterCCTVDetail = {
       id: uuidv4(),
@@ -896,7 +917,9 @@ export default function HddPendriveRequirementPage() {
       footageSizeGb: summary.footageSizeGb,
       revision: (existing?.revision || 1) + 1,
       previousRevisionId: existing?.id,
-      approvalStatus: recordings.every(entry => Boolean(entry.screenshot)) ? 'pending' : 'draft',
+      approvalStatus: !existing || screenshotsRequired
+        ? (recordings.every(entry => Boolean(entry.screenshot)) ? 'pending' : 'draft')
+        : 'draft',
       approvalRemarks: '',
       submissionRemarks: remarks,
       createdBy: currentUser.id,
@@ -1535,7 +1558,7 @@ export default function HddPendriveRequirementPage() {
               value={cctvEditor.cctvSetupType}
               onChange={event => setCctvEditor(previous => previous ? { ...previous, cctvSetupType: event.target.value } : previous)}
               options={CCTV_SETUP_TYPE_OPTIONS.map(option => ({ value: option, label: option }))}
-              placeholder="Select Venue or Vendor"
+              placeholder="Select Center set up or Temp. Set up"
               required
             />
             <Input label="# Camera Count" type="number" min="0" step="1" value={cctvEditor.cameraCount}
@@ -1620,12 +1643,61 @@ export default function HddPendriveRequirementPage() {
                       />
                       {entry.screenshot ? (
                         <div className="space-y-2">
-                          <img
-                            src={entry.screenshot.dataUrl}
-                            alt={`${cctvEditor.centerCode} screenshot ${screenshotNumber}`}
-                            className="h-24 w-full rounded object-contain"
-                          />
+                          <button
+                            type="button"
+                            className="block w-full"
+                            onClick={() => {
+                              setCctvScreenshotZoom(1);
+                              setCctvScreenshotViewer({
+                                screenshot: entry.screenshot!,
+                                title: `${cctvEditor.centerCode} · Screenshot ${screenshotNumber}`,
+                              });
+                            }}
+                          >
+                            <img
+                              src={entry.screenshot.dataUrl}
+                              alt={`${cctvEditor.centerCode} screenshot ${screenshotNumber}`}
+                              className="h-24 w-full rounded object-contain"
+                            />
+                          </button>
                           <p className="truncate text-xs text-slate-600">{entry.screenshot.name}</p>
+                          <Input
+                            label={`Screenshot ${screenshotNumber} Exam Name`}
+                            value={entry.screenshot.examName || ''}
+                            onChange={event => setCctvEditor(previous => previous
+                              ? {
+                                  ...previous,
+                                  recordings: previous.recordings.map((recording, recordingIndex) =>
+                                    recordingIndex === index && recording.screenshot
+                                      ? {
+                                          ...recording,
+                                          screenshot: { ...recording.screenshot, examName: event.target.value },
+                                        }
+                                      : recording
+                                  ),
+                                }
+                              : previous)}
+                            required
+                          />
+                          <Input
+                            label={`Screenshot ${screenshotNumber} Exam Date`}
+                            type="date"
+                            value={entry.screenshot.examDate || ''}
+                            onChange={event => setCctvEditor(previous => previous
+                              ? {
+                                  ...previous,
+                                  recordings: previous.recordings.map((recording, recordingIndex) =>
+                                    recordingIndex === index && recording.screenshot
+                                      ? {
+                                          ...recording,
+                                          screenshot: { ...recording.screenshot, examDate: event.target.value },
+                                        }
+                                      : recording
+                                  ),
+                                }
+                              : previous)}
+                            required
+                          />
                           <div className="flex gap-2">
                             <Button
                               type="button"
@@ -1683,6 +1755,41 @@ export default function HddPendriveRequirementPage() {
       </Modal>
 
       <Modal
+        open={Boolean(cctvScreenshotViewer)}
+        onClose={() => setCctvScreenshotViewer(null)}
+        title={cctvScreenshotViewer?.title || 'CCTV Screenshot'}
+        size="2xl"
+      >
+        {cctvScreenshotViewer && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-slate-700">
+                {cctvScreenshotViewer.screenshot.examName
+                  ? `Exam: ${cctvScreenshotViewer.screenshot.examName}`
+                  : 'Exam name not provided'}
+                {cctvScreenshotViewer.screenshot.examDate
+                  ? ` · Date: ${cctvScreenshotViewer.screenshot.examDate}`
+                  : ' · Date not provided'}
+              </p>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setCctvScreenshotZoom(value => Math.max(0.5, value - 0.25))}>Zoom out</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => setCctvScreenshotZoom(value => Math.min(4, value + 0.25))}>Zoom in</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => setCctvScreenshotZoom(1)}>Reset</Button>
+              </div>
+            </div>
+            <div className="max-h-[70vh] overflow-auto rounded border border-slate-200 bg-slate-50">
+              <img
+                src={cctvScreenshotViewer.screenshot.dataUrl}
+                alt={cctvScreenshotViewer.title}
+                className="mx-auto h-auto max-w-none origin-top"
+                style={{ width: `${cctvScreenshotZoom * 100}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
         open={Boolean(historyCenterCode)}
         onClose={() => setHistoryCenterCode('')}
         title={`CCTV Details history · ${historyCenterCode}`}
@@ -1718,12 +1825,24 @@ export default function HddPendriveRequirementPage() {
                       ) ?? '—'
                       : '—'} MB per camera per hour</p>
                     {entry.screenshot && (
-                      <img
-                        src={entry.screenshot.dataUrl}
-                        alt={`${detail.tcCode} screenshot ${index + 1}`}
-                        title={entry.screenshot.name}
-                        className="mt-2 h-20 w-full rounded border border-slate-200 object-contain"
-                      />
+                      <button
+                        type="button"
+                        className="mt-2 block w-full"
+                        onClick={() => {
+                          setCctvScreenshotZoom(1);
+                          setCctvScreenshotViewer({
+                            screenshot: entry.screenshot!,
+                            title: `${detail.tcCode} · Screenshot ${index + 1}`,
+                          });
+                        }}
+                      >
+                        <img
+                          src={entry.screenshot.dataUrl}
+                          alt={`${detail.tcCode} screenshot ${index + 1}`}
+                          title={`${entry.screenshot.name}${entry.screenshot.examName ? ` · ${entry.screenshot.examName}` : ''}${entry.screenshot.examDate ? ` · ${entry.screenshot.examDate}` : ''}`}
+                          className="h-20 w-full rounded border border-slate-200 object-contain"
+                        />
+                      </button>
                     )}
                   </div>
                 ))}
