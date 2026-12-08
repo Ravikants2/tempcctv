@@ -423,7 +423,7 @@ describe('filtered operational Excel exports', () => {
     expect(worksheetXml).toContain('sqref="K2"');
   });
 
-  it('prefills all exam dates and candidate counts from existing records', () => {
+  it('prefills dates and provides one merged cost entry per TC code', async () => {
     const requirement = {
       ...makeRequirement(7),
       examDate: '2026-01-01',
@@ -439,6 +439,8 @@ describe('filtered operational Excel exports', () => {
     );
     const workbook = XLSX.read(template, { type: 'array' });
     const rows = XLSX.utils.sheet_to_json<Record<string, string | number>>(workbook.Sheets.Template);
+    const worksheet = workbook.Sheets.Template;
+    const costMerges = worksheet['!merges'] || [];
 
     expect(rows).toHaveLength(2);
     expect(rows.map(row => row['Scheduled Candidates'])).toEqual([250, 275]);
@@ -448,6 +450,18 @@ describe('filtered operational Excel exports', () => {
     ))).toEqual(['2026-12-11', '2026-12-12']);
     expect(rows.every(row => row['Client Name'] === requirement.clientName &&
       row['Exam Name'] === requirement.examName && row['TC Code'] === requirement.tcCode)).toBe(true);
+    expect(costMerges).toEqual(expect.arrayContaining([
+      { s: { r: 1, c: 20 }, e: { r: 2, c: 20 } },
+      { s: { r: 1, c: 21 }, e: { r: 2, c: 21 } },
+    ]));
+
+    worksheet.U2 = { t: 'n', v: 1200 };
+    const output = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
+    const file = new File([new Uint8Array(output)], 'merged-cost-template.xlsx');
+    const parsed = await parseBulkInstallationFile(file);
+
+    expect(parsed.map(row => row.localVendorCostProvided)).toEqual([true, false]);
+    expect(parsed.map(row => row.localVendorCost)).toEqual([1200, 0]);
   });
 
   it('removes duplicate schedule rows and limits storage fields to two dropdown slots', () => {

@@ -208,6 +208,21 @@ export function createInstallationTemplate(
     ]);
   });
   const templateSheet = XLSX.utils.aoa_to_sheet([bulkInstallationHeaders, ...templateRows]);
+  const costColumns = ['Local Vendor Cost', 'Minimum Cost']
+    .map(header => bulkInstallationHeaders.indexOf(header));
+  const costMerges: Array<{ s: { r: number; c: number }; e: { r: number; c: number } }> = [];
+  let firstDataRow = 1;
+  requirementGroups.forEach(group => {
+    const rowCount = getRequirementDates(group).length;
+    if (rowCount > 1) {
+      costColumns.forEach(column => costMerges.push({
+        s: { r: firstDataRow, c: column },
+        e: { r: firstDataRow + rowCount - 1, c: column },
+      }));
+    }
+    firstDataRow += rowCount;
+  });
+  templateSheet['!merges'] = costMerges;
   const dateColumn = excelColumn(bulkInstallationHeaders.indexOf('Exam Date') + 1);
   templateRows.forEach((row, index) => {
     const dateCell = templateSheet[`${dateColumn}${index + 2}`];
