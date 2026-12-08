@@ -21,6 +21,12 @@ describe('BulkUploadPage', () => {
       requirements: [{
         id: 'requirement-1', zone: 'East 1', state: 'State', city: 'City',
         tcCode: 'TC-100', tcName: 'Test Venue', clientName: 'Client', examName: 'Exam',
+        examDate: '2026-02-01', scheduledCandidates: 200,
+        createdBy: 'user-1', createdAt: '2026-01-01', updatedAt: '2026-01-01',
+      }, {
+        id: 'requirement-3', zone: 'East 1', state: 'State', city: 'City',
+        tcCode: 'TC-100', tcName: 'Test Venue', clientName: 'Client', examName: 'Exam',
+        examDate: '2026-02-02', scheduledCandidates: 300,
         createdBy: 'user-1', createdAt: '2026-01-01', updatedAt: '2026-01-01',
       }, {
         id: 'requirement-2', zone: 'East 1', state: 'State', city: 'City',
@@ -62,13 +68,16 @@ describe('BulkUploadPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Template (1)' }));
 
     expect(downloadTemplate).toHaveBeenCalledWith(
-      [expect.objectContaining({ id: 'requirement-1' })],
+      [
+        expect.objectContaining({ id: 'requirement-1' }),
+        expect.objectContaining({ id: 'requirement-3' }),
+      ],
       expect.any(Array),
       expect.any(Array)
     );
   });
 
-  it('accepts one total cost for multiple TC schedule rows and calculates per-candidate cost', async () => {
+  it('expands one TC template row into its date schedule and calculates per-candidate cost', async () => {
     const makeRow = (
       examDate: string,
       scheduledCandidates: number,
@@ -104,8 +113,7 @@ describe('BulkUploadPage', () => {
       _rowIndex: rowIndex,
     });
     vi.spyOn(excel, 'parseBulkInstallationFile').mockResolvedValue([
-      makeRow('2026-02-01', 200, 0, false, 2),
-      makeRow('2026-02-02', 300, 1200, true, 3),
+      makeRow('2026-02-01, 2026-02-02', 500, 1200, true, 2),
     ]);
     const file = new File(['bulk upload'], 'bulk-installation.xlsx');
 

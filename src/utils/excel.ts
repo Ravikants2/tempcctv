@@ -24,8 +24,6 @@ import { STORAGE_SIZE_OPTIONS, STORAGE_QUANTITIES } from './storageOptions';
 
 const STORAGE_TEMPLATE_SLOTS = 2;
 const LEGACY_STORAGE_SLOT_LIMIT = 5;
-const EXCEL_DATE_EPOCH = Date.UTC(1899, 11, 30);
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const storageSlotHeaders = (slot: number) => [
   `Storage ${slot} Type`,
@@ -35,7 +33,7 @@ const storageSlotHeaders = (slot: number) => [
 
 const bulkInstallationHeaders = [
   'Client Name', 'Exam Name', 'Zone', 'State', 'City', 'TC Code', 'TC Name',
-  'Exam Date', 'Scheduled Candidates',
+  'Exam Dates', 'Scheduled Candidates',
   'Installation Type', 'Vendor Name', 'Camera Count',
   'Proxy System Provided', 'Internet Provided',
   ...Array.from({ length: STORAGE_TEMPLATE_SLOTS }, (_, index) => storageSlotHeaders(index + 1)).flat(),
@@ -102,13 +100,6 @@ function createWorkbookWithListValidations(
   }
   archive[worksheetPath] = strToU8(worksheetXml.replace(insertionPoint, `${validationXml}${insertionPoint}`));
   return zipSync(archive);
-}
-
-function examDateSerial(value?: string): number | '' {
-  const normalized = value ? normalizeExamDate(value) : null;
-  if (!normalized) return '';
-  const [year, month, day] = normalized.split('-').map(Number);
-  return (Date.UTC(year, month - 1, day) - EXCEL_DATE_EPOCH) / MS_PER_DAY;
 }
 
 function downloadWorkbookBytes(bytes: Uint8Array, filename: string): void {
@@ -191,10 +182,16 @@ export function createInstallationTemplate(
           : '',
       }));
   };
-  const templateRows = requirementGroups.flatMap(group => {
+  const templateRows = requirementGroups.map(group => {
     const requirement = group[0];
     const dates = getRequirementDates(group);
-    return dates.map(date => [
+    const examDates = dates
+      .map(date => normalizeExamDate(date.examDate) || date.examDate)
+      .filter(Boolean);
+    const scheduledCandidates = dates.some(date => date.scheduledCandidates !== '')
+      ? dates.reduce((total, date) => total + Number(date.scheduledCandidates || 0), 0)
+      : '';
+    return [
       requirement.clientName,
       requirement.examName,
       requirement.zone,
@@ -202,32 +199,12 @@ export function createInstallationTemplate(
       requirement.city,
       trimTCCode(requirement.tcCode),
       requirement.tcName,
-      examDateSerial(date.examDate),
-      date.scheduledCandidates,
+      examDates.join(', '),
+      scheduledCandidates,
       ...Array(bulkInstallationHeaders.length - 9).fill(''),
-    ]);
+    ];
   });
   const templateSheet = XLSX.utils.aoa_to_sheet([bulkInstallationHeaders, ...templateRows]);
-  const costColumns = ['Local Vendor Cost', 'Minimum Cost']
-    .map(header => bulkInstallationHeaders.indexOf(header));
-  const costMerges: Array<{ s: { r: number; c: number }; e: { r: number; c: number } }> = [];
-  let firstDataRow = 1;
-  requirementGroups.forEach(group => {
-    const rowCount = getRequirementDates(group).length;
-    if (rowCount > 1) {
-      costColumns.forEach(column => costMerges.push({
-        s: { r: firstDataRow, c: column },
-        e: { r: firstDataRow + rowCount - 1, c: column },
-      }));
-    }
-    firstDataRow += rowCount;
-  });
-  templateSheet['!merges'] = costMerges;
-  const dateColumn = excelColumn(bulkInstallationHeaders.indexOf('Exam Date') + 1);
-  templateRows.forEach((row, index) => {
-    const dateCell = templateSheet[`${dateColumn}${index + 2}`];
-    if (dateCell && row[7] !== '') dateCell.z = 'yyyy-mm-dd';
-  });
   const listSheet = XLSX.utils.aoa_to_sheet(listRows);
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, templateSheet, 'Template');
@@ -258,7 +235,6 @@ export function createInstallationTemplate(
   const validations = [
     `<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorStyle="stop" sqref="${excelColumn(columnIndex('Installation Type'))}2:${excelColumn(columnIndex('Installation Type'))}${validationEndRow}"><formula1>InstallationTypes</formula1></dataValidation>`,
     `<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorStyle="stop" sqref="${excelColumn(columnIndex('Proxy System Provided'))}2:${excelColumn(columnIndex('Internet Provided'))}${validationEndRow}"><formula1>YesNoOptions</formula1></dataValidation>`,
-    `<dataValidation type="date" operator="between" allowBlank="1" showErrorMessage="1" errorStyle="stop" sqref="${excelColumn(columnIndex('Exam Date'))}2:${excelColumn(columnIndex('Exam Date'))}${validationEndRow}"><formula1>1</formula1><formula2>2958465</formula2></dataValidation>`,
   ];
   const storageStartColumn = columnIndex('Internet Provided') + 1;
   for (let slot = 0; slot < STORAGE_TEMPLATE_SLOTS; slot += 1) {
@@ -274,13 +250,12 @@ export function createInstallationTemplate(
   requirementGroups.forEach(group => {
     const requirement = group[0];
     const rangeName = vendorRangeNames.get(requirement.zone);
-    const rowCount = getRequirementDates(group).length;
     if (rangeName) {
       const rows = vendorValidationRows.get(rangeName) || [];
-      for (let rowOffset = 0; rowOffset < rowCount; rowOffset += 1) rows.push(templateRow + rowOffset);
+      rows.push(templateRow);
       vendorValidationRows.set(rangeName, rows);
     }
-    templateRow += rowCount;
+    templateRow += 1;
   });
   vendorValidationRows.forEach((rows, rangeName) => {
     const vendorColumn = excelColumn(columnIndex('Vendor Name'));
@@ -691,7 +666,7 @@ export function parseBulkInstallationFile(file: File): Promise<BulkInstallationR
               return { type, quantity, size, unit };
             }).filter(item => item.type || item.quantity || item.size || item.unit);
             const legacyStorageProvided = String(r['Storage Provided'] ?? '').trim().toLowerCase() === 'yes';
-            const date = String(r['Exam Date'] ?? '').trim();
+            const date = String(r['Exam Dates'] ?? r['Exam Date'] ?? '').trim();
             const scheduledCandidates = String(r['Scheduled Candidates'] ?? '').trim();
             const localVendorCost = String(r['Local Vendor Cost'] ?? '').trim();
             const minimumCost = String(r['Minimum Cost'] ?? '').trim();

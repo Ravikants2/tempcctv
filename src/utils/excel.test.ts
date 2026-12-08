@@ -423,7 +423,7 @@ describe('filtered operational Excel exports', () => {
     expect(worksheetXml).toContain('sqref="K2"');
   });
 
-  it('prefills dates and provides one merged cost entry per TC code', async () => {
+  it('creates one row per TC with a summarized schedule and one cost entry', async () => {
     const requirement = {
       ...makeRequirement(7),
       examDate: '2026-01-01',
@@ -440,28 +440,29 @@ describe('filtered operational Excel exports', () => {
     const workbook = XLSX.read(template, { type: 'array' });
     const rows = XLSX.utils.sheet_to_json<Record<string, string | number>>(workbook.Sheets.Template);
     const worksheet = workbook.Sheets.Template;
-    const costMerges = worksheet['!merges'] || [];
 
-    expect(rows).toHaveLength(2);
-    expect(rows.map(row => row['Scheduled Candidates'])).toEqual([250, 275]);
-    expect(rows.map(row => XLSX.SSF.format(
-      'yyyy-mm-dd',
-      workbook.Sheets.Template[`H${rows.indexOf(row) + 2}`].v
-    ))).toEqual(['2026-12-11', '2026-12-12']);
-    expect(rows.every(row => row['Client Name'] === requirement.clientName &&
-      row['Exam Name'] === requirement.examName && row['TC Code'] === requirement.tcCode)).toBe(true);
-    expect(costMerges).toEqual(expect.arrayContaining([
-      { s: { r: 1, c: 20 }, e: { r: 2, c: 20 } },
-      { s: { r: 1, c: 21 }, e: { r: 2, c: 21 } },
-    ]));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      'Client Name': requirement.clientName,
+      'Exam Name': requirement.examName,
+      'TC Code': requirement.tcCode,
+      'Exam Dates': '2026-12-11, 2026-12-12',
+      'Scheduled Candidates': 525,
+    });
+    expect(worksheet['!merges']).toBeUndefined();
 
     worksheet.U2 = { t: 'n', v: 1200 };
     const output = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
-    const file = new File([new Uint8Array(output)], 'merged-cost-template.xlsx');
+    const file = new File([new Uint8Array(output)], 'compact-cost-template.xlsx');
     const parsed = await parseBulkInstallationFile(file);
 
-    expect(parsed.map(row => row.localVendorCostProvided)).toEqual([true, false]);
-    expect(parsed.map(row => row.localVendorCost)).toEqual([1200, 0]);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]).toMatchObject({
+      examDate: '2026-12-11, 2026-12-12',
+      scheduledCandidates: 525,
+      localVendorCost: 1200,
+      localVendorCostProvided: true,
+    });
   });
 
   it('removes duplicate schedule rows and limits storage fields to two dropdown slots', () => {
@@ -489,7 +490,7 @@ describe('filtered operational Excel exports', () => {
 
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
-      'Exam Date': expect.any(Number),
+      'Exam Dates': '2026-12-10',
       'Scheduled Candidates': 240,
     });
     expect(headers).toContain('Storage 2 Type');

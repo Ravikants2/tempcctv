@@ -13,6 +13,7 @@ import type { InstallationRecord, QuoteRevision } from '../../types';
 import { Download, Upload, ArrowLeft } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { STORAGE_SIZE_OPTIONS } from '../../utils/storageOptions';
+import { getRequirementExamSchedule } from '../../utils/calculations';
 
 type RowStatus = 'NEW' | 'UPDATE' | 'ERROR';
 
@@ -44,6 +45,10 @@ export default function BulkUploadPage() {
     (!filterClient || requirement.clientName === filterClient) &&
     (!filterExam || requirement.examName === filterExam)
   );
+  const templateTCCount = new Set(templateRequirements.map(requirement =>
+    [requirement.clientName, requirement.examName, requirement.tcCode]
+      .map(value => value.trim().toLocaleLowerCase()).join('\u0000')
+  )).size;
   const scopedVendors = data.vendors.filter(vendor =>
     currentUser?.role !== 'zonal_user' || vendor.zone === currentUser.zone
   );
@@ -65,15 +70,15 @@ export default function BulkUploadPage() {
     try {
       const parsed = await parseBulkInstallationFile(file);
       const costsByTC = new Map<string, { cost?: number; error?: string }>();
-      const rowsByTC = new Map<string, BulkInstallationRow[]>();
+      const sourceRowsByTC = new Map<string, BulkInstallationRow[]>();
       parsed.forEach(row => {
         const key = [row.clientName, row.examName, row.tcCode]
           .map(value => value.trim().toLocaleLowerCase()).join('\u0000');
-        const group = rowsByTC.get(key) || [];
+        const group = sourceRowsByTC.get(key) || [];
         group.push(row);
-        rowsByTC.set(key, group);
+        sourceRowsByTC.set(key, group);
       });
-      rowsByTC.forEach((group, key) => {
+      sourceRowsByTC.forEach((group, key) => {
         const costs = group.filter(row => row.localVendorCostProvided).map(row => row.localVendorCost);
         const uniqueCosts = [...new Set(costs)];
         costsByTC.set(key, uniqueCosts.length === 1
@@ -82,7 +87,37 @@ export default function BulkUploadPage() {
               ? 'Enter the Local Vendor Cost once for this TC code'
               : 'Use one consistent Local Vendor Cost for this TC code' });
       });
-      const validated: ValidatedRow[] = parsed.map(sourceRow => {
+      const expandedRows = parsed.flatMap(sourceRow => {
+        const req = scopedRequirements.find(r =>
+          r.clientName === sourceRow.clientName &&
+          r.examName === sourceRow.examName &&
+          r.tcCode === sourceRow.tcCode
+        );
+        if (normalizeExamDate(sourceRow.examDate) || !req) return [sourceRow];
+
+        const schedule = getRequirementExamSchedule(
+          req.id,
+          data.requirements,
+          data.installations,
+          data.examDates
+        );
+        if (schedule.length === 0) return [sourceRow];
+        return schedule.map(date => ({
+          ...sourceRow,
+          examDate: date.examDate,
+          scheduledCandidates: date.scheduledCandidates,
+          scheduledCandidatesProvided: true,
+        }));
+      });
+      const rowsByTC = new Map<string, BulkInstallationRow[]>();
+      expandedRows.forEach(row => {
+        const key = [row.clientName, row.examName, row.tcCode]
+          .map(value => value.trim().toLocaleLowerCase()).join('\u0000');
+        const group = rowsByTC.get(key) || [];
+        group.push(row);
+        rowsByTC.set(key, group);
+      });
+      const validated: ValidatedRow[] = expandedRows.map(sourceRow => {
         const row = { ...sourceRow };
         const rowKey = [row.clientName, row.examName, row.tcCode]
           .map(value => value.trim().toLocaleLowerCase()).join('\u0000');
@@ -96,6 +131,16 @@ export default function BulkUploadPage() {
         const req = scopedRequirements.find(r =>
           r.clientName === row.clientName && r.examName === row.examName && r.tcCode === row.tcCode
         );
+        const relatedRequirementIds = new Set(scopedRequirements
+          .filter(requirement =>
+            requirement.clientName === row.clientName &&
+            requirement.examName === row.examName &&
+            requirement.tcCode === row.tcCode
+          )
+          .map(requirement => requirement.id));
+        const existing = req
+          ? data.installations.find(installation => relatedRequirementIds.has(installation.requirementId))
+          : undefined;
         if (!req) errors.push('Requirement not found');
         if (!normalizeExamDate(row.examDate)) errors.push('Invalid exam date');
         else row.examDate = normalizeExamDate(row.examDate)!;
@@ -134,7 +179,6 @@ export default function BulkUploadPage() {
           errors.push('Add at least one external storage entry or set Storage Provided to No');
         }
 
-        const existing = req ? data.installations.find(i => i.requirementId === req.id) : undefined;
         const candidatesByDate = new Map<string, number>();
         if (existing) {
           data.examDates
@@ -157,7 +201,7 @@ export default function BulkUploadPage() {
           ...row,
           status: errors.length > 0 ? 'ERROR' : existing ? 'UPDATE' : 'NEW',
           errors,
-          requirementId: req?.id,
+          requirementId: existing?.requirementId || req?.id,
           resolvedVendorId: vendor?.id,
           totalCandidates,
         };
@@ -326,7 +370,7 @@ export default function BulkUploadPage() {
         <div className="flex gap-2">
           <Button variant="outline" size="sm"
             onClick={() => downloadInstallationTemplate(templateRequirements, scopedVendors, templateExamDates)}>
-            <Download size={14} /> Template ({templateRequirements.length})
+            <Download size={14} /> Template ({templateTCCount})
           </Button>
           <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}><Upload size={14} /> Upload File</Button>
           <input ref={fileInputRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={handleFile} />
