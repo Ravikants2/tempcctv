@@ -11,7 +11,6 @@ import { ChevronDown, Download, Eye, Menu, Pencil } from 'lucide-react';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { CostValue } from '../../components/ui/CostValue';
 import { daysUntilExam, normalizeExamDate } from '../../utils/dates';
-import { getPreviousVenueQuote, getVenueCostHistory } from '../../utils/venueCosts';
 import { PostExamObservationHistory } from '../../components/observations/PostExamObservationHistory';
 import { groupPostExamObservationsByTcCode, tcCodeKey } from '../../utils/postExamObservations';
 
@@ -347,16 +346,7 @@ export default function RecordsPage() {
               const req = scopedRequirements.find(r => r.id === inst.requirementId);
               const vendor = data.vendors.find(v => v.id === inst.vendorId);
               const { examDays, totalCandidates } = getInstallationStats(inst, data.examDates);
-              const recordRevisions = data.quoteRevisions
-                .filter(revision => revision.installationRecordId === inst.id)
-                .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
-              const venueHistory = req
-                ? getVenueCostHistory(req, scopedInstallations, scopedRequirements, data.vendors, data.examDates, data.quoteRevisions)
-                : [];
-              const previousQuote = req
-                ? getPreviousVenueQuote(venueHistory, inst.id, recordRevisions[recordRevisions.length - 1]?.id)
-                : undefined;
-              const quoteIsHigher = Boolean(previousQuote && inst.localVendorCost > previousQuote.cost);
+              const perCandidateCost = totalCandidates > 0 ? inst.localVendorCost / totalCandidates : undefined;
               return (
                 <tr key={inst.id} className="border-t border-slate-100 transition-colors hover:bg-blue-50/40">
                   <td className="px-3 py-3 text-gray-500">{(currentPage - 1) * PAGE_SIZE + idx + 1}</td>
@@ -370,12 +360,11 @@ export default function RecordsPage() {
                   <td className="px-3 py-3">{vendor?.vendorName}</td>
                   <td className="px-3 py-3 text-right font-medium">
                     <CostValue amount={inst.localVendorCost} />
-                    {quoteIsHigher && previousQuote && (
-                      <div className="mt-1 text-left text-[10px] leading-snug text-amber-800" role="alert">
-                        Higher than previous quote (₹{previousQuote.cost.toLocaleString('en-IN')})
-                        {inst.remarks && <p className="mt-0.5">Reason: {inst.remarks}</p>}
-                      </div>
-                    )}
+                    <p className="mt-1 text-left text-[10px] font-normal text-slate-500">
+                      Per candidate: {perCandidateCost === undefined
+                        ? '—'
+                        : `₹${perCandidateCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    </p>
                   </td>
                   <td className="px-3 py-3">
                     {inst.approvalStatus === 'returned'
@@ -402,8 +391,7 @@ export default function RecordsPage() {
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex gap-1">
-                      {inst.approvalStatus !== 'approved' && can('edit_installation') &&
-                        ((currentUser?.role !== 'zonal_user' && currentUser?.role !== 'custom') || inst.approvalStatus === 'returned') && (
+                      {inst.approvalStatus === 'returned' && can('edit_installation') && (
                         <Button variant="ghost" size="sm" onClick={() => navigate(`/installation/edit/${inst.id}`)}>
                           <Pencil size={12} />
                         </Button>

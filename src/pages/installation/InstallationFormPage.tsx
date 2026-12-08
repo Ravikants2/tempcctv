@@ -123,7 +123,6 @@ export default function InstallationFormPage() {
     (quoteHistoryPage - 1) * QUOTE_HISTORY_PAGE_SIZE,
     quoteHistoryPage * QUOTE_HISTORY_PAGE_SIZE
   );
-  const previousCost = costHistory[0];
   const lowestCost = costHistory.reduce<VenueCostHistoryEntry | undefined>(
     (lowest, quote) => !lowest || quote.cost < lowest.cost ? quote : lowest,
     undefined
@@ -134,17 +133,9 @@ export default function InstallationFormPage() {
       quote.revisionId ? quote.revisionId === lowestCost.revisionId : quote.record.id === lowestCost.record.id
     ) ? [lowestCost] : []),
   ];
-  const costIncrease = previousCost && localVendorCost !== ''
-    ? Number(localVendorCost) - previousCost.cost
-    : 0;
-  const costIncreaseRequiresRemarks = Boolean(
-    previousCost && costIncrease > 0
-  );
   const canEditRecord = !existingRecord ||
     (
-      existingRecord.approvalStatus !== 'approved' &&
-      ((currentUser?.role !== 'zonal_user' && currentUser?.role !== 'custom') ||
-        existingRecord.approvalStatus === 'returned') &&
+      existingRecord.approvalStatus === 'returned' &&
       (currentUser?.role !== 'zonal_user' ||
         data.requirements.find(requirement => requirement.id === existingRecord.requirementId)?.zone === currentUser.zone)
     );
@@ -234,8 +225,8 @@ export default function InstallationFormPage() {
       setAlert({ type: 'error', msg: 'Select a TC code from the matching Requirements list before submitting.' });
       return;
     }
-    if (existingRecord?.approvalStatus === 'approved') {
-      setAlert({ type: 'error', msg: 'Approved quotations are locked and cannot be changed.' });
+    if (existingRecord && existingRecord.approvalStatus !== 'returned') {
+      setAlert({ type: 'error', msg: 'Submitted quotations cannot be changed unless they are sent back for revision.' });
       return;
     }
     if (!scopedRequirements.some(requirement => requirement.id === selectedReqId)) {
@@ -255,10 +246,6 @@ export default function InstallationFormPage() {
       return;
     }
     if (localVendorCost === '' || Number(localVendorCost) < 0) { setAlert({ type: 'error', msg: 'Local vendor cost is required.' }); return; }
-    if (costIncreaseRequiresRemarks && remarks.trim().length < 10) {
-      setAlert({ type: 'error', msg: 'A cost increase requires a meaningful reason of at least 10 characters.' });
-      return;
-    }
     if (existingRecord?.approvalStatus === 'returned' && !remarks.trim()) {
       setAlert({ type: 'error', msg: 'Remarks are mandatory when resubmitting a returned quote, including when there are no changes.' });
       return;
@@ -415,7 +402,9 @@ export default function InstallationFormPage() {
           <Alert type="error">
             {existingRecord?.approvalStatus === 'approved'
               ? 'This quotation has been approved and is locked. No user, including a Super Admin, can change it.'
-              : 'This record is outside your assigned zone or has not been sent back for changes.'}
+              : existingRecord?.approvalStatus === 'pending'
+                ? 'This quotation has been submitted for approval and cannot be changed unless it is sent back.'
+                : 'This record is outside your assigned zone or has not been sent back for changes.'}
           </Alert>
           <Button className="mt-3" variant="secondary" onClick={() => navigate('/records')}>Back to Records</Button>
         </div>
@@ -516,11 +505,7 @@ export default function InstallationFormPage() {
             <Input label="Camera Count" type="number" min={0} value={cameraCount}
               onChange={e => setCameraCount(Number(e.target.value))} />
             <Input label="Local Vendor Cost (₹, Excl. Tax)" type="number" min={0} step="0.01"
-              value={localVendorCost} onChange={e => {
-                const nextCost = e.target.value === '' ? '' : Number(e.target.value);
-                setLocalVendorCost(nextCost);
-                if (previousCost && nextCost !== '' && nextCost > previousCost.cost) setRemarks('');
-              }} required />
+              value={localVendorCost} onChange={e => setLocalVendorCost(e.target.value === '' ? '' : Number(e.target.value))} required />
             <Input label="Minimum Cost (₹, optional)" type="number" min={0} step="0.01"
               value={minimumCost} onChange={e => setMinimumCost(e.target.value === '' ? '' : Number(e.target.value))} />
             <div className="flex flex-col gap-1">
@@ -556,21 +541,6 @@ export default function InstallationFormPage() {
                 ))}
               </div>
             </div>
-          )}
-          {costIncreaseRequiresRemarks && previousCost && (
-            <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
-              Cost increased by ₹{costIncrease.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-              ({previousCost.cost > 0
-                ? `${(costIncrease / previousCost.cost * 100).toLocaleString('en-IN', { maximumFractionDigits: 1 })}%`
-                : 'no baseline'})
-              compared with the previous quote of ₹{previousCost.cost.toLocaleString('en-IN')}.
-              Enter a clear reason of at least 10 characters in Remarks. Approvers will see it with this quote.
-            </div>
-          )}
-          {previousCost && costIncrease < 0 && (
-            <p className="mt-3 text-sm text-emerald-700">
-              Cost decreased by ₹{Math.abs(costIncrease).toLocaleString('en-IN', { maximumFractionDigits: 2 })} compared with the previous quote.
-            </p>
           )}
           <div className="mt-4 flex flex-wrap gap-6">
             {[['proxyProvided', 'Proxy System Provided', proxyProvided, setProxyProvided],
@@ -641,12 +611,9 @@ export default function InstallationFormPage() {
                 )}
               </div>
             )}
-            <Textarea label={costIncreaseRequiresRemarks
-              ? 'Remarks (required: explain the higher quote)'
-              : existingRecord?.approvalStatus === 'returned' ? 'Resubmission remarks (required)' : 'Remarks'}
+            <Textarea label={existingRecord?.approvalStatus === 'returned' ? 'Resubmission remarks (required)' : 'Remarks'}
               value={remarks} onChange={e => setRemarks(e.target.value)} rows={3}
-              required={costIncreaseRequiresRemarks || existingRecord?.approvalStatus === 'returned'}
-              minLength={costIncreaseRequiresRemarks ? 10 : undefined} />
+              required={existingRecord?.approvalStatus === 'returned'} />
             <div>
               <label className="text-sm font-medium text-gray-700 block mb-1">Quotation PDF (optional)</label>
               <div className="flex items-center gap-3">

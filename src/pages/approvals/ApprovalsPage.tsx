@@ -9,9 +9,8 @@ import { groupPostExamObservationsByTcCode, tcCodeKey } from '../../utils/postEx
 import { useAuth } from '../../context/AuthContext';
 import { daysUntilExam, formatExamDate, normalizeExamDate } from '../../utils/dates';
 import { exportApprovalsToExcel } from '../../utils/excel';
-import { getPreviousVenueQuote, getVenueCostHistory } from '../../utils/venueCosts';
 import type { ApprovalEvent, ApprovalStage, ApprovalStatus, InstallationRecord, QuoteRevision } from '../../types';
-import { AlertCircle, ArrowLeft, Check, CheckCircle2, Clock3, CornerUpLeft, Download, History } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, Clock3, CornerUpLeft, Download, History } from 'lucide-react';
 
 const PAGE_SIZE = 10;
 
@@ -64,12 +63,10 @@ export default function ApprovalsPage() {
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [remarksByRecord, setRemarksByRecord] = useState<Record<string, string>>({});
-  const [exceptionByRecord, setExceptionByRecord] = useState<Record<string, boolean>>({});
   const [sendBackRecordId, setSendBackRecordId] = useState('');
   const [sendBackRemarks, setSendBackRemarks] = useState('');
   const [detailRecordId, setDetailRecordId] = useState('');
   const [candidateBreakdownRecordId, setCandidateBreakdownRecordId] = useState('');
-  const [alertRecordId, setAlertRecordId] = useState('');
   const [approvalDrilldown, setApprovalDrilldown] = useState<'approved' | 'pending' | 'returned' | null>(null);
   const [approvalDrilldownClient, setApprovalDrilldownClient] = useState('');
   const [approvalDrilldownExam, setApprovalDrilldownExam] = useState('');
@@ -114,18 +111,7 @@ export default function ApprovalsPage() {
       candidatesByRecord.set(record.id, latestRevision?.totalCandidates ??
         (schedulesByRecord.get(record.id) || []).reduce((total, schedule) => total + schedule.scheduledCandidates, 0));
     });
-    const previousQuoteCostByRecord = new Map<string, number>();
-    data.installations.forEach(record => {
-      const requirement = requirementsById.get(record.requirementId);
-      if (!requirement) return;
-      const history = getVenueCostHistory(
-        requirement, data.installations, data.requirements, data.vendors, data.examDates, data.quoteRevisions
-      );
-      const revisions = revisionsByRecord.get(record.id) || [];
-      const previousQuote = getPreviousVenueQuote(history, record.id, revisions[revisions.length - 1]?.id);
-      if (previousQuote) previousQuoteCostByRecord.set(record.id, previousQuote.cost);
-    });
-    return { requirementsById, vendorsById, revisionsByRecord, schedulesByRecord, observationsByTcCode, candidatesByRecord, previousQuoteCostByRecord, installationsById, approvalEventsByRecord };
+    return { requirementsById, vendorsById, revisionsByRecord, schedulesByRecord, observationsByTcCode, candidatesByRecord, installationsById, approvalEventsByRecord };
   }, [data]);
 
   const allowedStages: ApprovalStage[] = [
@@ -210,20 +196,8 @@ export default function ApprovalsPage() {
     if (!allowed) return;
     const note = (remarksOverride ?? remarksByRecord[record.id] ?? '').trim();
     const recordRevisionHistory = indexes.revisionsByRecord.get(record.id) || [];
-    const recordCostFlags = getCostFlags(
-      record,
-      indexes.previousQuoteCostByRecord.get(record.id)
-    );
     if (action === 'sent_back' && !note) {
       setAlert({ type: 'error', message: 'Remarks are mandatory when sending a quote back.' });
-      return;
-    }
-    if (action === 'approved' && recordCostFlags.length > 0 && !note) {
-      setAlert({ type: 'error', message: 'Remarks are mandatory when approving a quote above its previous total cost.' });
-      return;
-    }
-    if (action === 'approved' && recordCostFlags.length > 0 && !exceptionByRecord[record.id]) {
-      setAlert({ type: 'error', message: 'Higher-cost quotes require explicit exception approval.' });
       return;
     }
     const revision = recordRevisionHistory[recordRevisionHistory.length - 1] || createCurrentQuoteSnapshot(record);
@@ -235,9 +209,6 @@ export default function ApprovalsPage() {
       action,
       userId: currentUser!.id,
       remarks: note,
-      exception: action === 'approved' && recordCostFlags.length > 0
-        ? exceptionByRecord[record.id] || undefined
-        : undefined,
       quoteRevisionId: revision.id,
       createdAt: new Date().toISOString(),
     };
@@ -268,7 +239,6 @@ export default function ApprovalsPage() {
           : 'Quote approved by both levels.',
     });
     setRemarksByRecord(previous => ({ ...previous, [record.id]: '' }));
-    setExceptionByRecord(previous => ({ ...previous, [record.id]: false }));
     setSelectedIds(previous => previous.filter(id => id !== record.id));
   };
 
@@ -285,17 +255,9 @@ export default function ApprovalsPage() {
         : can('approve_enablement');
       const history = indexes.revisionsByRecord.get(record.id) || [];
       const revision = history[history.length - 1] || createCurrentQuoteSnapshot(record);
-      const flags = getCostFlags(
-        record,
-        indexes.previousQuoteCostByRecord.get(record.id)
-      );
-      const hasRemarks = Boolean((remarksByRecord[record.id] || '').trim());
-      const hasException = Boolean(exceptionByRecord[record.id]);
       const reason = !allowed
         ? 'You do not have permission for its approval stage'
-        : flags.length > 0 && (!hasRemarks || !hasException)
-            ? 'Higher-cost approval requires remarks and exception approval'
-              : '';
+        : '';
       return { record, stage, revision, isNewRevision: history.length === 0, reason };
     });
     const skipped = approvalChecks.filter(item => item.reason);
@@ -325,12 +287,6 @@ export default function ApprovalsPage() {
       action: 'approved',
       userId: currentUser!.id,
       remarks: (remarksByRecord[record.id] || '').trim(),
-      exception: getCostFlags(
-        record,
-        indexes.previousQuoteCostByRecord.get(record.id)
-      ).length > 0 && exceptionByRecord[record.id]
-        ? true
-        : undefined,
       quoteRevisionId: revision!.id,
       createdAt: new Date().toISOString(),
     }));
@@ -357,11 +313,6 @@ export default function ApprovalsPage() {
     }));
     events.forEach(event => addAuditLog('UPDATE', 'InstallationApproval', event.installationRecordId, undefined, event));
     setRemarksByRecord(previous => {
-      const next = { ...previous };
-      events.forEach(event => { delete next[event.installationRecordId]; });
-      return next;
-    });
-    setExceptionByRecord(previous => {
       const next = { ...previous };
       events.forEach(event => { delete next[event.installationRecordId]; });
       return next;
@@ -425,18 +376,6 @@ export default function ApprovalsPage() {
   const detailsRequirement = detailsRecord
     ? data.requirements.find(requirement => requirement.id === detailsRecord.requirementId)
     : undefined;
-  const alertRecord = alertRecordId
-    ? indexes.installationsById.get(alertRecordId)
-    : undefined;
-  const alertRequirement = alertRecord
-    ? indexes.requirementsById.get(alertRecord.requirementId)
-    : undefined;
-  const alertFlags = alertRecord
-    ? getCostFlags(
-      alertRecord,
-      indexes.previousQuoteCostByRecord.get(alertRecord.id)
-    )
-    : [];
   const currentApprovalStages = currentUser?.role === 'surveillance_head'
     ? ['surveillance_head' as const]
     : currentUser?.role === 'enablement_head'
@@ -768,10 +707,6 @@ export default function ApprovalsPage() {
                 const requirement = indexes.requirementsById.get(record.requirementId);
                 if (!requirement) return null;
                 const vendorName = indexes.vendorsById.get(record.vendorId)?.vendorName || 'Vendor unavailable';
-                const flags = getCostFlags(
-                  record,
-                  indexes.previousQuoteCostByRecord.get(record.id)
-                );
                 const approvalCardColumns = 'xl:grid-cols-[28px_minmax(60px,0.62fr)_minmax(70px,0.7fr)_minmax(75px,0.68fr)_minmax(130px,1.2fr)_minmax(95px,0.9fr)_minmax(115px,1.05fr)_minmax(90px,0.78fr)_minmax(100px,0.9fr)_minmax(160px,1.4fr)_minmax(128px,1.15fr)]';
                 const candidates = indexes.candidatesByRecord.get(record.id) || 0;
                 const schedules = indexes.schedulesByRecord.get(record.id) || [];
@@ -779,7 +714,6 @@ export default function ApprovalsPage() {
                   .map(schedule => normalizeExamDate(schedule.examDate) || schedule.examDate))]
                   .sort((left, right) => left.localeCompare(right));
                 const perCandidate = candidates > 0 ? record.localVendorCost / candidates : undefined;
-                const previousQuoteCost = indexes.previousQuoteCostByRecord.get(record.id);
                 const canApprove = (record.approvalStage || 'surveillance_head') === 'surveillance_head'
                   ? can('approve_surveillance')
                   : can('approve_enablement');
@@ -850,9 +784,6 @@ export default function ApprovalsPage() {
                     <div className="min-w-0">
                       <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 xl:hidden">Installation cost</p>
                       <p className="mt-0.5 text-xs font-semibold tabular-nums text-slate-900 xl:mt-0">{money(record.localVendorCost)}</p>
-                      {previousQuoteCost !== undefined && (
-                        <p className="mt-1 text-[10px] leading-snug text-slate-500">Previous {money(previousQuoteCost)}</p>
-                      )}
                       {record.remarks && (
                         <p className="mt-1 break-words text-[10px] leading-snug text-amber-900">
                           Quote remarks: {record.remarks}
@@ -871,47 +802,19 @@ export default function ApprovalsPage() {
                         </button>
                       )}
                       <p className="mt-1 text-[10px] text-slate-500">{candidates.toLocaleString('en-IN')} candidates</p>
-                      {flags.length > 0 ? (
-                        <button type="button" onClick={() => setAlertRecordId(record.id)}
-                          className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-900 hover:bg-amber-100"
-                          aria-label={`Cost alert details for TC Code ${requirement.tcCode}`}>
-                          <AlertCircle size={11} /> Review alert
-                        </button>
-                      ) : (
-                        <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-emerald-700">
-                          <CheckCircle2 size={11} /> Clear
-                        </span>
-                      )}
                     </div>
                     <div className="col-span-2 min-w-0 sm:col-span-3 xl:col-span-1">
-                      {flags.length > 0 ? (
-                        <>
-                          <Textarea
-                            label={`Approval remarks for TC Code ${requirement.tcCode}`}
-                            value={remarksByRecord[record.id] || ''}
-                            onChange={event => setRemarksByRecord(previous => ({
-                              ...previous,
-                              [record.id]: event.target.value,
-                            }))}
-                            rows={2}
-                            className="w-full min-w-0 max-w-full resize-y bg-white text-xs"
-                            placeholder="Required: explain this quote's higher total cost before approving"
-                          />
-                          <label className="mt-2 flex items-start gap-2 text-[10px] leading-snug text-amber-900">
-                            <input type="checkbox" checked={Boolean(exceptionByRecord[record.id])}
-                              onChange={event => setExceptionByRecord(previous => ({
-                                ...previous,
-                                [record.id]: event.target.checked,
-                              }))}
-                              className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500" />
-                            Exception approval for higher total cost
-                          </label>
-                        </>
-                      ) : (
-                        <span className="text-xs text-slate-400">
-                          <span className="xl:hidden">Approval remarks: </span>—
-                        </span>
-                      )}
+                      <Textarea
+                        label={`Approval remarks for TC Code ${requirement.tcCode}`}
+                        value={remarksByRecord[record.id] || ''}
+                        onChange={event => setRemarksByRecord(previous => ({
+                          ...previous,
+                          [record.id]: event.target.value,
+                        }))}
+                        rows={2}
+                        className="w-full min-w-0 max-w-full resize-y bg-white text-xs"
+                        placeholder="Optional approval remarks"
+                      />
                     </div>
                     <div className="col-span-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2 sm:col-span-3 xl:col-span-1 xl:grid-cols-1 xl:border-0 xl:pt-0">
                       <Button variant="outline" size="sm" className="min-h-9 whitespace-normal px-2 text-[11px]" disabled={!canApprove}
@@ -1144,36 +1047,6 @@ export default function ApprovalsPage() {
             </div>
           );
         })()}
-      </Modal>
-
-      <Modal open={Boolean(alertRecord && alertRequirement)}
-        onClose={() => setAlertRecordId('')}
-        title={`Cost alert details · TC Code ${alertRequirement?.tcCode || ''}`}>
-        {alertRecord && alertRequirement && (
-          <div className="space-y-4">
-            <p className="text-sm text-slate-600">
-              {alertRequirement.zone} · {alertRequirement.state} · {alertRequirement.city} · {alertRequirement.clientName} · {alertRequirement.examName}
-            </p>
-            {alertFlags.length > 0 ? (
-              <ul className="space-y-2">
-                {alertFlags.map(flag => (
-                  <li key={flag} className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                    <AlertCircle size={16} className="mt-0.5 shrink-0" />{flag}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">No active cost alerts for this venue.</p>
-            )}
-            <p className="text-xs text-slate-500">
-              Current approval quote: {money(alertRecord.localVendorCost)} · Vendor: {data.vendors.find(vendor => vendor.id === alertRecord.vendorId)?.vendorName || 'Unavailable'}
-            </p>
-            <Button variant="outline" onClick={() => {
-              setDetailRecordId(alertRecord.id);
-              setAlertRecordId('');
-            }}><History size={13} /> Open venue cost history</Button>
-          </div>
-        )}
       </Modal>
 
       <Modal
@@ -1411,7 +1284,7 @@ export default function ApprovalsPage() {
 
             {bulkSummary.skippedRecords.length > 0 && (
               <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
-                {bulkSummary.skippedRecords.length} venue{bulkSummary.skippedRecords.length === 1 ? '' : 's'} skipped because higher-cost approval requires remarks and exception approval.
+                {bulkSummary.skippedRecords.length} venue{bulkSummary.skippedRecords.length === 1 ? '' : 's'} skipped because you do not have permission for the current approval stage.
               </p>
             )}
 
@@ -1510,12 +1383,6 @@ function candidatesForExamDate(
   return latestRevision?.examDates
     .filter(item => (normalizeExamDate(item.examDate) || item.examDate) === examDate)
     .reduce((total, item) => total + item.scheduledCandidates, 0) || 0;
-}
-
-function getCostFlags(record: InstallationRecord, previousQuoteCost?: number) {
-  return previousQuoteCost !== undefined && record.localVendorCost > previousQuoteCost
-    ? [`Current total quotation (${money(record.localVendorCost)}) exceeds the previous venue quotation (${money(previousQuoteCost)}).`]
-    : [];
 }
 
 function Summary({ label, value }: { label: string; value: string }) {

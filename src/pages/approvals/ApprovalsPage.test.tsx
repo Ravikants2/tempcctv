@@ -89,30 +89,18 @@ describe('ApprovalsPage', () => {
     });
   }
 
-  it('requires remarks for abnormal cost approval and advances to Head of Enablement', () => {
+  it('approves higher-cost quotes without a previous-quote alert and advances to Head of Enablement', () => {
     render(<ApprovalsPage />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Cost alert details for TC Code TC-100/ }));
-    expect(screen.getByText(/Current total quotation \(₹12,500\) exceeds the previous venue quotation \(₹10,000\)/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Close/i }));
-
-    fireEvent.click(screen.getByRole('button', { name: /^Approve$/ }));
-    expect(screen.getByText(/Remarks are mandatory when approving a quote above its previous total cost/)).toBeInTheDocument();
-    expect(updateData).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Approval remarks for TC Code TC-100' }), {
-      target: { value: 'Reviewed the increase against the updated venue setup.' },
-    });
-    fireEvent.click(screen.getByRole('checkbox', { name: /Exception approval/ }));
+    expect(screen.queryByRole('button', { name: /Cost alert details for TC Code/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Approve$/ }));
 
     expect(updatedData?.installations[0].approvalStatus).toBe('pending');
     expect(updatedData?.installations[0].approvalStage).toBe('enablement_head');
     expect(updatedData?.approvalEvents[0]).toMatchObject({
       action: 'approved',
-      remarks: 'Reviewed the increase against the updated venue setup.',
+      remarks: '',
       stage: 'surveillance_head',
-      exception: true,
     });
   });
 
@@ -211,7 +199,7 @@ describe('ApprovalsPage', () => {
     expect(updatedData?.installations[0].approvalStage).toBe('enablement_head');
   });
 
-  it('does not request approval remarks or exception approval for a normal-cost quote', () => {
+  it('keeps approval remarks optional for a normal-cost quote', () => {
     const normalCostData: AppData = {
       ...initialData,
       installations: [{ ...initialData.installations[0], localVendorCost: 10000 }],
@@ -225,14 +213,13 @@ describe('ApprovalsPage', () => {
 
     render(<ApprovalsPage />);
 
-    expect(screen.queryByRole('textbox', { name: /Approval remarks/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Approval remarks/ })).toHaveAttribute('placeholder', 'Optional approval remarks');
     expect(screen.queryByRole('checkbox', { name: /Exception approval/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Approve$/ }));
 
     expect(updatedData?.approvalEvents[0]).toMatchObject({
       action: 'approved',
       remarks: '',
-      exception: undefined,
     });
   });
 
@@ -332,30 +319,17 @@ describe('ApprovalsPage', () => {
       .toBe(cards[1].className.match(/xl:grid-cols-\[[^\]]+\]/)?.[0]);
   });
 
-  it('approves one venue at a time and requires remarks for cost discrepancies', () => {
+  it('approves higher-cost quotes without requiring remarks', () => {
     render(<ApprovalsPage />);
 
     expect(screen.getByText('Test Venue')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Approve$/ }));
 
-    expect(screen.getByText(/Remarks are mandatory when approving a quote above its previous total cost/)).toBeInTheDocument();
-    expect(updateData).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Approval remarks for TC Code TC-100' }), {
-      target: { value: 'Reviewed the venue increase against the updated scope.' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /^Approve$/ }));
-    expect(screen.getByText('Higher-cost quotes require explicit exception approval.')).toBeInTheDocument();
-    expect(updateData).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('checkbox', { name: /Exception approval/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^Approve$/ }));
-
     expect(updatedData?.installations[0].approvalStage).toBe('enablement_head');
     expect(updatedData?.approvalEvents[0]).toMatchObject({
       action: 'approved',
-      remarks: 'Reviewed the venue increase against the updated scope.',
+      remarks: '',
       stage: 'surveillance_head',
-      exception: true,
     });
   });
 
@@ -488,7 +462,7 @@ describe('ApprovalsPage', () => {
     expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
   });
 
-  it('confirms skipping flagged venues with missing remarks during bulk approval', () => {
+  it('bulk approves selected venues without previous-quote exception checks', () => {
     vi.stubGlobal('confirm', vi.fn(() => true));
     const secondRequirement = {
       ...initialData.requirements[0],
@@ -521,12 +495,12 @@ describe('ApprovalsPage', () => {
     fireEvent.click(screen.getByLabelText('Select all matching TC venues'));
     fireEvent.click(screen.getByRole('button', { name: 'Approve selected (2)' }));
 
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Higher-cost approval requires remarks and exception approval'));
-    expect(updatedData?.installations.find(record => record.id === 'installation-1')?.approvalStage).toBe('surveillance_head');
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(updatedData?.installations.find(record => record.id === 'installation-1')?.approvalStage).toBe('enablement_head');
     expect(updatedData?.installations.find(record => record.id === 'installation-2')?.approvalStage).toBe('enablement_head');
-    expect(updatedData?.approvalEvents.map(event => event.installationRecordId)).toEqual(['installation-2']);
+    expect(updatedData?.approvalEvents.map(event => event.installationRecordId)).toEqual(['installation-1', 'installation-2']);
     expect(updatedData?.quoteRevisions.some(revision => revision.installationRecordId === 'installation-2')).toBe(true);
-    expect(screen.getByText('1 venue approved; 1 skipped.')).toBeInTheDocument();
+    expect(screen.getByText('2 venues approved.')).toBeInTheDocument();
   });
 
   it('drills into approved and pending counts with approval owner details', () => {

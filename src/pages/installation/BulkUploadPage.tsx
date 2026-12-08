@@ -7,11 +7,11 @@ import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../../components/ui/Button';
 import { Alert, Badge } from '../../components/ui/index';
+import { Select } from '../../components/ui/FormFields';
 import { downloadInstallationTemplate, parseBulkInstallationFile, type BulkInstallationRow } from '../../utils/excel';
 import type { InstallationRecord, QuoteRevision } from '../../types';
 import { Download, Upload, ArrowLeft } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { getVenueCostHistory, type VenueCostHistoryEntry } from '../../utils/venueCosts';
 import { STORAGE_SIZE_OPTIONS } from '../../utils/storageOptions';
 
 type RowStatus = 'NEW' | 'UPDATE' | 'ERROR';
@@ -21,7 +21,7 @@ interface ValidatedRow extends BulkInstallationRow {
   errors: string[];
   requirementId?: string;
   resolvedVendorId?: string;
-  previousCost?: VenueCostHistoryEntry;
+  totalCandidates: number;
 }
 
 export default function BulkUploadPage() {
@@ -31,13 +31,23 @@ export default function BulkUploadPage() {
   const [rows, setRows] = useState<ValidatedRow[] | null>(null);
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [filterClient, setFilterClient] = useState('');
+  const [filterExam, setFilterExam] = useState('');
   const scopedRequirements = data.requirements.filter(requirement =>
     currentUser?.role !== 'zonal_user' || requirement.zone === currentUser.zone
+  );
+  const clients = [...new Set(scopedRequirements.map(requirement => requirement.clientName))].sort();
+  const exams = [...new Set(scopedRequirements
+    .filter(requirement => !filterClient || requirement.clientName === filterClient)
+    .map(requirement => requirement.examName))].sort();
+  const templateRequirements = scopedRequirements.filter(requirement =>
+    (!filterClient || requirement.clientName === filterClient) &&
+    (!filterExam || requirement.examName === filterExam)
   );
   const scopedVendors = data.vendors.filter(vendor =>
     currentUser?.role !== 'zonal_user' || vendor.zone === currentUser.zone
   );
-  const scopedRequirementIds = new Set(scopedRequirements.map(requirement => requirement.id));
+  const scopedRequirementIds = new Set(templateRequirements.map(requirement => requirement.id));
   const installationRequirementIds = new Map(data.installations.map(installation => [
     installation.id,
     installation.requirementId,
@@ -54,8 +64,35 @@ export default function BulkUploadPage() {
     if (!file) return;
     try {
       const parsed = await parseBulkInstallationFile(file);
-      const validated: ValidatedRow[] = parsed.map(row => {
+      const costsByTC = new Map<string, { cost?: number; error?: string }>();
+      const rowsByTC = new Map<string, BulkInstallationRow[]>();
+      parsed.forEach(row => {
+        const key = [row.clientName, row.examName, row.tcCode]
+          .map(value => value.trim().toLocaleLowerCase()).join('\u0000');
+        const group = rowsByTC.get(key) || [];
+        group.push(row);
+        rowsByTC.set(key, group);
+      });
+      rowsByTC.forEach((group, key) => {
+        const costs = group.filter(row => row.localVendorCostProvided).map(row => row.localVendorCost);
+        const uniqueCosts = [...new Set(costs)];
+        costsByTC.set(key, uniqueCosts.length === 1
+          ? { cost: uniqueCosts[0] }
+          : { error: uniqueCosts.length === 0
+              ? 'Enter the Local Vendor Cost once for this TC code'
+              : 'Use one consistent Local Vendor Cost for this TC code' });
+      });
+      const validated: ValidatedRow[] = parsed.map(sourceRow => {
+        const row = { ...sourceRow };
+        const rowKey = [row.clientName, row.examName, row.tcCode]
+          .map(value => value.trim().toLocaleLowerCase()).join('\u0000');
+        const cost = costsByTC.get(rowKey);
+        if (cost?.cost !== undefined) {
+          row.localVendorCost = cost.cost;
+          row.localVendorCostProvided = true;
+        }
         const errors: string[] = [];
+        if (cost?.error) errors.push(cost.error);
         const req = scopedRequirements.find(r =>
           r.clientName === row.clientName && r.examName === row.examName && r.tcCode === row.tcCode
         );
@@ -68,7 +105,7 @@ export default function BulkUploadPage() {
         if (!['Full Vendor', 'Partial Vendor'].includes(row.installationType)) errors.push('Invalid installation type');
         const vendor = req ? data.vendors.find(v => sameZone(v.zone, req.zone) && sameVendorName(v.vendorName, row.vendorName)) : undefined;
         if (req && !vendor) errors.push(`Vendor "${row.vendorName}" not approved for zone ${req.zone}`);
-        if (!row.localVendorCostProvided || !Number.isFinite(row.localVendorCost) || row.localVendorCost < 0) {
+        if (!Number.isFinite(row.localVendorCost) || row.localVendorCost < 0) {
           errors.push('Local vendor cost must be filled with a non-negative amount');
         }
         if (!Number.isFinite(row.cameraCount) || row.cameraCount < 0) errors.push('Camera count must be non-negative');
@@ -97,23 +134,24 @@ export default function BulkUploadPage() {
           errors.push('Add at least one external storage entry or set Storage Provided to No');
         }
 
-        const previousCost = req
-          ? getVenueCostHistory(
-              req,
-              data.installations,
-              scopedRequirements,
-              data.vendors,
-              data.examDates,
-              data.quoteRevisions
-            )[0]
-          : undefined;
-        if (previousCost && row.localVendorCost > previousCost.cost &&
-          row.remarks.trim().length < 10) {
-          errors.push('Quote exceeds the previous total cost; enter a reason of at least 10 characters in Remarks');
-        }
         const existing = req ? data.installations.find(i => i.requirementId === req.id) : undefined;
-        if (existing?.approvalStatus === 'approved') {
-          errors.push('This quotation is approved and locked; approved records cannot be changed');
+        const candidatesByDate = new Map<string, number>();
+        if (existing) {
+          data.examDates
+            .filter(date => date.installationRecordId === existing.id)
+            .forEach(date => candidatesByDate.set(
+              normalizeExamDate(date.examDate) || date.examDate,
+              date.scheduledCandidates
+            ));
+        }
+        (rowsByTC.get(rowKey) || []).forEach(item => {
+          const examDate = normalizeExamDate(item.examDate);
+          if (examDate) candidatesByDate.set(examDate, item.scheduledCandidates);
+        });
+        const totalCandidates = [...candidatesByDate.values()]
+          .reduce((total, candidates) => total + candidates, 0);
+        if (existing && existing.approvalStatus !== 'returned') {
+          errors.push('This quotation is already submitted or approved; it cannot be changed unless sent back');
         }
         return {
           ...row,
@@ -121,7 +159,7 @@ export default function BulkUploadPage() {
           errors,
           requirementId: req?.id,
           resolvedVendorId: vendor?.id,
-          previousCost,
+          totalCandidates,
         };
       });
       setRows(validated);
@@ -287,16 +325,25 @@ export default function BulkUploadPage() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm"
-            onClick={() => downloadInstallationTemplate(scopedRequirements, scopedVendors, templateExamDates)}>
-            <Download size={14} /> Template ({scopedRequirements.length})
+            onClick={() => downloadInstallationTemplate(templateRequirements, scopedVendors, templateExamDates)}>
+            <Download size={14} /> Template ({templateRequirements.length})
           </Button>
           <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}><Upload size={14} /> Upload File</Button>
           <input ref={fileInputRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={handleFile} />
         </div>
       </div>
       <p className="mb-4 text-xs text-slate-500">
-        TC codes and exam schedules must match Requirements. If a quote exceeds the previous total cost for its TC code or venue, enter a clear reason of at least 10 characters in Remarks; approvers will see it.
+        Enter the total quotation cost once per TC code; it will be applied to all its exam-date rows. Per-candidate cost is calculated from the total candidate count. Submitted quotations move to approval and can only be edited if sent back.
       </p>
+
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <Select label="Template client" value={filterClient}
+          onChange={event => { setFilterClient(event.target.value); setFilterExam(''); }}
+          options={clients.map(client => ({ value: client, label: client }))} placeholder="All clients" className="w-56" />
+        <Select label="Template exam" value={filterExam}
+          onChange={event => setFilterExam(event.target.value)}
+          options={exams.map(exam => ({ value: exam, label: exam }))} placeholder="All exams" className="w-56" />
+      </div>
 
       {alert && <div className="mb-4"><Alert type={alert.type} onClose={() => setAlert(null)}>{alert.msg}</Alert></div>}
 
@@ -312,7 +359,7 @@ export default function BulkUploadPage() {
           <div className="overflow-x-auto max-h-96 mb-4">
             <SortableTable className="w-full text-xs">
               <thead><tr className="bg-gray-50 sticky top-0">
-                {['Row','Status','Client','Exam','TC Code','Date','Candidates','Vendor','Cost','Previous quote details','Errors'].map(h => (
+                {['Row','Status','Client','Exam','TC Code','Date','Candidates','Vendor','Total cost','Cost / candidate','Errors'].map(h => (
                   <th key={h} className="px-2 py-2 text-left font-semibold text-gray-600">{h}</th>
                 ))}
               </tr></thead>
@@ -329,23 +376,11 @@ export default function BulkUploadPage() {
                     <td className="px-2 py-1">{r.vendorName}</td>
                     <td className="px-2 py-1">
                       ₹{r.localVendorCost.toLocaleString('en-IN')}
-                      {r.previousCost && r.localVendorCost > r.previousCost.cost && (
-                        <p className="text-[10px] font-medium text-amber-800">
-                          +₹{(r.localVendorCost - r.previousCost.cost).toLocaleString('en-IN')}
-                          {' '}({r.previousCost.cost > 0
-                            ? `${((r.localVendorCost - r.previousCost.cost) / r.previousCost.cost * 100).toLocaleString('en-IN', { maximumFractionDigits: 1 })}%`
-                            : 'no baseline'})
-                        </p>
-                      )}
                     </td>
                     <td className="px-2 py-1">
-                      {r.previousCost ? (
-                        <div>
-                          <p className="font-medium">₹{r.previousCost.cost.toLocaleString('en-IN')} · {r.previousCost.requirement.clientName} · {r.previousCost.requirement.examName}</p>
-                          <p>TC {r.previousCost.requirement.tcCode} - {r.previousCost.requirement.tcName} · {r.previousCost.requirement.zone}, {r.previousCost.requirement.state}, {r.previousCost.requirement.city}</p>
-                          <p>{r.previousCost.examDates.length ? r.previousCost.examDates.map(formatExamDate).join(', ') : 'Dates unavailable'} · {r.previousCost.totalCandidates.toLocaleString('en-IN')} candidates · Per candidate: {r.previousCost.totalCandidates > 0 ? `₹${(r.previousCost.cost / r.previousCost.totalCandidates).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'} · {r.previousCost.vendorName}</p>
-                        </div>
-                      ) : 'No previous quote'}
+                      {r.totalCandidates > 0
+                        ? `₹${(r.localVendorCost / r.totalCandidates).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        : '—'}
                     </td>
                     <td className="px-2 py-1 text-red-600">{r.errors.join('; ')}</td>
                   </tr>
