@@ -181,4 +181,64 @@ describe('BulkUploadPage', () => {
     });
     expect(updatedData?.examDates).toEqual([]);
   });
+
+  it('matches blank TC codes by venue and keeps costs separate across venues', async () => {
+    data.requirements.push({
+      id: 'requirement-4', zone: 'East 1', state: 'State', city: 'City',
+      tcCode: 'TC-300', tcName: 'Another Venue', clientName: 'Client', examName: 'Exam',
+      createdBy: 'user-1', createdAt: '2026-01-01', updatedAt: '2026-01-01',
+    });
+    const makeVenueRow = (
+      tcName: string,
+      examDate: string,
+      localVendorCost: number,
+      rowIndex: number
+    ): BulkInstallationRow => ({
+      clientName: 'Client',
+      examName: 'Exam',
+      tcCode: '',
+      tcName,
+      examDate,
+      scheduledCandidates: 0,
+      scheduledCandidatesProvided: false,
+      installationType: '',
+      vendorName: 'Test Vendor',
+      cameraCount: 0,
+      cameraCountProvided: false,
+      proxyProvided: false,
+      proxyProvidedValue: '',
+      internetProvided: false,
+      internetProvidedValue: '',
+      storageProvided: false,
+      storageProvidedValue: '',
+      storageType: '',
+      storageQuantity: 0,
+      storageSize: 0,
+      storageUnit: '',
+      storageItems: [],
+      localVendorCost,
+      localVendorCostProvided: true,
+      minimumCost: 0,
+      minimumCostProvided: false,
+      remarks: '',
+      _rowIndex: rowIndex,
+    });
+    vi.spyOn(excel, 'parseBulkInstallationFile').mockResolvedValue([
+      makeVenueRow('Test Venue', '2026-02-01, 2026-02-02', 1200, 2),
+      makeVenueRow('Another Venue', '', 2200, 3),
+    ]);
+    const file = new File(['bulk upload'], 'bulk-installation.xlsx');
+    const { container } = render(<MemoryRouter><BulkUploadPage /></MemoryRouter>);
+    fireEvent.change(container.querySelector<HTMLInputElement>('input[type="file"]')!, {
+      target: { files: [file] },
+    });
+
+    expect(await screen.findAllByText('NEW')).toHaveLength(3);
+    expect(screen.getByText('Errors:')).toHaveTextContent('0');
+    fireEvent.click(screen.getByRole('button', { name: 'Import 3 Valid Rows' }));
+
+    await waitFor(() => expect(updatedData?.installations).toHaveLength(2));
+    expect(updatedData?.installations.map(installation => installation.localVendorCost)).toEqual([1200, 2200]);
+    expect(updatedData?.examDates.map(date => date.scheduledCandidates)).toEqual([200, 300]);
+  });
 });

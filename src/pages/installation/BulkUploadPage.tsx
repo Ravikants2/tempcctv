@@ -38,6 +38,63 @@ export default function BulkUploadPage() {
   const scopedRequirements = data.requirements.filter(requirement =>
     currentUser?.role !== 'zonal_user' || requirement.zone === currentUser.zone
   );
+  const normalizeRequirementValue = (value: string | undefined) =>
+    (value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+  const getRequirementKey = (requirement: typeof scopedRequirements[number]) => {
+    const identity = [
+      normalizeRequirementValue(requirement.clientName),
+      normalizeRequirementValue(requirement.examName),
+      normalizeRequirementValue(requirement.tcCode),
+    ];
+    if (!identity[2]) {
+      identity.push(
+        normalizeRequirementValue(requirement.tcName),
+        normalizeRequirementValue(requirement.zone),
+        normalizeRequirementValue(requirement.state),
+        normalizeRequirementValue(requirement.city)
+      );
+    }
+    return identity.join('\u0000');
+  };
+  const findRequirement = (row: BulkInstallationRow) => {
+    const projectRequirements = scopedRequirements.filter(requirement =>
+      normalizeRequirementValue(requirement.clientName) === normalizeRequirementValue(row.clientName) &&
+      normalizeRequirementValue(requirement.examName) === normalizeRequirementValue(row.examName)
+    );
+    if (row.tcCode.trim()) {
+      return projectRequirements.find(requirement =>
+        normalizeRequirementValue(requirement.tcCode) === normalizeRequirementValue(row.tcCode)
+      );
+    }
+
+    const venueRequirements = projectRequirements.filter(requirement =>
+      (!row.tcName?.trim() || normalizeRequirementValue(requirement.tcName) === normalizeRequirementValue(row.tcName)) &&
+      (!row.zone?.trim() || normalizeRequirementValue(requirement.zone) === normalizeRequirementValue(row.zone)) &&
+      (!row.state?.trim() || normalizeRequirementValue(requirement.state) === normalizeRequirementValue(row.state)) &&
+      (!row.city?.trim() || normalizeRequirementValue(requirement.city) === normalizeRequirementValue(row.city))
+    );
+    const uniqueRequirements = new Map(venueRequirements.map(requirement => [
+      getRequirementKey(requirement),
+      requirement,
+    ]));
+    return uniqueRequirements.size === 1 ? [...uniqueRequirements.values()][0] : undefined;
+  };
+  const getTCKey = (row: BulkInstallationRow) => {
+    const requirement = findRequirement(row);
+    if (requirement) return `requirement:${getRequirementKey(requirement)}`;
+    const identity = [
+      row.clientName,
+      row.examName,
+      row.tcCode,
+      row.tcName || '',
+      row.zone || '',
+      row.state || '',
+      row.city || '',
+    ].map(normalizeRequirementValue);
+    return identity.slice(2).some(Boolean)
+      ? `source:${identity.join('\u0000')}`
+      : `row:${row._rowIndex}`;
+  };
   const clients = [...new Set(scopedRequirements.map(requirement => requirement.clientName))].sort();
   const exams = [...new Set(scopedRequirements
     .filter(requirement => !filterClient || requirement.clientName === filterClient)
@@ -73,8 +130,7 @@ export default function BulkUploadPage() {
       const costsByTC = new Map<string, { cost?: number; error?: string }>();
       const sourceRowsByTC = new Map<string, BulkInstallationRow[]>();
       parsed.forEach(row => {
-        const key = [row.clientName, row.examName, row.tcCode]
-          .map(value => value.trim().toLocaleLowerCase()).join('\u0000');
+        const key = getTCKey(row);
         const group = sourceRowsByTC.get(key) || [];
         group.push(row);
         sourceRowsByTC.set(key, group);
@@ -91,11 +147,7 @@ export default function BulkUploadPage() {
                 : 'Use one consistent Local Vendor Cost for this TC code' });
       });
       const expandedRows = parsed.flatMap(sourceRow => {
-        const req = scopedRequirements.find(r =>
-          r.clientName === sourceRow.clientName &&
-          r.examName === sourceRow.examName &&
-          r.tcCode === sourceRow.tcCode
-        );
+        const req = findRequirement(sourceRow);
         if (normalizeExamDate(sourceRow.examDate) || !req) return [sourceRow];
 
         const schedule = getRequirementExamSchedule(
@@ -114,16 +166,14 @@ export default function BulkUploadPage() {
       });
       const rowsByTC = new Map<string, BulkInstallationRow[]>();
       expandedRows.forEach(row => {
-        const key = [row.clientName, row.examName, row.tcCode]
-          .map(value => value.trim().toLocaleLowerCase()).join('\u0000');
+        const key = getTCKey(row);
         const group = rowsByTC.get(key) || [];
         group.push(row);
         rowsByTC.set(key, group);
       });
       const validated: ValidatedRow[] = expandedRows.map(sourceRow => {
         const row = { ...sourceRow };
-        const rowKey = [row.clientName, row.examName, row.tcCode]
-          .map(value => value.trim().toLocaleLowerCase()).join('\u0000');
+        const rowKey = getTCKey(row);
         const cost = costsByTC.get(rowKey);
         if (cost?.cost !== undefined) {
           row.localVendorCost = cost.cost;
@@ -131,20 +181,14 @@ export default function BulkUploadPage() {
         }
         const errors: string[] = [];
         if (cost?.error) errors.push(cost.error);
-        const req = scopedRequirements.find(r =>
-          r.clientName === row.clientName && r.examName === row.examName && r.tcCode === row.tcCode
-        );
+        const req = findRequirement(row);
         const relatedRequirementIds = new Set(scopedRequirements
-          .filter(requirement =>
-            requirement.clientName === row.clientName &&
-            requirement.examName === row.examName &&
-            requirement.tcCode === row.tcCode
-          )
+          .filter(requirement => req && getRequirementKey(requirement) === getRequirementKey(req))
           .map(requirement => requirement.id));
         const existing = req
           ? data.installations.find(installation => relatedRequirementIds.has(installation.requirementId))
           : undefined;
-        if (!req) errors.push('Requirement not found');
+        if (!req) errors.push('Requirement not found; check Client, Exam, and TC Code or TC Name/venue details');
         const normalizedDate = normalizeExamDate(row.examDate);
         if (row.examDate && !normalizedDate) errors.push('Invalid exam date');
         else if (!row.examDate && requiredFields.has('examDate')) errors.push('Exam date is required');

@@ -544,6 +544,27 @@ describe('filtered operational Excel exports', () => {
     }]);
   });
 
+  it('reads trimmed case-insensitive headers and venue fields from bulk uploads', async () => {
+    const worksheet = XLSX.utils.aoa_to_sheet([
+      ['Client Name', 'Exam Name', 'TC Code ', ' TC Name ', ' Zone ', 'Local Vendor Cost (₹, Excl. Tax)'],
+      ['Client', 'Exam', 'TC-100', 'Venue 100', 'East 1', 5000],
+    ]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Template');
+    const output = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
+    const file = new File([new Uint8Array(output)], 'bulk-template.xlsx');
+
+    await expect(parseBulkInstallationFile(file)).resolves.toMatchObject([{
+      clientName: 'Client',
+      examName: 'Exam',
+      tcCode: 'TC-100',
+      tcName: 'Venue 100',
+      zone: 'East 1',
+      localVendorCost: 5000,
+      localVendorCostProvided: true,
+    }]);
+  });
+
   it('exports every supplied record and keeps headers for an empty filter result', () => {
     const writeFile = vi.spyOn(XLSX, 'writeFile').mockImplementation(() => undefined);
     const installations = Array.from({ length: 15 }, (_, index) => makeInstallation(index));

@@ -51,6 +51,14 @@ function excelColumn(index: number): string {
   return column;
 }
 
+function normalizeExcelHeader(header: string): string {
+  return header.normalize('NFKC')
+    .replace(/[\u00a0\u202f\ufeff]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLocaleLowerCase();
+}
+
 interface ExcelOptionList {
   name: string;
   options: readonly string[];
@@ -608,6 +616,10 @@ export interface BulkInstallationRow {
   clientName: string;
   examName: string;
   tcCode: string;
+  zone?: string;
+  state?: string;
+  city?: string;
+  tcName?: string;
   examDate: string;
   scheduledCandidates: number;
   scheduledCandidatesProvided: boolean;
@@ -645,6 +657,11 @@ export function parseBulkInstallationFile(file: File): Promise<BulkInstallationR
         const parsed: BulkInstallationRow[] = rows
           .filter(row => Object.values(row).some(value => String(value ?? '').trim() !== ''))
           .map((r, i) => {
+            const cells = new Map(Object.entries(r).map(([header, value]) => [
+              normalizeExcelHeader(header),
+              value,
+            ]));
+            const cell = (header: string) => cells.get(normalizeExcelHeader(header));
             const readNumber = (value: unknown) => {
               const text = String(value ?? '').trim();
               return text ? Number(text) : 0;
@@ -652,11 +669,11 @@ export function parseBulkInstallationFile(file: File): Promise<BulkInstallationR
             const storageItems = Array.from({ length: LEGACY_STORAGE_SLOT_LIMIT }, (_, index) => {
               const slot = index + 1;
               const legacyFirstSlot = slot === 1;
-              const type = String(r[`Storage ${slot} Type`] ?? (legacyFirstSlot ? r['Storage Type'] : '') ?? '').trim();
-              const quantity = readNumber(r[`Storage ${slot} Quantity`] ?? (legacyFirstSlot ? r['Storage Quantity'] : ''));
-              const sizeValue = String(r[`Storage ${slot} Size`] ?? (legacyFirstSlot ? r['Storage Size'] : '') ?? '').trim();
-              const unitValue = r[`Storage ${slot} Unit`];
-              const legacyUnit = String(r['Storage Unit'] ?? '').trim();
+              const type = String(cell(`Storage ${slot} Type`) ?? (legacyFirstSlot ? cell('Storage Type') : '') ?? '').trim();
+              const quantity = readNumber(cell(`Storage ${slot} Quantity`) ?? (legacyFirstSlot ? cell('Storage Quantity') : ''));
+              const sizeValue = String(cell(`Storage ${slot} Size`) ?? (legacyFirstSlot ? cell('Storage Size') : '') ?? '').trim();
+              const unitValue = cell(`Storage ${slot} Unit`);
+              const legacyUnit = String(cell('Storage Unit') ?? '').trim();
               const marketSize = STORAGE_SIZE_OPTIONS.find(option =>
                 option.label.toLocaleLowerCase() === sizeValue.toLocaleLowerCase()
               );
@@ -666,26 +683,30 @@ export function parseBulkInstallationFile(file: File): Promise<BulkInstallationR
                 (legacyFirstSlot ? legacyUnit : '')).trim();
               return { type, quantity, size, unit };
             }).filter(item => item.type || item.quantity || item.size || item.unit);
-            const legacyStorageProvided = String(r['Storage Provided'] ?? '').trim().toLowerCase() === 'yes';
-            const date = String(r['Exam Dates'] ?? r['Exam Date'] ?? '').trim();
-            const scheduledCandidates = String(r['Scheduled Candidates'] ?? '').trim();
-            const cameraCount = String(r['Camera Count'] ?? '').trim();
-            const localVendorCost = String(r['Local Vendor Cost'] ?? '').trim();
-            const minimumCost = String(r['Minimum Cost'] ?? '').trim();
-            const proxyProvidedValue = String(r['Proxy System Provided'] ?? '').trim();
-            const internetProvidedValue = String(r['Internet Provided'] ?? '').trim();
-            const storageProvidedValue = String(r['Storage Provided'] ?? '').trim();
+            const legacyStorageProvided = String(cell('Storage Provided') ?? '').trim().toLowerCase() === 'yes';
+            const date = String(cell('Exam Dates') ?? cell('Exam Date') ?? '').trim();
+            const scheduledCandidates = String(cell('Scheduled Candidates') ?? '').trim();
+            const cameraCount = String(cell('Camera Count') ?? '').trim();
+            const localVendorCost = String(cell('Local Vendor Cost') ?? cell('Local Vendor Cost (₹, Excl. Tax)') ?? '').trim();
+            const minimumCost = String(cell('Minimum Cost') ?? '').trim();
+            const proxyProvidedValue = String(cell('Proxy System Provided') ?? '').trim();
+            const internetProvidedValue = String(cell('Internet Provided') ?? '').trim();
+            const storageProvidedValue = String(cell('Storage Provided') ?? '').trim();
             const firstStorage = storageItems[0];
             return {
-              clientName: String(r['Client Name'] || '').trim(),
-              examName: String(r['Exam Name'] || '').trim(),
-              tcCode: String(r['TC Code'] || '').trim(),
+              clientName: String(cell('Client Name') || '').trim(),
+              examName: String(cell('Exam Name') || '').trim(),
+              tcCode: String(cell('TC Code') || '').trim(),
+              zone: String(cell('Zone') || '').trim(),
+              state: String(cell('State') || '').trim(),
+              city: String(cell('City') || '').trim(),
+              tcName: String(cell('TC Name') || '').trim(),
               examDate: normalizeExamDate(date) || date,
-              scheduledCandidates: readNumber(r['Scheduled Candidates']),
+              scheduledCandidates: readNumber(cell('Scheduled Candidates')),
               scheduledCandidatesProvided: scheduledCandidates !== '',
-              installationType: String(r['Installation Type'] || '').trim(),
-              vendorName: String(r['Vendor Name'] || '').trim(),
-              cameraCount: readNumber(r['Camera Count']),
+              installationType: String(cell('Installation Type') || '').trim(),
+              vendorName: String(cell('Vendor Name') || '').trim(),
+              cameraCount: readNumber(cell('Camera Count')),
               cameraCountProvided: cameraCount !== '',
               proxyProvided: proxyProvidedValue.toLowerCase() === 'yes',
               proxyProvidedValue,
@@ -698,11 +719,11 @@ export function parseBulkInstallationFile(file: File): Promise<BulkInstallationR
               storageSize: firstStorage?.size || 0,
               storageUnit: firstStorage?.unit || '',
               storageItems,
-              localVendorCost: readNumber(r['Local Vendor Cost']),
+              localVendorCost: readNumber(cell('Local Vendor Cost') ?? cell('Local Vendor Cost (₹, Excl. Tax)')),
               localVendorCostProvided: localVendorCost !== '',
               minimumCost: readNumber(minimumCost),
               minimumCostProvided: minimumCost !== '',
-              remarks: String(r['Remarks'] || '').trim(),
+              remarks: String(cell('Remarks') || '').trim(),
               _rowIndex: i + 2,
             };
           });
