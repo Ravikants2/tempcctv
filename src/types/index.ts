@@ -233,6 +233,18 @@ export interface ApprovalAlertCriteria {
   daysBeforeExam?: number;
 }
 
+export type RecordMandatoryField =
+  | 'vendorName'
+  | 'localVendorCost'
+  | 'examDate'
+  | 'scheduledCandidates'
+  | 'installationType'
+  | 'cameraCount'
+  | 'proxyProvided'
+  | 'internetProvided'
+  | 'storageProvided'
+  | 'minimumCost';
+
 export interface ExamDateDetail {
   id: string;
   installationRecordId: string;
@@ -304,6 +316,7 @@ export interface AppData {
   userGroups: UserGroup[];
   auditLogs: AuditLog[];
   approvalAlertCriteria?: Partial<ApprovalAlertCriteria>;
+  recordMandatoryFields?: RecordMandatoryField[];
   observationSeverities?: ObservationSeverity[];
   observationTypes?: ObservationType[];
 }

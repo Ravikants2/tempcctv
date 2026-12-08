@@ -172,6 +172,15 @@ describe('Cloudflare Worker API client', () => {
     expect(normalizeAppData(legacyData).tcCenters[0].tcStatus).toBe('Active');
   });
 
+  it('defaults record mandatory fields to vendor name and local vendor cost', async () => {
+    const { getInitialData, normalizeAppData } = await import('./storage');
+
+    expect(getInitialData().recordMandatoryFields).toEqual(['vendorName', 'localVendorCost']);
+    expect(normalizeAppData({}).recordMandatoryFields).toEqual(['vendorName', 'localVendorCost']);
+    expect(normalizeAppData({ recordMandatoryFields: ['examDate', 'examDate', 'unknown'] as never })
+      .recordMandatoryFields).toEqual(['examDate']);
+  });
+
   it('preserves workorder download status and actor metadata', async () => {
     const { normalizeAppData } = await import('./storage');
     const downloadedAt = '2026-11-18T11:30:00.000Z';

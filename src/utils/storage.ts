@@ -44,6 +44,7 @@ export function getInitialData(): AppData {
       approvalDaysBeforeExam: 7,
       quotationDaysBeforeExam: 7,
     },
+    recordMandatoryFields: ['vendorName', 'localVendorCost'],
   };
 }
 
@@ -151,6 +152,12 @@ export function normalizeAppData(data: Partial<AppData>): AppData {
         initial.approvalAlertCriteria?.quotationDaysBeforeExam ?? 7
       ),
     },
+    recordMandatoryFields: Array.isArray(data.recordMandatoryFields)
+      ? [...new Set(data.recordMandatoryFields.filter(field =>
+          ['vendorName', 'localVendorCost', 'examDate', 'scheduledCandidates', 'installationType',
+            'cameraCount', 'proxyProvided', 'internetProvided', 'storageProvided', 'minimumCost'].includes(field)
+        ))]
+      : initial.recordMandatoryFields,
   };
 }
 

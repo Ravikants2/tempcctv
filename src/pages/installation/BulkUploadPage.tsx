@@ -27,6 +27,7 @@ interface ValidatedRow extends BulkInstallationRow {
 
 export default function BulkUploadPage() {
   const { data, updateData, addAuditLog, currentUser } = useAuth();
+  const requiredFields = new Set(data.recordMandatoryFields ?? ['vendorName', 'localVendorCost']);
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<ValidatedRow[] | null>(null);
@@ -83,9 +84,11 @@ export default function BulkUploadPage() {
         const uniqueCosts = [...new Set(costs)];
         costsByTC.set(key, uniqueCosts.length === 1
           ? { cost: uniqueCosts[0] }
-          : { error: uniqueCosts.length === 0
-              ? 'Enter the Local Vendor Cost once for this TC code'
-              : 'Use one consistent Local Vendor Cost for this TC code' });
+          : uniqueCosts.length === 0 && !requiredFields.has('localVendorCost')
+            ? {}
+            : { error: uniqueCosts.length === 0
+                ? 'Enter the Local Vendor Cost once for this TC code'
+                : 'Use one consistent Local Vendor Cost for this TC code' });
       });
       const expandedRows = parsed.flatMap(sourceRow => {
         const req = scopedRequirements.find(r =>
@@ -142,28 +145,53 @@ export default function BulkUploadPage() {
           ? data.installations.find(installation => relatedRequirementIds.has(installation.requirementId))
           : undefined;
         if (!req) errors.push('Requirement not found');
-        if (!normalizeExamDate(row.examDate)) errors.push('Invalid exam date');
-        else row.examDate = normalizeExamDate(row.examDate)!;
-        if (!row.scheduledCandidatesProvided || !Number.isInteger(row.scheduledCandidates) || row.scheduledCandidates < 0) {
+        const normalizedDate = normalizeExamDate(row.examDate);
+        if (row.examDate && !normalizedDate) errors.push('Invalid exam date');
+        else if (!row.examDate && requiredFields.has('examDate')) errors.push('Exam date is required');
+        if (normalizedDate) row.examDate = normalizedDate;
+        if (!row.scheduledCandidatesProvided && requiredFields.has('scheduledCandidates')) {
+          errors.push('Candidate count is required');
+        } else if (row.scheduledCandidatesProvided &&
+          (!Number.isInteger(row.scheduledCandidates) || row.scheduledCandidates < 0)) {
           errors.push('Candidate count must be filled with a non-negative whole number');
         }
-        if (!['Full Vendor', 'Partial Vendor'].includes(row.installationType)) errors.push('Invalid installation type');
+        if (!row.installationType && requiredFields.has('installationType')) {
+          errors.push('Installation type is required');
+        } else if (row.installationType && !['Full Vendor', 'Partial Vendor'].includes(row.installationType)) {
+          errors.push('Invalid installation type');
+        }
         const vendor = req ? data.vendors.find(v => sameZone(v.zone, req.zone) && sameVendorName(v.vendorName, row.vendorName)) : undefined;
-        if (req && !vendor) errors.push(`Vendor "${row.vendorName}" not approved for zone ${req.zone}`);
-        if (!Number.isFinite(row.localVendorCost) || row.localVendorCost < 0) {
+        if (!row.vendorName && requiredFields.has('vendorName')) errors.push('Vendor Name is required');
+        else if (req && row.vendorName && !vendor) errors.push(`Vendor "${row.vendorName}" not approved for zone ${req.zone}`);
+        if ((row.localVendorCostProvided || requiredFields.has('localVendorCost')) &&
+          (!Number.isFinite(row.localVendorCost) || row.localVendorCost < 0)) {
           errors.push('Local vendor cost must be filled with a non-negative amount');
         }
-        if (!Number.isFinite(row.cameraCount) || row.cameraCount < 0) errors.push('Camera count must be non-negative');
-        if (row.minimumCostProvided && (!Number.isFinite(row.minimumCost) || row.minimumCost < 0)) {
+        if (!row.localVendorCostProvided && requiredFields.has('localVendorCost') && !cost?.error) {
+          errors.push('Local Vendor Cost is required');
+        }
+        if (!row.cameraCountProvided && requiredFields.has('cameraCount')) {
+          errors.push('Camera count is required');
+        } else if (row.cameraCountProvided && (!Number.isFinite(row.cameraCount) || row.cameraCount < 0)) {
+          errors.push('Camera count must be non-negative');
+        }
+        if (!row.minimumCostProvided && requiredFields.has('minimumCost')) errors.push('Minimum cost is required');
+        else if (row.minimumCostProvided && (!Number.isFinite(row.minimumCost) || row.minimumCost < 0)) {
           errors.push('Minimum cost must be a non-negative amount');
         }
-        if (![row.proxyProvidedValue, row.internetProvidedValue].every(value =>
-          value === '' || ['yes', 'no'].includes(value.toLowerCase())
-        )) {
-          errors.push('Proxy and Internet values must be Yes or No');
+        if (!row.proxyProvidedValue && requiredFields.has('proxyProvided')) errors.push('Proxy System Provided is required');
+        else if (row.proxyProvidedValue && !['yes', 'no'].includes(row.proxyProvidedValue.toLowerCase())) {
+          errors.push('Proxy System Provided must be Yes or No');
+        }
+        if (!row.internetProvidedValue && requiredFields.has('internetProvided')) errors.push('Internet Provided is required');
+        else if (row.internetProvidedValue && !['yes', 'no'].includes(row.internetProvidedValue.toLowerCase())) {
+          errors.push('Internet Provided must be Yes or No');
         }
         if (row.storageProvidedValue && !['yes', 'no'].includes(row.storageProvidedValue.toLowerCase())) {
           errors.push('Storage Provided must be Yes or No');
+        }
+        if (!row.storageProvidedValue && !row.storageProvided && requiredFields.has('storageProvided')) {
+          errors.push('Storage Provided is required');
         }
         row.storageItems.forEach((item, index) => {
           if (!['Pen Drive', 'External HDD'].includes(item.type)) errors.push(`Invalid storage ${index + 1} type`);
@@ -240,8 +268,8 @@ export default function BulkUploadPage() {
         const record: InstallationRecord = {
           id: recordId,
           requirementId: reqId,
-          installationType: firstRow.installationType as InstallationRecord['installationType'],
-          vendorId: firstRow.resolvedVendorId!,
+          installationType: (firstRow.installationType || 'Full Vendor') as InstallationRecord['installationType'],
+          vendorId: firstRow.resolvedVendorId || '',
           cameraCount: firstRow.cameraCount,
           proxyProvided: firstRow.proxyProvided,
           internetProvided: firstRow.internetProvided,
@@ -300,6 +328,7 @@ export default function BulkUploadPage() {
         const mergedDates = [...existingDates];
 
         groupRows.forEach(row => {
+          if (!row.examDate) return;
           const existing = mergedDates.find(d => d.examDate === row.examDate);
           if (existing) {
             existing.scheduledCandidates = row.scheduledCandidates;

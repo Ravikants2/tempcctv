@@ -13,12 +13,31 @@ import { CostValue } from '../../components/ui/CostValue';
 import { daysUntilExam, normalizeExamDate } from '../../utils/dates';
 import { PostExamObservationHistory } from '../../components/observations/PostExamObservationHistory';
 import { groupPostExamObservationsByTcCode, tcCodeKey } from '../../utils/postExamObservations';
+import type { RecordMandatoryField } from '../../types';
 
 const PAGE_SIZE = 10;
+const RECORD_MANDATORY_OPTIONS: Array<{ value: RecordMandatoryField; label: string }> = [
+  { value: 'vendorName', label: 'Vendor Name' },
+  { value: 'localVendorCost', label: 'Local Vendor Cost (₹, Excl. Tax)' },
+  { value: 'examDate', label: 'Exam Date' },
+  { value: 'scheduledCandidates', label: 'Scheduled Candidates' },
+  { value: 'installationType', label: 'Installation Type' },
+  { value: 'cameraCount', label: 'Camera Count' },
+  { value: 'proxyProvided', label: 'Proxy System Provided' },
+  { value: 'internetProvided', label: 'Internet Provided' },
+  { value: 'storageProvided', label: 'Storage Provided' },
+  { value: 'minimumCost', label: 'Minimum Cost' },
+];
 
 export default function RecordsPage() {
-  const { data, can, currentUser } = useAuth();
+  const { data, can, currentUser, updateData, addAuditLog } = useAuth();
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<'records' | 'configuration'>('records');
+  const [selectedMandatoryFields, setSelectedMandatoryFields] = useState<RecordMandatoryField[]>(
+    data.recordMandatoryFields ?? ['vendorName', 'localVendorCost']
+  );
+  const [configurationSaved, setConfigurationSaved] = useState(false);
+  const canManageRecordConfiguration = can('manage_users');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [filterClient, setFilterClient] = useState('');
@@ -223,6 +242,59 @@ export default function RecordsPage() {
         </div>
       </div>
 
+      <nav className="mb-5 flex gap-2 border-b border-slate-200" role="tablist" aria-label="Records tabs">
+        <button type="button" role="tab" aria-selected={activeTab === 'records'}
+          onClick={() => setActiveTab('records')}
+          className={`border-b-2 px-4 py-2 text-sm font-medium ${activeTab === 'records' ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
+          Records
+        </button>
+        {canManageRecordConfiguration && (
+          <button type="button" role="tab" aria-selected={activeTab === 'configuration'}
+            onClick={() => setActiveTab('configuration')}
+            className={`border-b-2 px-4 py-2 text-sm font-medium ${activeTab === 'configuration' ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
+            Configuration parameter
+          </button>
+        )}
+      </nav>
+
+      {activeTab === 'configuration' && canManageRecordConfiguration ? (
+        <section className="max-w-3xl space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" role="tabpanel">
+          <header>
+            <h2 className="text-lg font-semibold text-slate-900">Bulk upload mandatory fields</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Choose which record columns must be filled during bulk upload. Invalid values and unmatched requirements will still be reported.
+            </p>
+          </header>
+          {configurationSaved && (
+            <p className="text-sm text-emerald-700" role="status">Mandatory field settings saved.</p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {RECORD_MANDATORY_OPTIONS.map(option => (
+              <label key={option.value} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 text-sm text-slate-700">
+                <input type="checkbox" checked={selectedMandatoryFields.includes(option.value)}
+                  onChange={event => {
+                    setConfigurationSaved(false);
+                    setSelectedMandatoryFields(fields => event.target.checked
+                      ? [...new Set([...fields, option.value])]
+                      : fields.filter(field => field !== option.value));
+                  }} />
+                {option.label}
+              </label>
+            ))}
+          </div>
+          <Button onClick={() => {
+            const fields = RECORD_MANDATORY_OPTIONS
+              .map(option => option.value)
+              .filter(field => selectedMandatoryFields.includes(field));
+            updateData(previous => ({ ...previous, recordMandatoryFields: fields }));
+            addAuditLog('UPDATE', 'RecordMandatoryFields', 'record-mandatory-fields', undefined, fields);
+            setConfigurationSaved(true);
+          }}>
+            Save mandatory fields
+          </Button>
+        </section>
+      ) : (
+      <>
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KPICard title="Requirements" value={matchedRequirementCount}
           subtitle="Click to view matching requirements" color="purple"
@@ -406,6 +478,8 @@ export default function RecordsPage() {
         </div>
         <TablePagination page={currentPage} pageSize={PAGE_SIZE} totalItems={filtered.length} onPageChange={setPage} />
       </div>
+      </>
+      )}
     </div>
   );
 }

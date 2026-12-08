@@ -527,6 +527,23 @@ describe('filtered operational Excel exports', () => {
     }]);
   });
 
+  it('does not treat an empty legacy storage unit as an entered storage item', async () => {
+    const worksheet = XLSX.utils.aoa_to_sheet([
+      ['Client Name', 'Exam Name', 'TC Code', 'Vendor Name', 'Local Vendor Cost'],
+      ['Client', 'Exam', '1001', 'Vendor 1', 5000],
+    ]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Template');
+    const output = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
+    const file = new File([new Uint8Array(output)], 'bulk-template.xlsx');
+
+    await expect(parseBulkInstallationFile(file)).resolves.toMatchObject([{
+      storageItems: [],
+      storageProvided: false,
+      cameraCountProvided: false,
+    }]);
+  });
+
   it('exports every supplied record and keeps headers for an empty filter result', () => {
     const writeFile = vi.spyOn(XLSX, 'writeFile').mockImplementation(() => undefined);
     const installations = Array.from({ length: 15 }, (_, index) => makeInstallation(index));

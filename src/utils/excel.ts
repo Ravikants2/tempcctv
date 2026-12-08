@@ -614,6 +614,7 @@ export interface BulkInstallationRow {
   installationType: string;
   vendorName: string;
   cameraCount: number;
+  cameraCountProvided: boolean;
   proxyProvided: boolean;
   proxyProvidedValue: string;
   internetProvided: boolean;
@@ -662,12 +663,13 @@ export function parseBulkInstallationFile(file: File): Promise<BulkInstallationR
               const sizeMatch = sizeValue.match(/^(\d+(?:\.\d+)?)\s*(GB|TB)$/i);
               const size = marketSize?.size ?? (sizeMatch ? Number(sizeMatch[1]) : readNumber(sizeValue));
               const unit = marketSize?.unit ?? sizeMatch?.[2]?.toUpperCase() ?? String(unitValue ??
-                (legacyFirstSlot ? legacyUnit || (unitValue === undefined ? 'GB' : '') : '')).trim();
+                (legacyFirstSlot ? legacyUnit : '')).trim();
               return { type, quantity, size, unit };
             }).filter(item => item.type || item.quantity || item.size || item.unit);
             const legacyStorageProvided = String(r['Storage Provided'] ?? '').trim().toLowerCase() === 'yes';
             const date = String(r['Exam Dates'] ?? r['Exam Date'] ?? '').trim();
             const scheduledCandidates = String(r['Scheduled Candidates'] ?? '').trim();
+            const cameraCount = String(r['Camera Count'] ?? '').trim();
             const localVendorCost = String(r['Local Vendor Cost'] ?? '').trim();
             const minimumCost = String(r['Minimum Cost'] ?? '').trim();
             const proxyProvidedValue = String(r['Proxy System Provided'] ?? '').trim();
@@ -684,6 +686,7 @@ export function parseBulkInstallationFile(file: File): Promise<BulkInstallationR
               installationType: String(r['Installation Type'] || '').trim(),
               vendorName: String(r['Vendor Name'] || '').trim(),
               cameraCount: readNumber(r['Camera Count']),
+              cameraCountProvided: cameraCount !== '',
               proxyProvided: proxyProvidedValue.toLowerCase() === 'yes',
               proxyProvidedValue,
               internetProvided: internetProvidedValue.toLowerCase() === 'yes',

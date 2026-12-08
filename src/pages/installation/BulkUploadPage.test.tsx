@@ -94,6 +94,7 @@ describe('BulkUploadPage', () => {
       installationType: 'Full Vendor',
       vendorName: 'Test Vendor',
       cameraCount: 10,
+      cameraCountProvided: true,
       proxyProvided: false,
       proxyProvidedValue: 'No',
       internetProvided: false,
@@ -130,5 +131,54 @@ describe('BulkUploadPage', () => {
     expect(updatedData?.installations[0].localVendorCost).toBe(1200);
     expect(updatedData?.examDates.map(date => date.scheduledCandidates)).toEqual([200, 300]);
     expect(updatedData?.quoteRevisions[0].totalCandidates).toBe(500);
+  });
+
+  it('imports a row with only vendor and local cost when optional columns are blank', async () => {
+    vi.spyOn(excel, 'parseBulkInstallationFile').mockResolvedValue([{
+      clientName: 'Other Client',
+      examName: 'Other Exam',
+      tcCode: 'TC-200',
+      examDate: '',
+      scheduledCandidates: 0,
+      scheduledCandidatesProvided: false,
+      installationType: '',
+      vendorName: 'Test Vendor',
+      cameraCount: 0,
+      cameraCountProvided: false,
+      proxyProvided: false,
+      proxyProvidedValue: '',
+      internetProvided: false,
+      internetProvidedValue: '',
+      storageProvided: false,
+      storageProvidedValue: '',
+      storageType: '',
+      storageQuantity: 0,
+      storageSize: 0,
+      storageUnit: '',
+      storageItems: [],
+      localVendorCost: 1200,
+      localVendorCostProvided: true,
+      minimumCost: 0,
+      minimumCostProvided: false,
+      remarks: '',
+      _rowIndex: 2,
+    }]);
+    const file = new File(['bulk upload'], 'bulk-installation.xlsx');
+    const { container } = render(<MemoryRouter><BulkUploadPage /></MemoryRouter>);
+    fireEvent.change(container.querySelector<HTMLInputElement>('input[type="file"]')!, {
+      target: { files: [file] },
+    });
+
+    expect(await screen.findByText('NEW')).toBeInTheDocument();
+    expect(screen.getByText('Errors:')).toHaveTextContent('0');
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 Valid Rows' }));
+
+    await waitFor(() => expect(updatedData?.installations).toHaveLength(1));
+    expect(updatedData?.installations[0]).toMatchObject({
+      vendorId: 'vendor-1',
+      localVendorCost: 1200,
+      installationType: 'Full Vendor',
+    });
+    expect(updatedData?.examDates).toEqual([]);
   });
 });
