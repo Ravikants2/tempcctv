@@ -5,7 +5,9 @@ import { Button } from '../../components/ui/Button';
 import { Input, Select, Textarea } from '../../components/ui/FormFields';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { PostExamObservationHistory } from '../../components/observations/PostExamObservationHistory';
+import { VenueScheduleConflictAlert } from '../../components/VenueScheduleConflictAlert';
 import { groupPostExamObservationsByTcCode, tcCodeKey } from '../../utils/postExamObservations';
+import { getVenueScheduleConflicts } from '../../utils/venueScheduleConflicts';
 import { useAuth } from '../../context/AuthContext';
 import { daysUntilExam, formatExamDate, normalizeExamDate } from '../../utils/dates';
 import { exportApprovalsToExcel } from '../../utils/excel';
@@ -713,6 +715,12 @@ export default function ApprovalsPage() {
                 const examDates = [...new Set(schedules
                   .map(schedule => normalizeExamDate(schedule.examDate) || schedule.examDate))]
                   .sort((left, right) => left.localeCompare(right));
+                const venueScheduleConflicts = getVenueScheduleConflicts(
+                  requirement.id,
+                  data.requirements,
+                  data.installations,
+                  data.examDates
+                );
                 const perCandidate = candidates > 0 ? record.localVendorCost / candidates : undefined;
                 const canApprove = (record.approvalStage || 'surveillance_head') === 'surveillance_head'
                   ? can('approve_surveillance')
@@ -722,7 +730,11 @@ export default function ApprovalsPage() {
                   <article key={record.id} data-approval-card
                     aria-label={`Approval details for TC Code ${requirement.tcCode}`}
                     className={`grid min-w-0 grid-cols-2 gap-x-3 gap-y-3 overflow-hidden rounded-xl border bg-white p-3 shadow-sm transition sm:grid-cols-3 ${approvalCardColumns} xl:items-start xl:gap-2 xl:rounded-none xl:border-x-0 xl:border-t-0 xl:px-3 xl:py-3 ${
-                      isSelected ? 'border-blue-300 ring-2 ring-blue-100' : 'border-slate-200'
+                      isSelected
+                        ? 'border-blue-300 ring-2 ring-blue-100'
+                        : venueScheduleConflicts.length > 0
+                          ? 'border-red-300 bg-red-50'
+                          : 'border-slate-200'
                     }`}>
                     <div className="col-span-2 flex items-center justify-between gap-2 border-b border-slate-100 pb-2 sm:col-span-3 xl:col-span-1 xl:justify-center xl:border-0 xl:pb-0">
                       <input aria-label={`Select TC Code ${requirement.tcCode}`} type="checkbox"
@@ -777,6 +789,11 @@ export default function ApprovalsPage() {
                       />
                       </div>
                     </div>
+                    {venueScheduleConflicts.length > 0 && (
+                      <div className="col-span-2 sm:col-span-3 xl:col-span-full">
+                        <VenueScheduleConflictAlert conflicts={venueScheduleConflicts} />
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 xl:hidden">Vendor</p>
                       <p className="mt-0.5 break-words text-xs font-medium leading-snug text-slate-800 xl:mt-0">{vendorName}</p>

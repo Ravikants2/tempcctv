@@ -20,6 +20,8 @@ import { normalizeExamDate } from '../../utils/dates';
 import { sameZone } from '../../utils/vendorCode';
 import { getRequirementExamSchedule } from '../../utils/calculations';
 import { getVenueCostHistory, type VenueCostHistoryEntry } from '../../utils/venueCosts';
+import { getVenueScheduleConflicts } from '../../utils/venueScheduleConflicts';
+import { VenueScheduleConflictAlert } from '../../components/VenueScheduleConflictAlert';
 import { STORAGE_QUANTITIES, STORAGE_SIZE_OPTIONS } from '../../utils/storageOptions';
 
 interface StorageFormRow extends StorageItem {
@@ -105,6 +107,9 @@ export default function InstallationFormPage() {
   const zoneVendors = data.vendors.filter(v => selectedReq && sameZone(v.zone, selectedReq.zone));
   const examDates = selectedReq
     ? getRequirementExamSchedule(selectedReq.id, data.requirements, data.installations, data.examDates)
+    : [];
+  const venueScheduleConflicts = selectedReq
+    ? getVenueScheduleConflicts(selectedReq.id, data.requirements, data.installations, data.examDates)
     : [];
   const totalCandidates = examDates.reduce((total, date) => total + date.scheduledCandidates, 0);
   const uniqueDates = [...new Set(examDates.map(date => date.examDate))];
@@ -487,6 +492,11 @@ export default function InstallationFormPage() {
               ) : (
                 <p className="text-sm text-amber-700">No exam schedule is recorded. Add exam dates and candidate counts in Requirements.</p>
               )}
+            </div>
+          )}
+          {venueScheduleConflicts.length > 0 && (
+            <div className="mt-4">
+              <VenueScheduleConflictAlert conflicts={venueScheduleConflicts} />
             </div>
           )}
         </section>

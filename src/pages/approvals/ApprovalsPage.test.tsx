@@ -104,6 +104,28 @@ describe('ApprovalsPage', () => {
     });
   });
 
+  it('shows a red venue conflict alert to approvers for a concurrent exam', () => {
+    mockData = {
+      ...initialData,
+      requirements: [
+        ...initialData.requirements,
+        {
+          ...initialData.requirements[0],
+          id: 'requirement-2',
+          clientName: 'Other Client',
+          examName: 'Other Exam',
+          examDate: '2026-02-01',
+        },
+      ],
+    };
+    mockAuthData(mockData);
+
+    render(<ApprovalsPage />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Concurrent exams scheduled at this venue');
+    expect(screen.getByRole('alert')).toHaveTextContent('01/02/2026 · Other Client · Other Exam');
+  });
+
   it('groups urgent pending alerts by exam date before client and exam', () => {
     const examDate = new Date();
     examDate.setDate(examDate.getDate() + 3);
