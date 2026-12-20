@@ -23,6 +23,7 @@ import WorkorderPage from './pages/workorders/WorkorderPage';
 import InstallationStatusPage from './pages/installations/InstallationStatusPage';
 import PostExamObservationPage from './pages/observations/PostExamObservationPage';
 import ReportsPage from './pages/reports/ReportsPage';
+import MasterTempDataPage from './pages/master-data/MasterTempDataPage';
 import HddPendriveRequirementPage from './pages/requirements/HddPendriveRequirementPage';
 import CCTVConfigurationStandardPage from './pages/requirements/CCTVConfigurationStandardPage';
 import { getAccessibleHddTabs } from './pages/requirements/hddPendriveTabs';
@@ -125,6 +126,7 @@ function AppRoutes() {
       <Route path="/requirements"         element={<ProtectedRoute zonalAllowed permission="page:requirements"><RequirementsPage /></ProtectedRoute>} />
       <Route path="/vendors"              element={<ProtectedRoute viewerAllowed zonalAllowed permission="page:vendors"><VendorsPage /></ProtectedRoute>} />
       <Route path="/records"              element={<ProtectedRoute zonalAllowed permission="page:records"><RecordsPage /></ProtectedRoute>} />
+      <Route path="/master-temp-data"     element={<ProtectedRoute zonalAllowed permission="page:records"><MasterTempDataPage /></ProtectedRoute>} />
       <Route path="/workorders"           element={<ProtectedRoute zonalAllowed permission="page:workorders"><WorkorderPage /></ProtectedRoute>} />
       <Route path="/installation-status"  element={<ProtectedRoute zonalAllowed permission="page:installation-status"><InstallationStatusPage /></ProtectedRoute>} />
       <Route path="/approvals"            element={<ProtectedRoute approvalAllowed permission="page:approvals"><ApprovalsPage /></ProtectedRoute>} />

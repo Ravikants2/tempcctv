@@ -46,7 +46,7 @@ export default function RecordsPage() {
   const [filterState, setFilterState] = useState('');
   const [filterCity, setFilterCity] = useState('');
   const [filterTcCode, setFilterTcCode] = useState('');
-  const [approvalFilter, setApprovalFilter] = useState<'all' | 'pending' | 'approved' | 'returned'>('all');
+  const [approvalFilter, setApprovalFilter] = useState<'all' | 'pending' | 'returned'>('all');
   const [pendingProjectsOpen, setPendingProjectsOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -55,6 +55,7 @@ export default function RecordsPage() {
   const scopedInstallations = data.installations.filter(inst =>
     scopedRequirements.some(requirement => requirement.id === inst.requirementId)
   );
+  const activeScopedInstallations = scopedInstallations.filter(inst => inst.approvalStatus !== 'approved');
   const observationEntriesByTcCode = useMemo(() => groupPostExamObservationsByTcCode(
     data.postExamObservations,
     data.installations,
@@ -70,7 +71,7 @@ export default function RecordsPage() {
   const cities = [...new Set(scopedRequirements
     .filter(r => (!filterZone || r.zone === filterZone) && (!filterState || r.state === filterState))
     .map(r => r.city))].sort();
-  const filteredWithoutApproval = scopedInstallations.filter(inst => {
+  const filteredWithoutApproval = activeScopedInstallations.filter(inst => {
     const req = scopedRequirements.find(r => r.id === inst.requirementId);
     if (!req) return false;
     if (filterClient && req.clientName !== filterClient) return false;
@@ -132,7 +133,6 @@ export default function RecordsPage() {
   const pendingCount = baseInstallationRows.filter(installation =>
     (installation.approvalStatus || 'pending') === 'pending'
   ).length;
-  const approvedCount = baseInstallationRows.filter(installation => installation.approvalStatus === 'approved').length;
   const returnedCount = baseInstallationRows.filter(installation => installation.approvalStatus === 'returned').length;
   const pendingByProject = [...baseInstallationRows
     .filter(installation => (installation.approvalStatus || 'pending') === 'pending')
@@ -193,7 +193,7 @@ export default function RecordsPage() {
     return [{ requirementId, examDate, scheduledCandidates: date.scheduledCandidates }];
   });
 
-  const showApprovalStatus = (status: 'all' | 'pending' | 'approved' | 'returned') => {
+  const showApprovalStatus = (status: 'all' | 'pending' | 'returned') => {
     setApprovalFilter(status);
     setPage(1);
   };
@@ -304,8 +304,6 @@ export default function RecordsPage() {
         <KPICard title="Pending approval" value={pendingCount}
           subtitle="Click to review pending quotations" color="orange"
           onClick={() => showApprovalStatus('pending')} />
-        <KPICard title="Approved" value={approvedCount}
-          subtitle="Locked after approval" color="green" onClick={() => showApprovalStatus('approved')} />
         <KPICard title="Sent back" value={returnedCount}
           subtitle="Changes requested" color="red" onClick={() => showApprovalStatus('returned')} />
       </div>
@@ -383,7 +381,6 @@ export default function RecordsPage() {
           options={[
             { value: 'all', label: 'All statuses' },
             { value: 'pending', label: 'Pending approval' },
-            { value: 'approved', label: 'Approved' },
             { value: 'returned', label: 'Sent back' },
           ]} className="w-44" />
         <Select label="Zone" value={filterZone} onChange={e => { setFilterZone(e.target.value); setFilterState(''); setFilterCity(''); setPage(1); }}

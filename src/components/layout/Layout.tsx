@@ -23,6 +23,7 @@ const navItems = [
   { to: '/requirements',         label: 'Requirements',       icon: FileText,        permission: 'page:requirements' },
   { to: '/vendors',              label: 'Vendors',             icon: Users,           permission: 'page:vendors' },
   { to: '/records',              label: 'Records',             icon: ClipboardList,   permission: 'page:records' },
+  { to: '/master-temp-data',      label: 'Create Master Temp. data', icon: ClipboardCheck, permission: 'page:records' },
   { to: '/workorders',           label: 'Workorder',           icon: ClipboardCheck,  permission: 'page:workorders' },
   { to: '/installation-status',  label: 'Temp. CCTV intallation status', icon: Activity, permission: 'page:installation-status' },
   { to: '/post-exam-observations', label: 'Post exam Observation', icon: ClipboardList, permission: 'page:post-exam-observations' },

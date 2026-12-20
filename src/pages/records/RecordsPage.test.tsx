@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AppData } from '../../types';
+import type { AppData, InstallationRecord, RequirementMaster } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { getInitialData } from '../../utils/storage';
 import RecordsPage from './RecordsPage';
@@ -49,5 +49,47 @@ describe('RecordsPage configuration', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save mandatory fields' }));
 
     expect(savedData?.recordMandatoryFields).toEqual(['vendorName', 'examDate']);
+  });
+
+  it('does not show approved installations in the records table', () => {
+    const requirement = (tcCode: string): RequirementMaster => ({
+      id: `requirement-${tcCode}`,
+      zone: 'East 1',
+      state: 'State',
+      city: 'City',
+      tcCode,
+      tcName: `TC ${tcCode}`,
+      clientName: 'Client',
+      examName: 'Exam',
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    });
+    const installation = (id: string, requirementId: string, approvalStatus: InstallationRecord['approvalStatus']): InstallationRecord => ({
+      id,
+      requirementId,
+      installationType: 'Full Vendor',
+      vendorId: 'vendor-1',
+      cameraCount: 4,
+      proxyProvided: true,
+      internetProvided: true,
+      storageProvided: false,
+      localVendorCost: 10000,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedBy: 'admin',
+      updatedAt: '2026-01-01',
+      approvalStatus,
+    });
+    data.requirements = [requirement('TC-PENDING'), requirement('TC-APPROVED')];
+    data.installations = [
+      installation('pending', 'requirement-TC-PENDING', 'pending'),
+      installation('approved', 'requirement-TC-APPROVED', 'approved'),
+    ];
+
+    render(<MemoryRouter><RecordsPage /></MemoryRouter>);
+
+    expect(screen.getByText('TC-PENDING')).toBeInTheDocument();
+    expect(screen.queryByText('TC-APPROVED')).not.toBeInTheDocument();
   });
 });
