@@ -794,6 +794,90 @@ export function exportRecordsToExcel(
   XLSX.writeFile(workbook, `ion-cctv-records-${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
+export function exportMasterTempDataToExcel(
+  installations: InstallationRecord[],
+  data: Pick<AppData,
+    'installations' | 'requirements' | 'vendors' | 'examDates' | 'users' |
+    'approvalEvents' | 'postExamObservations'
+  >
+): void {
+  const requirementsById = new Map(data.requirements.map(requirement => [requirement.id, requirement]));
+  const vendorsById = new Map(data.vendors.map(vendor => [vendor.id, vendor]));
+  const usersById = new Map(data.users.map(user => [user.id, user]));
+  const rows = installations.map((installation, index) => {
+    const requirement = requirementsById.get(installation.requirementId);
+    const vendor = vendorsById.get(installation.vendorId);
+    const dates = data.examDates
+      .filter(date => date.installationRecordId === installation.id)
+      .sort((left, right) => left.examDate.localeCompare(right.examDate));
+    const approvalEvents = data.approvalEvents
+      .filter(event => event.installationRecordId === installation.id && event.action === 'approved')
+      .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+    const finalApproval = approvalEvents[approvalEvents.length - 1];
+    const tcCodeKey = requirement?.tcCode.trim().toLocaleUpperCase() || '';
+    const observationCount = data.postExamObservations.filter(observation => {
+      const observationInstallation = data.installations.find(item => item.id === observation.installationRecordId);
+      const observationRequirement = observationInstallation
+        ? requirementsById.get(observationInstallation.requirementId)
+        : undefined;
+      return observationRequirement?.tcCode.trim().toLocaleUpperCase() === tcCodeKey;
+    }).length;
+    return {
+      'S No': index + 1,
+      'Client': requirement?.clientName || '',
+      'Exam': requirement?.examName || '',
+      'Zone': requirement?.zone || '',
+      'State': requirement?.state || '',
+      'City': requirement?.city || '',
+      'TC Code': requirement ? trimTCCode(requirement.tcCode) : '',
+      'TC Name': requirement?.tcName || '',
+      'Exam Dates': dates.map(date => normalizeExamDate(date.examDate) || date.examDate).join(', '),
+      'Scheduled Candidates': dates.reduce((total, date) => total + date.scheduledCandidates, 0),
+      'Vendor': vendor?.vendorName || '',
+      'Installation Type': installation.installationType,
+      'Camera Count': installation.cameraCount,
+      'Proxy Provided': installation.proxyProvided ? 'Yes' : 'No',
+      'Internet Provided': installation.internetProvided ? 'Yes' : 'No',
+      'Storage Provided': installation.storageProvided ? 'Yes' : 'No',
+      'External Storage Details': (installation.storageItems?.length
+        ? installation.storageItems
+        : installation.storageProvided && installation.storageType
+          ? [{
+              type: installation.storageType,
+              quantity: installation.storageQuantity || 1,
+              size: installation.storageSize || 0,
+              unit: installation.storageUnit || 'GB',
+            }]
+          : [] as StorageItem[]
+      ).map(item => `${item.type}: ${item.quantity} x ${item.size} ${item.unit}`).join('; '),
+      'Local Vendor Cost (Excl. Tax)': installation.localVendorCost,
+      'Minimum Cost': installation.minimumCost ?? '',
+      'Quote Remarks': installation.remarks || '',
+      'Created By': usersById.get(installation.createdBy)?.name || installation.createdBy,
+      'Updated By': usersById.get(installation.updatedBy)?.name || installation.updatedBy,
+      'Approved By': finalApproval
+        ? usersById.get(finalApproval.userId)?.name || finalApproval.userId
+        : '',
+      'Approved At': finalApproval?.createdAt || '',
+      'Approval Remarks': approvalEvents.map(event => event.remarks).filter(Boolean).join(' | '),
+      'Post-exam Observation Count': observationCount,
+    };
+  });
+  const headers = [
+    'S No', 'Client', 'Exam', 'Zone', 'State', 'City', 'TC Code', 'TC Name',
+    'Exam Dates', 'Scheduled Candidates', 'Vendor', 'Installation Type', 'Camera Count',
+    'Proxy Provided', 'Internet Provided', 'Storage Provided', 'External Storage Details',
+    'Local Vendor Cost (Excl. Tax)', 'Minimum Cost', 'Quote Remarks', 'Created By',
+    'Updated By', 'Approved By', 'Approved At', 'Approval Remarks',
+    'Post-exam Observation Count',
+  ];
+  const worksheet = XLSX.utils.aoa_to_sheet([headers]);
+  XLSX.utils.sheet_add_json(worksheet, rows, { origin: 'A2', skipHeader: true });
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Master Temp. Data');
+  XLSX.writeFile(workbook, `master-temp-data-${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
 export function exportApprovalsToExcel(
   records: InstallationRecord[],
   data: Pick<AppData, 'requirements' | 'vendors' | 'quoteRevisions' | 'approvalEvents' | 'users'>,

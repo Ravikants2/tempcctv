@@ -13,6 +13,7 @@ import type {
 } from '../types';
 import {
   exportApprovalsToExcel,
+  exportMasterTempDataToExcel,
   createInstallationTemplate,
   createTCCenterCCTVTemplate,
   createTCCenterTemplate,
@@ -607,5 +608,51 @@ describe('filtered operational Excel exports', () => {
 
     exportApprovalsToExcel([], data, 'Pending approval queue');
     expect(readHeaders(writeFile.mock.calls[1][0], 'Approvals')).toContain('Approval Status');
+  });
+
+  it('exports complete approved master data details', () => {
+    const writeFile = vi.spyOn(XLSX, 'writeFile').mockImplementation(() => undefined);
+    const installation = makeInstallation(0);
+    installation.approvalStatus = 'approved';
+    installation.remarks = 'Quote remarks';
+    const data = {
+      installations: [installation],
+      requirements: [makeRequirement(0)],
+      vendors: [makeVendor(0)],
+      examDates: [{
+        id: 'date-1',
+        installationRecordId: installation.id,
+        examDate: '2026-01-10',
+        scheduledCandidates: 100,
+      }],
+      users: [{
+        id: 'admin',
+        name: 'Admin User',
+        email: 'admin@example.com',
+        role: 'super_admin' as const,
+      }],
+      approvalEvents: [{
+        id: 'event-1',
+        installationRecordId: installation.id,
+        stage: 'enablement_head' as const,
+        action: 'approved' as const,
+        userId: 'admin',
+        remarks: 'Approval remarks',
+        quoteRevisionId: 'revision-1',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      }],
+      postExamObservations: [],
+    };
+
+    exportMasterTempDataToExcel([installation], data);
+
+    expect(readRows(writeFile.mock.calls[0][0], 'Master Temp. Data')[0]).toMatchObject({
+      'TC Code': '1000',
+      'Exam Dates': '2026-01-10',
+      'Scheduled Candidates': 100,
+      'Quote Remarks': 'Quote remarks',
+      'Approval Remarks': 'Approval remarks',
+      'Approved By': 'Admin User',
+    });
   });
 });

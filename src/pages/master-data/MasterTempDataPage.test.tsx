@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppData, InstallationRecord, RequirementMaster } from '../../types';
@@ -47,6 +47,23 @@ describe('MasterTempDataPage', () => {
       installation('approved', 'requirement-TC-APPROVED', 'approved'),
       installation('pending', 'requirement-TC-PENDING', 'pending'),
     ];
+    data.examDates = [{
+      id: 'date-1',
+      installationRecordId: 'approved',
+      examDate: '2026-01-10',
+      scheduledCandidates: 100,
+    }];
+    data.approvalEvents = [{
+      id: 'event-1',
+      installationRecordId: 'approved',
+      stage: 'enablement_head',
+      action: 'approved',
+      userId: 'user-1',
+      remarks: 'Approved with remarks',
+      quoteRevisionId: 'revision-1',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    }];
+    data.installations[0].remarks = 'Quote remarks';
     data.users = [{
       id: 'user-1',
       name: 'Zonal User',
@@ -74,8 +91,17 @@ describe('MasterTempDataPage', () => {
   it('shows approved TC details and excludes pending records', () => {
     render(<MemoryRouter><MasterTempDataPage /></MemoryRouter>);
 
-    expect(screen.getByRole('heading', { name: 'Create Master Temp. data' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Master Temp. Data' })).toBeInTheDocument();
     expect(screen.getByText('TC-APPROVED')).toBeInTheDocument();
     expect(screen.queryByText('TC-PENDING')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', {
+      name: 'View 1 exam date for TC TC-APPROVED',
+    }));
+
+    expect(screen.getAllByText('Quote remarks')).toHaveLength(2);
+    expect(screen.getByText('Approved with remarks')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Approval alert' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Post-exam observations' })).toBeInTheDocument();
   });
 });
