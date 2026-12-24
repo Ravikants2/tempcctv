@@ -480,7 +480,7 @@ describe('HddPendriveRequirementPage', () => {
       'TC Name': 'Old Center Name',
       'No. of Nodes': '2',
       '# Camera Count': '24',
-      'Per Hr footage Size(GB)': '0.09375',
+      'Per Hr footage Size(GB)': '0.09',
     };
     Object.entries(filterValues).forEach(([label, value]) => {
       const filter = label === 'TC Code'

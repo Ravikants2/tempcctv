@@ -163,7 +163,7 @@ export function calculatePerHourFootageSizeGb(
     cameras < 0 ||
     mbPerCameraPerHour < 0
   ) return undefined;
-  return cameras * mbPerCameraPerHour / 1024;
+  return Math.round((cameras * mbPerCameraPerHour / 1024) * 100) / 100;
 }
 
 function matchesSelectedValue(row: TCCenterCCTVExcelRow, key: keyof TCCenterCCTVExcelRow, selected: string): boolean {
