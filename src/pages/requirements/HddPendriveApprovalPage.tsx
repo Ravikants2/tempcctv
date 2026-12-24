@@ -104,6 +104,7 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
           recordingHours: '',
           footageSizeGb: summary?.footageSizeGb ?? '',
           footageSizePerCameraPerHourMb: summary?.footageSizePerCameraPerHourMb ?? '',
+          perHourFootageSizeGb: '',
           screenshot1RecordingHours: recordings[0].recordingHours ?? '',
           screenshot1FootageSizeGb: recordings[0].footageSizeGb ?? '',
           screenshot2RecordingHours: recordings[1].recordingHours ?? '',

@@ -18,6 +18,7 @@ import {
   createTCCenterCCTVTemplate,
   createTCCenterTemplate,
   exportTCCenterCCTVDataToExcel,
+  exportTCCenterMasterDataToExcel,
   exportRecordsToExcel,
   exportRequirementsToExcel,
   exportTCCentersToExcel,
@@ -334,6 +335,30 @@ describe('TC Center CCTV Excel tools', () => {
       'Footage Size (GB)': 3,
       'Footage Size Per Camera Per Hr (MB)': 32,
       'Resubmission Remarks': '',
+    });
+  });
+
+  it('exports Master Data with the calculated per-hour footage size', () => {
+    const writeFile = vi.spyOn(XLSX, 'writeFile').mockImplementation(() => undefined);
+
+    exportTCCenterMasterDataToExcel([row]);
+
+    const workbook = writeFile.mock.calls[0][0];
+    expect(readHeaders(workbook, 'Master Data')).toEqual([
+      'Zone',
+      'State',
+      'City',
+      'TC Code',
+      'TC Type',
+      'TC Name',
+      'No. of Nodes',
+      '# Camera Count',
+      'Per Hr  footage Size(GB)',
+    ]);
+    expect(readRows(workbook, 'Master Data')[0]).toMatchObject({
+      'TC Code': '37512',
+      '# Camera Count': 24,
+      'Per Hr  footage Size(GB)': 0.75,
     });
   });
 

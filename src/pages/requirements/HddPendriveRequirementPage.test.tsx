@@ -479,10 +479,8 @@ describe('HddPendriveRequirementPage', () => {
       'TC Type': 'iDZ',
       'TC Name': 'Old Center Name',
       'No. of Nodes': '2',
-      'CCTV Setup Type': 'Venue',
       '# Camera Count': '24',
-      'Footage Size (GB)': '0.08203125',
-      'Footage Size Per Camera Per Hr (MB)': '4',
+      'Per Hr footage Size(GB)': '0.09375',
     };
     Object.entries(filterValues).forEach(([label, value]) => {
       const filter = label === 'TC Code'
@@ -492,6 +490,9 @@ describe('HddPendriveRequirementPage', () => {
     });
 
     expect(screen.getByRole('heading', { name: 'Master Data' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Per Hr footage Size(GB)' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'CCTV Setup Type' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Footage Size (GB)' })).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Filter TC Code' })).toHaveValue('1001');
     expect(screen.getByRole('cell', { name: 'Old Center Name' })).toBeInTheDocument();
     expect(screen.queryByRole('cell', { name: 'Pending Center' })).not.toBeInTheDocument();

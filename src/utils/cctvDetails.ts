@@ -112,6 +112,16 @@ export const CCTV_DETAIL_COLUMNS: Array<{ key: keyof TCCenterCCTVExcelRow; label
   { key: 'footageSizePerCameraPerHourMb', label: 'Footage Size Per Camera Per Hr (MB)' },
 ];
 
+export const MASTER_DATA_COLUMNS: Array<{ key: keyof TCCenterCCTVExcelRow; label: string }> = [
+  ...CCTV_DETAIL_COLUMNS
+    .filter(({ key }) => key !== 'cctvSetupType' && key !== 'footageSizeGb')
+    .map(column =>
+      column.key === 'footageSizePerCameraPerHourMb'
+        ? { key: 'perHourFootageSizeGb' as const, label: 'Per Hr  footage Size(GB)' }
+        : column
+    ),
+];
+
 export const EMPTY_CCTV_FILTER_VALUE = '__empty__';
 
 export type CCTVDetailsFilters = Record<keyof TCCenterCCTVExcelRow, string>;
@@ -130,6 +140,7 @@ export function createEmptyCCTVDetailsFilters(): CCTVDetailsFilters {
     recordingHours: '',
     footageSizeGb: '',
     footageSizePerCameraPerHourMb: '',
+    perHourFootageSizeGb: '',
     screenshot1RecordingHours: '',
     screenshot1FootageSizeGb: '',
     screenshot2RecordingHours: '',
@@ -137,6 +148,22 @@ export function createEmptyCCTVDetailsFilters(): CCTVDetailsFilters {
     screenshot3RecordingHours: '',
     screenshot3FootageSizeGb: '',
   };
+}
+
+export function calculatePerHourFootageSizeGb(
+  cameraCount: string | number,
+  footageSizePerCameraPerHourMb: string | number
+): number | undefined {
+  if (cameraCount === '' || footageSizePerCameraPerHourMb === '') return undefined;
+  const cameras = Number(cameraCount);
+  const mbPerCameraPerHour = Number(footageSizePerCameraPerHourMb);
+  if (
+    !Number.isFinite(cameras) ||
+    !Number.isFinite(mbPerCameraPerHour) ||
+    cameras < 0 ||
+    mbPerCameraPerHour < 0
+  ) return undefined;
+  return cameras * mbPerCameraPerHour / 1024;
 }
 
 function matchesSelectedValue(row: TCCenterCCTVExcelRow, key: keyof TCCenterCCTVExcelRow, selected: string): boolean {
@@ -155,9 +182,10 @@ export function normalizeNumericTCCodeSearch(value: string): string {
 
 export function filterCCTVDetails(
   rows: TCCenterCCTVExcelRow[],
-  filters: CCTVDetailsFilters
+  filters: CCTVDetailsFilters,
+  columns: Array<{ key: keyof TCCenterCCTVExcelRow }> = CCTV_DETAIL_COLUMNS
 ): TCCenterCCTVExcelRow[] {
-  return rows.filter(row => CCTV_DETAIL_COLUMNS.every(({ key }) =>
+  return rows.filter(row => columns.every(({ key }) =>
     matchesSelectedValue(row, key, filters[key])
   ));
 }
@@ -165,11 +193,12 @@ export function filterCCTVDetails(
 export function getCCTVDetailsFilterOptions(
   rows: TCCenterCCTVExcelRow[],
   filters: CCTVDetailsFilters,
-  key: keyof TCCenterCCTVExcelRow
+  key: keyof TCCenterCCTVExcelRow,
+  columns: Array<{ key: keyof TCCenterCCTVExcelRow }> = CCTV_DETAIL_COLUMNS
 ): Array<{ value: string; label: string }> {
-  const columnIndex = CCTV_DETAIL_COLUMNS.findIndex(column => column.key === key);
+  const columnIndex = columns.findIndex(column => column.key === key);
   const relevantRows = rows.filter(row =>
-    CCTV_DETAIL_COLUMNS.slice(0, columnIndex).every(column =>
+    columns.slice(0, columnIndex).every(column =>
       matchesSelectedValue(row, column.key, filters[column.key])
     )
   );
@@ -184,11 +213,12 @@ export function getCCTVDetailsFilterOptions(
 export function updateCCTVDetailsFilter(
   filters: CCTVDetailsFilters,
   key: keyof TCCenterCCTVExcelRow,
-  value: string
+  value: string,
+  columns: Array<{ key: keyof TCCenterCCTVExcelRow }> = CCTV_DETAIL_COLUMNS
 ): CCTVDetailsFilters {
-  const columnIndex = CCTV_DETAIL_COLUMNS.findIndex(column => column.key === key);
+  const columnIndex = columns.findIndex(column => column.key === key);
   const next = { ...filters, [key]: value };
-  CCTV_DETAIL_COLUMNS.slice(columnIndex + 1).forEach(column => {
+  columns.slice(columnIndex + 1).forEach(column => {
     next[column.key] = '';
   });
   return next;

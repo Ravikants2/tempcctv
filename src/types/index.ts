@@ -127,6 +127,7 @@ export interface TCCenterCCTVExcelRow {
   recordingHours?: string | number;
   footageSizeGb: string | number;
   footageSizePerCameraPerHourMb: string | number;
+  perHourFootageSizeGb?: string | number;
   screenshot1RecordingHours?: string | number;
   screenshot1FootageSizeGb?: string | number;
   screenshot2RecordingHours?: string | number;

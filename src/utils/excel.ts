@@ -13,6 +13,7 @@ import type {
   VendorMaster,
 } from '../types';
 import { normalizeExamDate } from './dates';
+import { calculatePerHourFootageSizeGb } from './cctvDetails';
 import {
   canonicalizeOption,
   CCTV_SETUP_TYPE_OPTIONS,
@@ -470,6 +471,38 @@ export function exportTCCenterCCTVDataToExcel(rows: TCCenterCCTVExportRow[]): vo
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, createTCCenterCCTVWorksheet(rows, tcCenterCCTVColumns), 'CCTV Details');
   XLSX.writeFile(workbook, `ion-cctv-details-${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+export function exportTCCenterMasterDataToExcel(rows: TCCenterCCTVExportRow[]): void {
+  const columns: Array<[string, keyof TCCenterCCTVExcelRow]> = [
+    ['Zone', 'zone'],
+    ['State', 'state'],
+    ['City', 'city'],
+    ['TC Code', 'tcCode'],
+    ['TC Type', 'tcType'],
+    ['TC Name', 'tcName'],
+    ['No. of Nodes', 'nodes'],
+    ['# Camera Count', 'cameraCount'],
+  ];
+  const worksheet = XLSX.utils.aoa_to_sheet([
+    [...columns.map(([header]) => header), 'Per Hr  footage Size(GB)'],
+    ...rows.map(row => [
+      ...columns.map(([, key]) =>
+        key === 'tcCode'
+          ? trimTCCode(row.tcCode)
+          : key === 'tcType'
+            ? normalizeLegacyTCType(row.tcType)
+            : row[key]
+      ),
+      calculatePerHourFootageSizeGb(
+        row.cameraCount,
+        row.footageSizePerCameraPerHourMb
+      ) ?? '',
+    ]),
+  ]);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Master Data');
+  XLSX.writeFile(workbook, `ion-cctv-master-data-${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 export interface TCCenterCCTVImportRow {

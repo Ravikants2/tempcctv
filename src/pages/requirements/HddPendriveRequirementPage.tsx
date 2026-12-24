@@ -11,6 +11,7 @@ import {
   downloadTCCenterCCTVTemplate,
   downloadTemplate,
   exportTCCenterCCTVDataToExcel,
+  exportTCCenterMasterDataToExcel,
   exportTCCentersToExcel,
   parseTCCenterCCTVFile,
   parseTCCenterFile,
@@ -28,6 +29,8 @@ import {
 } from '../../types';
 import {
   CCTV_DETAIL_COLUMNS,
+  MASTER_DATA_COLUMNS,
+  calculatePerHourFootageSizeGb,
   calculateFootageSizePerCameraPerHourMb,
   createEmptyCCTVDetailsFilters,
   filterCCTVDetails,
@@ -399,15 +402,19 @@ export default function HddPendriveRequirementPage() {
       cameraCount: detail.cameraCount,
       footageSizeGb: summary?.footageSizeGb ?? '',
       footageSizePerCameraPerHourMb: summary?.footageSizePerCameraPerHourMb ?? '',
+      perHourFootageSizeGb: calculatePerHourFootageSizeGb(
+        detail.cameraCount,
+        summary?.footageSizePerCameraPerHourMb ?? ''
+      ) ?? '',
       ...getCCTVExcelRecordingValues(detail),
     }];
   });
   const updateMasterDataFilter = (key: keyof TCCenterCCTVExcelRow, value: string) => {
     const normalizedValue = key === 'tcCode' ? normalizeNumericTCCodeSearch(value) : value;
-    setMasterDataFilters(previous => updateCCTVDetailsFilter(previous, key, normalizedValue));
+    setMasterDataFilters(previous => updateCCTVDetailsFilter(previous, key, normalizedValue, MASTER_DATA_COLUMNS));
     setMasterDataPage(1);
   };
-  const filteredMasterDataRows = filterCCTVDetails(masterDataRows, masterDataFilters);
+  const filteredMasterDataRows = filterCCTVDetails(masterDataRows, masterDataFilters, MASTER_DATA_COLUMNS);
   const masterDataPageCount = Math.max(1, Math.ceil(filteredMasterDataRows.length / PAGE_SIZE));
   const currentMasterDataPage = Math.min(masterDataPage, masterDataPageCount);
   const masterDataPageRows = filteredMasterDataRows.slice(
@@ -1398,7 +1405,7 @@ export default function HddPendriveRequirementPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => exportTCCenterCCTVDataToExcel(filteredMasterDataRows)}
+              onClick={() => exportTCCenterMasterDataToExcel(filteredMasterDataRows)}
             >
               <Download size={14} /> Excel ({filteredMasterDataRows.length})
             </Button>
@@ -1408,14 +1415,14 @@ export default function HddPendriveRequirementPage() {
               <SortableTable className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-gray-50">
-                    {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
+                    {MASTER_DATA_COLUMNS.map(({ key, label }) => (
                       <th key={key} className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
                         {label}
                       </th>
                     ))}
                   </tr>
                   <tr className="border-b bg-white">
-                    {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
+                    {MASTER_DATA_COLUMNS.map(({ key, label }) => (
                       <th key={key} className="px-2 py-2">
                         {key === 'tcCode' ? (
                           <Input
@@ -1432,7 +1439,7 @@ export default function HddPendriveRequirementPage() {
                             aria-label={`Filter ${label}`}
                             value={masterDataFilters[key]}
                             onChange={event => updateMasterDataFilter(key, event.target.value)}
-                            options={getCCTVDetailsFilterOptions(masterDataRows, masterDataFilters, key)}
+                            options={getCCTVDetailsFilterOptions(masterDataRows, masterDataFilters, key, MASTER_DATA_COLUMNS)}
                             placeholder={`All ${label}`}
                             className="min-w-[7rem] px-2 py-1 text-xs"
                           />
@@ -1444,7 +1451,7 @@ export default function HddPendriveRequirementPage() {
                 <tbody>
                   {masterDataPageRows.length === 0 ? (
                     <tr>
-                      <td colSpan={CCTV_DETAIL_COLUMNS.length} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={MASTER_DATA_COLUMNS.length} className="px-4 py-8 text-center text-gray-400">
                         {masterDataRows.length === 0
                           ? 'No approved CCTV data available.'
                           : 'No approved CCTV data matches the filters.'}
@@ -1452,7 +1459,7 @@ export default function HddPendriveRequirementPage() {
                     </tr>
                   ) : masterDataPageRows.map((row, index) => (
                     <tr key={`${row.tcCode}-${index}`} className="border-t hover:bg-gray-50">
-                      {CCTV_DETAIL_COLUMNS.map(({ key }) => (
+                      {MASTER_DATA_COLUMNS.map(({ key }) => (
                         <td key={key} className="whitespace-nowrap px-4 py-3">{row[key] === '' ? '—' : row[key]}</td>
                       ))}
                     </tr>
