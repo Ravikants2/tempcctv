@@ -24,4 +24,12 @@ describe('HDD/Pen Drive tab permissions', () => {
       expect(hasHddPermission(role, deny, 'hdd:surveillance-approval:decide')).toBe(true);
     }
   });
+
+  it('exposes Notifications whenever a user can access an HDD section', () => {
+    const tabs = getAccessibleHddTabs('custom', permission =>
+      permission === 'hdd:cctv-details:view'
+    );
+
+    expect(tabs.map(tab => tab.slug)).toContain('notifications');
+  });
 });

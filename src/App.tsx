@@ -25,6 +25,7 @@ import PostExamObservationPage from './pages/observations/PostExamObservationPag
 import ReportsPage from './pages/reports/ReportsPage';
 import MasterTempDataPage from './pages/master-data/MasterTempDataPage';
 import HddPendriveRequirementPage from './pages/requirements/HddPendriveRequirementPage';
+import NotificationPage from './pages/notifications/NotificationPage';
 import CCTVConfigurationStandardPage from './pages/requirements/CCTVConfigurationStandardPage';
 import { getAccessibleHddTabs } from './pages/requirements/hddPendriveTabs';
 
@@ -134,6 +135,7 @@ function AppRoutes() {
       <Route path="/reports" element={<ProtectedRoute viewerAllowed zonalAllowed permission="page:reports"><ReportsPage /></ProtectedRoute>} />
       <Route path="/camera-configuration-standard" element={<CCTVConfigurationStandardPage />} />
       <Route path="/hdd-pendrive-requirement/*" element={<ProtectedRoute viewerAllowed zonalAllowed permissions={accessibleHddTabs.map(tab => tab.permission)}><HddPendriveRequirementPage /></ProtectedRoute>} />
+      <Route path="/notifications" element={<ProtectedRoute viewerAllowed zonalAllowed><NotificationPage category="temp-cctv" /></ProtectedRoute>} />
       <Route path="/users"                element={<ProtectedRoute permission="manage_users"><UserManagementPage /></ProtectedRoute>} />
       <Route path="/approval-alert-criteria" element={<ProtectedRoute permission="manage_users"><ApprovalAlertCriteriaPage /></ProtectedRoute>} />
       <Route path="/installation/new"     element={<ProtectedRoute zonalAllowed permission="records:create"><InstallationFormPage /></ProtectedRoute>} />

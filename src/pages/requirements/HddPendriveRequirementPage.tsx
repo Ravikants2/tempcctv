@@ -52,6 +52,7 @@ import { compressCCTVScreenshot } from '../../utils/cctvScreenshots';
 import { CCTVStandardConfirmation } from './CCTVConfigurationStandardPage';
 import HddPendriveDashboard from './HddPendriveDashboard';
 import HddPendriveApprovalPage from './HddPendriveApprovalPage';
+import NotificationPage from '../notifications/NotificationPage';
 import { getAccessibleHddTabs, hasHddPermission, hddPendriveTabs } from './hddPendriveTabs';
 
 const PAGE_SIZE = 10;
@@ -1460,6 +1461,8 @@ export default function HddPendriveRequirementPage() {
         <HddPendriveApprovalPage />
       ) : activeTab.slug === 'surveillance-approval' ? (
         <HddPendriveApprovalPage stage="surveillance" />
+      ) : activeTab.slug === 'notifications' ? (
+        <NotificationPage category="hdd" />
       ) : activeTab.slug === 'master-data' ? (
         <section
           id="hdd-requirement-tab-panel"

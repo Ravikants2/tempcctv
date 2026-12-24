@@ -111,6 +111,29 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
   });
 
+  it('shows the HDD Notifications tab and navigates to the pending activity', async () => {
+    mockData.cctvDetails = [{
+      id: 'cctv-detail-returned',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'Venue',
+      cameraCount: 24,
+      footageSizeGb: 0.08203125,
+      approvalStatus: 'returned',
+      revision: 1,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    }];
+    renderPage('/hdd-pendrive-requirement/notifications');
+
+    expect(screen.getByRole('heading', { name: 'Notifications (1)' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {
+      name: /CCTV details for TC Center TC-1001 were sent back/,
+    }));
+    expect(screen.getByRole('heading', { name: 'CCTV Details' })).toBeInTheDocument();
+  });
+
   it('summarizes HDD workflow statuses and drills into records with a back action', () => {
     mockData.tcCenters[0].cctvEditEnabled = true;
     mockData.tcCenters.push(
@@ -929,11 +952,50 @@ describe('HddPendriveRequirementPage', () => {
       name:
       'CCTV editing has been enabled for TC Center TC-1001. You can now update the CCTV details.'
     });
+    expect(screen.getByRole('dialog', { name: /Pending activity notifications/ })).toBeInTheDocument();
     fireEvent.click(notification);
     expect(screen.getByText('Pending CCTV details')).toBeInTheDocument();
   });
 
+  it('clears all login notifications from the popup at once', async () => {
+    mockData.tcCenters[0].cctvEditEnabled = true;
+    mockData.tcCenters[0].cctvEditEnabledAt = '2026-01-03T00:00:00.000Z';
+    mockData.tcCenters[0].cctvEditRequestedBy = 'admin';
+    mockData.installations.push({
+      id: 'installation-pending-work',
+      requirementId: 'requirement-1',
+      installationType: 'Full Vendor',
+      vendorId: 'vendor-1',
+      cameraCount: 24,
+      proxyProvided: false,
+      internetProvided: false,
+      storageProvided: false,
+      localVendorCost: 100,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedBy: 'admin',
+      updatedAt: '2026-01-02',
+      approvalStatus: 'approved',
+    });
+    sessionStorage.clear();
+
+    render(
+      <MemoryRouter>
+        <Layout><div>Workspace</div></Layout>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('dialog', { name: /Pending activity notifications/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all notifications' }));
+
+    expect(screen.queryByRole('dialog', { name: /Pending activity notifications/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {
+      name: 'CCTV editing has been enabled for TC Center TC-1001. You can now update the CCTV details.',
+    })).not.toBeInTheDocument();
+  });
+
   it('shows a pending work notification and navigates to the work page', async () => {
+    allowedPermissions.push('page:records');
     mockData.installations.push({
       id: 'installation-pending-work',
       requirementId: 'requirement-1',
@@ -961,6 +1023,7 @@ describe('HddPendriveRequirementPage', () => {
       </MemoryRouter>
     );
 
+    expect(await screen.findByRole('link', { name: /Notifications 1/ })).toBeInTheDocument();
     const notification = await screen.findByRole('button', {
       name: 'An approved installation has a work order pending.',
     });
@@ -969,7 +1032,7 @@ describe('HddPendriveRequirementPage', () => {
   });
 
   it('sends CCTV Details for approval only after three screenshots are attached', async () => {
-    const { container } = renderPage('/hdd-pendrive-requirement/cctv-details');
+    renderPage('/hdd-pendrive-requirement/cctv-details');
     fireEvent.click(screen.getByRole('button', { name: 'Add Details' }));
     fireEvent.change(screen.getByRole('spinbutton', { name: 'No. of Nodes' }), { target: { value: '2' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'CCTV Setup Type' }), { target: { value: 'Center set up' } });
@@ -981,7 +1044,7 @@ describe('HddPendriveRequirementPage', () => {
       fireEvent.change(screen.getByRole('spinbutton', { name: `Screenshot ${number} Footage Size (GB)` }), {
         target: { value: String((index + 1) * 0.08203125) },
       });
-      const screenshotInput = container.querySelector<HTMLInputElement>(`input[aria-label="Upload screenshot ${number}"]`);
+      const screenshotInput = document.querySelector<HTMLInputElement>(`input[aria-label="Upload screenshot ${number}"]`);
       fireEvent.change(screenshotInput!, {
         target: { files: [new File([number], `${number}.jpg`, { type: 'image/jpeg' })] },
       });
@@ -1031,12 +1094,12 @@ describe('HddPendriveRequirementPage', () => {
       createdAt: '2026-01-01',
       updatedAt: '2026-01-01',
     }];
-    const { container } = renderPage('/hdd-pendrive-requirement/cctv-details');
+    renderPage('/hdd-pendrive-requirement/cctv-details');
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     confirmCCTVStandard();
     for (const number of ['1', '2', '3']) {
-      const screenshotInput = container.querySelector<HTMLInputElement>(`input[aria-label="Upload screenshot ${number}"]`);
+      const screenshotInput = document.querySelector<HTMLInputElement>(`input[aria-label="Upload screenshot ${number}"]`);
       fireEvent.change(screenshotInput!, {
         target: { files: [new File([number], `${number}.jpg`, { type: 'image/jpeg' })] },
       });

@@ -7,6 +7,7 @@ export const hddPendriveTabs = [
   { slug: 'approval', label: 'Approval', permission: 'hdd:approval:view' },
   { slug: 'surveillance-approval', label: 'Surveillance Team Approver', permission: 'hdd:surveillance-approval:view' },
   { slug: 'master-data', label: 'Master Data', permission: 'hdd:master-data:view' },
+  { slug: 'notifications', label: 'Notifications', permission: 'hdd:dashboard:view' },
 ] as const;
 
 export function isHddAdmin(role: Role | undefined): boolean {
@@ -26,7 +27,7 @@ export function getAccessibleHddTabs(role: Role | undefined, can: (permission: s
     tab.slug !== 'dashboard' && hasHddPermission(role, can, tab.permission)
   );
   return hddPendriveTabs.filter(tab =>
-    tab.slug === 'dashboard'
+    tab.slug === 'dashboard' || tab.slug === 'notifications'
       ? canAccessAnyHddSection
       : (tab.slug !== 'tc-center-details' || isHddAdmin(role)) &&
         hasHddPermission(role, can, tab.permission)
