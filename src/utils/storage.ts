@@ -257,6 +257,10 @@ export async function logoutUser(): Promise<void> {
   } finally {
     sessionStorage.removeItem(SESSION_KEY);
     clearLegacyClientData();
+    for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+      const key = sessionStorage.key(index);
+      if (key?.startsWith('pending-notification:')) sessionStorage.removeItem(key);
+    }
   }
 }
 

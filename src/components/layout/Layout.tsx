@@ -1,9 +1,10 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { exportBackup, importBackup } from '../../utils/storage';
 import { PageExportActions } from './PageExportActions';
 import { getAccessibleHddTabs } from '../../pages/requirements/hddPendriveTabs';
+import { getLatestCCTVDetails } from '../../utils/cctvDetails';
 import { PERMISSION_SECTIONS } from '../../utils/permissions';
 import { clsx } from 'clsx';
 import {
@@ -39,6 +40,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [mobileOpen, setMobileOpen]   = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [pendingNotifications, setPendingNotifications] = useState<Array<{
+    key: string;
+    message: string;
+    path: string;
+  }>>([]);
   const restoreRef = useRef<HTMLInputElement>(null);
   const visibleNavItems = navItems.filter(item => can(item.permission));
   const visibleHddTabs = getAccessibleHddTabs(currentUser?.role, can);
@@ -56,6 +62,100 @@ export function Layout({ children }: { children: React.ReactNode }) {
     '/reports',
   ].some(path => currentPath.endsWith(path));
   const pageHasDedicatedCsvExport = currentPath.endsWith('/reports');
+
+  useEffect(() => {
+    if (!currentUser) return;
+    const notifications: Array<{ key: string; message: string; path: string }> = [];
+    const addNotification = (key: string, message: string, path: string) => {
+      const storageKey = `pending-notification:${currentUser.id}:${key}`;
+      if (!sessionStorage.getItem(storageKey)) {
+        sessionStorage.setItem(storageKey, '1');
+        notifications.push({ key: storageKey, message, path });
+      }
+    };
+
+    data.tcCenters.forEach(center => {
+      if (
+        center.cctvEditEnabled &&
+        center.cctvEditRequestedBy === currentUser.id &&
+        center.cctvEditEnabledAt
+      ) {
+        addNotification(
+          `cctv-edit-enabled:${center.id}:${center.cctvEditEnabledAt}`,
+          `CCTV editing has been enabled for TC Center ${center.tcCode}. You can now update the CCTV details.`,
+          '/hdd-pendrive-requirement/cctv-details'
+        );
+      }
+    });
+
+    getLatestCCTVDetails(data.cctvDetails).forEach(detail => {
+      if (detail.createdBy !== currentUser.id) return;
+      const statusMessage = detail.approvalStatus === 'returned'
+        ? `CCTV details for TC Center ${detail.tcCode} were sent back. Update the required changes.`
+        : detail.approvalStatus === 'pending' || detail.approvalStatus === 'surveillance_pending'
+          ? `CCTV details for TC Center ${detail.tcCode} are pending approval.`
+          : detail.approvalStatus === 'approved'
+            ? `CCTV details for TC Center ${detail.tcCode} were approved.`
+            : '';
+      if (statusMessage) {
+        addNotification(
+          `cctv-status:${detail.id}:${detail.approvalStatus}`,
+          statusMessage,
+          detail.approvalStatus === 'approved'
+            ? '/hdd-pendrive-requirement/master-data'
+            : '/hdd-pendrive-requirement/cctv-details'
+        );
+      }
+    });
+
+    data.installations.forEach(record => {
+      if (record.createdBy !== currentUser.id) return;
+      if (record.approvalStatus === 'returned') {
+        addNotification(
+          `installation-returned:${record.id}:${record.updatedAt}`,
+          'An installation record was sent back. Update the required changes.',
+          '/records'
+        );
+      } else if ((record.approvalStatus || 'pending') === 'pending') {
+        addNotification(
+          `installation-pending:${record.id}:${record.updatedAt}`,
+          'An installation record is pending approval.',
+          '/records'
+        );
+      } else if (record.approvalStatus === 'approved' && !record.workOrderDownloadedAt) {
+        addNotification(
+          `work-order-pending:${record.id}:${record.updatedAt}`,
+          'An approved installation has a work order pending.',
+          '/workorders'
+        );
+      } else if (record.approvalStatus === 'approved' && !record.tempCctvInstalledAt) {
+        addNotification(
+          `installation-pending:${record.id}:${record.updatedAt}`,
+          'A temporary CCTV installation is pending.',
+          '/workorders'
+        );
+      }
+    });
+
+    setPendingNotifications(previous => {
+      const currentUserPrefix = `pending-notification:${currentUser.id}:`;
+      const existing = previous.filter(item => item.key.startsWith(currentUserPrefix));
+      return [...existing, ...notifications.filter(item =>
+        !existing.some(existingNotification => existingNotification.key === item.key)
+      )];
+    });
+  }, [currentUser, data.tcCenters, data.cctvDetails, data.installations]);
+
+  const openPendingNotification = (notification: { key: string; path: string }) => {
+    sessionStorage.setItem(notification.key, '1');
+    setPendingNotifications(previous => previous.filter(item => item.key !== notification.key));
+    navigate(notification.path);
+  };
+
+  const dismissPendingNotification = (key: string) => {
+    sessionStorage.setItem(key, '1');
+    setPendingNotifications(previous => previous.filter(item => item.key !== key));
+  };
 
   const handleLogout = async () => {
     try {
@@ -318,6 +418,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       <main className="flex-1 max-w-screen-2xl mx-auto w-full px-4 py-7 sm:px-6 lg:px-8">
         <PageExportActions showExcel={!pageHasDedicatedExcelExport} showPdf={!pageHasDedicatedCsvExport} />
+        {pendingNotifications.map(notification => (
+          <div key={notification.key} className="mb-4 flex items-start gap-3 rounded-r-lg border-l-4 border-blue-400 bg-blue-50 p-4 text-blue-900" role="alert">
+            <BellRing size={18} className="mt-0.5 shrink-0" />
+            <button
+              type="button"
+              className="flex-1 text-left text-sm font-medium hover:underline"
+              onClick={() => openPendingNotification(notification)}
+            >
+              {notification.message}
+            </button>
+            <button
+              type="button"
+              aria-label="Close"
+              className="text-blue-700 opacity-60 hover:opacity-100"
+              onClick={() => dismissPendingNotification(notification.key)}
+            >
+              ✕
+            </button>
+          </div>
+        ))}
         {children}
       </main>
     </div>

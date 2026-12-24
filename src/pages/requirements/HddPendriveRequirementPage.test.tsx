@@ -5,6 +5,7 @@ import type { AppData } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { getInitialData } from '../../utils/storage';
 import { parseTCCenterCCTVFile, parseTCCenterFile } from '../../utils/excel';
+import { Layout } from '../../components/layout/Layout';
 import HddPendriveRequirementPage from './HddPendriveRequirementPage';
 import CCTVConfigurationStandardPage from './CCTVConfigurationStandardPage';
 
@@ -499,26 +500,43 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('button', { name: 'Excel (1)' })).toBeInTheDocument();
   });
 
-  it('removes approved data from Master Data as soon as editing is reopened', () => {
+  it('keeps the latest approved data in Master Data while a new revision is pending', () => {
     mockData.tcCenters[0].cctvEditEnabled = true;
-    mockData.cctvDetails = [{
-      id: 'cctv-detail-approved',
-      tcCode: 'TC-1001',
-      nodes: 2,
-      cctvSetupType: 'Venue',
-      cameraCount: 24,
-      footageSizeGb: 1,
-      approvalStatus: 'approved',
-      surveillanceReviewedAt: '2026-01-02T00:00:00.000Z',
-      revision: 1,
-      createdBy: 'admin',
-      createdAt: '2026-01-01',
-      updatedAt: '2026-01-01',
-    }];
+    mockData.cctvDetails = [
+      {
+        id: 'cctv-detail-approved',
+        tcCode: 'TC-1001',
+        nodes: 2,
+        cctvSetupType: 'Venue',
+        cameraCount: 24,
+        recordingHours: 1,
+        footageSizeGb: 1,
+        approvalStatus: 'approved',
+        surveillanceReviewedAt: '2026-01-02T00:00:00.000Z',
+        revision: 1,
+        createdBy: 'admin',
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      },
+      {
+        id: 'cctv-detail-pending',
+        tcCode: 'TC-1001',
+        nodes: 3,
+        cctvSetupType: 'Venue',
+        cameraCount: 24,
+        recordingHours: 1,
+        footageSizeGb: 2,
+        approvalStatus: 'pending',
+        revision: 2,
+        createdBy: 'admin',
+        createdAt: '2026-01-02',
+        updatedAt: '2026-01-02',
+      },
+    ];
 
     renderPage('/hdd-pendrive-requirement/master-data');
 
-    expect(screen.queryByRole('cell', { name: 'Old Center Name' })).not.toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Old Center Name' })).toBeInTheDocument();
   });
 
   it('filters CCTV Details by every column, including manually entered TC Code', () => {
@@ -830,6 +848,124 @@ describe('HddPendriveRequirementPage', () => {
       ],
     });
     expect(updatedData?.tcCenters[0].cctvEditEnabled).toBe(false);
+  });
+
+  it('requires remarks before requesting an approved CCTV details update', () => {
+    mockData.cctvDetails = [{
+      id: 'cctv-detail-approved',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'Venue',
+      cameraCount: 24,
+      recordingHours: 1,
+      footageSizeGb: 0.08203125,
+      approvalStatus: 'approved',
+      recordings: [
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+        { recordingHours: 1, footageSizeGb: 0.08203125 },
+      ],
+      revision: 1,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    }];
+    renderPage('/hdd-pendrive-requirement/cctv-details');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Update CCTV details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Update Request' }));
+
+    expect(screen.getByText('Valid remarks for Admin are required to request CCTV details changes.')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Remarks for Admin' }), {
+      target: { value: 'Camera count must be corrected.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Update Request' }));
+
+    expect(updatedData?.tcCenters[0]).toMatchObject({
+      cctvEditRequested: true,
+      cctvEditRequestRemarks: 'Camera count must be corrected.',
+      cctvEditRequestedBy: 'admin',
+    });
+  });
+
+  it('highlights the Enable CCTV edit action for a pending update request', () => {
+    mockData.tcCenters[0].cctvEditRequested = true;
+    mockData.tcCenters[0].cctvEditRequestRemarks = 'Camera count must be corrected.';
+    mockData.cctvDetails = [{
+      id: 'cctv-detail-approved',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'Venue',
+      cameraCount: 24,
+      footageSizeGb: 0.08203125,
+      approvalStatus: 'approved',
+      revision: 1,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    }];
+    renderPage('/hdd-pendrive-requirement/tc-center-details');
+
+    expect(screen.getByRole('button', { name: 'Enable CCTV edit' })).toHaveClass('animate-pulse');
+  });
+
+  it('notifies the requester on login when an admin enables CCTV editing', async () => {
+    mockData.tcCenters[0].cctvEditEnabled = true;
+    mockData.tcCenters[0].cctvEditEnabledAt = '2026-01-03T00:00:00.000Z';
+    mockData.tcCenters[0].cctvEditRequestedBy = 'admin';
+    sessionStorage.clear();
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<Layout><div>Workspace</div></Layout>} />
+          <Route path="/hdd-pendrive-requirement/cctv-details" element={<div>Pending CCTV details</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const notification = await screen.findByRole('button', {
+      name:
+      'CCTV editing has been enabled for TC Center TC-1001. You can now update the CCTV details.'
+    });
+    fireEvent.click(notification);
+    expect(screen.getByText('Pending CCTV details')).toBeInTheDocument();
+  });
+
+  it('shows a pending work notification and navigates to the work page', async () => {
+    mockData.installations.push({
+      id: 'installation-pending-work',
+      requirementId: 'requirement-1',
+      installationType: 'Full Vendor',
+      vendorId: 'vendor-1',
+      cameraCount: 24,
+      proxyProvided: false,
+      internetProvided: false,
+      storageProvided: false,
+      localVendorCost: 100,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedBy: 'admin',
+      updatedAt: '2026-01-02',
+      approvalStatus: 'approved',
+    });
+    sessionStorage.clear();
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<Layout><div>Workspace</div></Layout>} />
+          <Route path="/workorders" element={<div>Pending work</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const notification = await screen.findByRole('button', {
+      name: 'An approved installation has a work order pending.',
+    });
+    fireEvent.click(notification);
+    expect(screen.getByText('Pending work')).toBeInTheDocument();
   });
 
   it('sends CCTV Details for approval only after three screenshots are attached', async () => {

@@ -70,6 +70,11 @@ export interface TCCenterMaster {
   tcName: string;
   tcStatus: TCCenterStatus;
   cctvEditEnabled?: boolean;
+  cctvEditEnabledAt?: string;
+  cctvEditRequested?: boolean;
+  cctvEditRequestRemarks?: string;
+  cctvEditRequestedBy?: string;
+  cctvEditRequestedAt?: string;
   createdBy: string;
   createdAt: string;
   updatedAt: string;

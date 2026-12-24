@@ -74,6 +74,7 @@ describe('Cloudflare Worker API client', () => {
 
   it('attaches the app session to authenticated API calls and clears it on logout', async () => {
     sessionStorage.setItem('ion_session', 'signed-app-session');
+    sessionStorage.setItem('pending-notification:admin:cctv-status:1', '1');
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       new Response(JSON.stringify({ ok: true }), { status: 200 })
     );
@@ -87,6 +88,7 @@ describe('Cloudflare Worker API client', () => {
     expect(new Headers(vi.mocked(fetchMock).mock.calls[1][1]?.headers).get('Authorization'))
       .toBe('Bearer signed-app-session');
     expect(sessionStorage.getItem('ion_session')).toBeNull();
+    expect(sessionStorage.getItem('pending-notification:admin:cctv-status:1')).toBeNull();
   });
 
   it('removes previously remembered GitHub tokens from browser storage', async () => {

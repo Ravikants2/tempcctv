@@ -131,6 +131,11 @@ interface CCTVEditorDraft {
   resubmissionRemarks: string;
 }
 
+interface CCTVEditRequestDraft {
+  centerCode: string;
+  remarks: string;
+}
+
 function isValidTCCenterStatus(value: string): value is TCCenterStatus {
   return TC_CENTER_STATUSES.some(status => status === value);
 }
@@ -211,6 +216,8 @@ export default function HddPendriveRequirementPage() {
   const [centerFormError, setCenterFormError] = useState('');
   const [cctvEditor, setCctvEditor] = useState<CCTVEditorDraft | null>(null);
   const [cctvEditorError, setCctvEditorError] = useState('');
+  const [cctvEditRequest, setCctvEditRequest] = useState<CCTVEditRequestDraft | null>(null);
+  const [cctvEditRequestError, setCctvEditRequestError] = useState('');
   const [isProcessingScreenshots, setIsProcessingScreenshots] = useState(false);
   const [cctvScreenshotViewer, setCctvScreenshotViewer] = useState<{ screenshot: TCCenterCCTVScreenshot; title: string } | null>(null);
   const [cctvScreenshotZoom, setCctvScreenshotZoom] = useState(1);
@@ -353,6 +360,9 @@ export default function HddPendriveRequirementPage() {
 
   const activeCenters = data.tcCenters.filter(center => center.tcStatus === 'Active');
   const latestCCTVDetails = getLatestCCTVDetails(data.cctvDetails);
+  const latestApprovedCCTVDetails = getLatestCCTVDetails(
+    data.cctvDetails.filter(detail => detail.approvalStatus === 'approved')
+  );
   const latestDetailByCode = new Map(latestCCTVDetails.map(detail => [
     detail.tcCode.trim().toLocaleLowerCase(),
     detail,
@@ -385,10 +395,9 @@ export default function HddPendriveRequirementPage() {
   };
   const filteredCctvRows = filterCCTVDetails(cctvRows, cctvColumnFilters);
   const centerByCode = new Map(data.tcCenters.map(center => [center.tcCode.trim().toLocaleLowerCase(), center]));
-  const masterDataRows: TCCenterCCTVExcelRow[] = latestCCTVDetails.flatMap(detail => {
-    if (detail.approvalStatus !== 'approved') return [];
+  const masterDataRows: TCCenterCCTVExcelRow[] = latestApprovedCCTVDetails.flatMap(detail => {
     const center = centerByCode.get(detail.tcCode.trim().toLocaleLowerCase());
-    if (!center || center.cctvEditEnabled) return [];
+    if (!center) return [];
     const summary = getCCTVDetailSummary(detail);
     return [{
       zone: center.zone,
@@ -770,8 +779,10 @@ export default function HddPendriveRequirementPage() {
     const updatedCenter = {
       ...center,
       cctvEditEnabled: !center.cctvEditEnabled,
+      cctvEditEnabledAt: !center.cctvEditEnabled ? now : undefined,
       updatedAt: now,
     };
+
     updateData(previous => ({
       ...previous,
       tcCenters: previous.tcCenters.map(item => item.id === center.id ? updatedCenter : item),
@@ -783,6 +794,46 @@ export default function HddPendriveRequirementPage() {
         ? `One-time CCTV edit enabled for ${center.tcCode}.`
         : `CCTV editing locked for ${center.tcCode}.`,
     });
+  };
+
+  const openCCTVEditRequest = (center: TCCenterMaster) => {
+    setCctvEditRequestError('');
+    setCctvEditRequest({
+      centerCode: center.tcCode,
+      remarks: center.cctvEditRequestRemarks || '',
+    });
+  };
+
+  const submitCCTVEditRequest = () => {
+    if (!cctvEditRequest || !currentUser) return;
+    const remarks = cctvEditRequest.remarks.trim();
+    if (!remarks) {
+      setCctvEditRequestError('Valid remarks for Admin are required to request CCTV details changes.');
+      return;
+    }
+    const center = data.tcCenters.find(item =>
+      item.tcCode.trim().toLocaleLowerCase() === cctvEditRequest.centerCode.trim().toLocaleLowerCase()
+    );
+    if (!center) {
+      setCctvEditRequestError('The TC Center could not be found.');
+      return;
+    }
+    const now = new Date().toISOString();
+    const updatedCenter: TCCenterMaster = {
+      ...center,
+      cctvEditRequested: true,
+      cctvEditRequestRemarks: remarks,
+      cctvEditRequestedBy: currentUser.id,
+      cctvEditRequestedAt: now,
+      updatedAt: now,
+    };
+    updateData(previous => ({
+      ...previous,
+      tcCenters: previous.tcCenters.map(item => item.id === center.id ? updatedCenter : item),
+    }));
+    addAuditLog('UPDATE', 'TCCenterMaster', center.id, center, updatedCenter);
+    setCctvEditRequest(null);
+    setAlert({ type: 'success', msg: `CCTV details update request submitted for ${center.tcCode}.` });
   };
 
   const openCCTVEditor = (center: TCCenterMaster) => {
@@ -932,7 +983,16 @@ export default function HddPendriveRequirementPage() {
       updatedAt: now,
     };
     const relockCenter = existing?.approvalStatus === 'approved' && center.cctvEditEnabled
-      ? { ...center, cctvEditEnabled: false, updatedAt: now }
+      ? {
+          ...center,
+          cctvEditEnabled: false,
+          cctvEditEnabledAt: undefined,
+          cctvEditRequested: false,
+          cctvEditRequestRemarks: undefined,
+          cctvEditRequestedBy: undefined,
+          cctvEditRequestedAt: undefined,
+          updatedAt: now,
+        }
       : undefined;
     updateData(previous => ({
       ...previous,
@@ -1140,7 +1200,15 @@ export default function HddPendriveRequirementPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <Button variant="outline" size="sm" onClick={() => openCenterEditor(center)}>Edit</Button>
                             {latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase())?.approvalStatus === 'approved' && !center.cctvEditEnabled && (
-                              <Button variant="secondary" size="sm" onClick={() => setCCTVEditEnabled(center)}>Enable CCTV edit</Button>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                className={center.cctvEditRequested ? 'animate-pulse bg-amber-100 ring-2 ring-amber-400' : undefined}
+                                title={center.cctvEditRequestRemarks || undefined}
+                                onClick={() => setCCTVEditEnabled(center)}
+                              >
+                                Enable CCTV edit
+                              </Button>
                             )}
                             {center.cctvEditEnabled && (
                               <>
@@ -1360,7 +1428,9 @@ export default function HddPendriveRequirementPage() {
                         <div className="flex flex-wrap gap-2">
                           {canHdd('hdd:cctv-details:edit') && (
                             editingLocked
-                              ? <span className="text-xs text-slate-500">Locked by approval</span>
+                              ? <Button variant="outline" size="sm" onClick={() => center && openCCTVEditRequest(center)}>
+                                  Update CCTV details
+                                </Button>
                               : <Button variant="outline" size="sm" onClick={() => center && openCCTVEditor(center)}>
                                   {detail ? 'Edit' : 'Add Details'}
                                 </Button>
@@ -1539,6 +1609,32 @@ export default function HddPendriveRequirementPage() {
               <Button type="submit">Save TC Center</Button>
             </div>
           </form>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(cctvEditRequest)}
+        onClose={() => setCctvEditRequest(null)}
+        title="Request CCTV details update"
+      >
+        {cctvEditRequest && (
+          <div className="space-y-4">
+            {cctvEditRequestError && <Alert type="error">{cctvEditRequestError}</Alert>}
+            <p className="text-sm text-slate-600">Enter valid remarks for Admin to allow changes to approved CCTV details.</p>
+            <Textarea
+              label="Remarks for Admin"
+              value={cctvEditRequest.remarks}
+              onChange={event => setCctvEditRequest(previous => previous
+                ? { ...previous, remarks: event.target.value }
+                : previous)}
+              required
+              rows={4}
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setCctvEditRequest(null)}>Cancel</Button>
+              <Button onClick={submitCCTVEditRequest}>Submit Update Request</Button>
+            </div>
+          </div>
         )}
       </Modal>
 
