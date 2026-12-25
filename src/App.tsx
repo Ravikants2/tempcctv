@@ -31,19 +31,19 @@ import { getAccessibleHddTabs } from './pages/requirements/hddPendriveTabs';
 
 function WorkspaceLoading() {
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-slate-950 px-6 text-white">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(37,99,235,0.22),_transparent_56%)]" />
+    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[#f5f8fe] px-6 text-slate-950">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(37,99,235,0.18),_transparent_56%)]" />
       <section className="relative flex max-w-sm flex-col items-center text-center" role="status" aria-live="polite">
-        <span className="mb-7 grid h-16 w-16 place-items-center rounded-2xl border border-white/10 bg-white/[0.06] shadow-2xl shadow-blue-950/50">
-          <Loader2 className="animate-spin text-sky-300" size={27} />
+        <span className="mb-7 grid h-16 w-16 place-items-center rounded-2xl border border-blue-100 bg-white shadow-xl shadow-blue-900/10">
+          <Loader2 className="animate-spin text-blue-700" size={27} />
         </span>
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sky-300">iON CCTV workspace</p>
+        <p className="text-xs font-bold uppercase tracking-[0.22em] text-blue-700">iON CCTV workspace</p>
         <h1 className="mt-3 text-xl font-semibold tracking-tight">Preparing your workspace</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-400">
+        <p className="mt-2 text-sm leading-6 text-slate-500">
           Restoring your demo session and loading data saved in this browser.
         </p>
-        <div className="mt-8 h-1 w-40 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-sky-400 to-blue-500" />
+        <div className="mt-8 h-1 w-40 overflow-hidden rounded-full bg-blue-100">
+          <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-cyan-500 to-blue-600" />
         </div>
       </section>
     </main>

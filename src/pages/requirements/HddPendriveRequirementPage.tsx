@@ -1381,22 +1381,26 @@ export default function HddPendriveRequirementPage() {
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div
               role="region"
-              aria-label="Scrollable CCTV Details table"
+              aria-label="CCTV Details table"
               tabIndex={0}
-              className="max-h-[calc(100vh-18rem)] min-h-64 overflow-auto overscroll-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+              className="max-h-[calc(100vh-18rem)] min-h-64 overflow-y-auto overflow-x-hidden overscroll-contain focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
             >
-              <SortableTable className="w-full text-sm">
+              <SortableTable className="cctv-details-table w-full text-sm">
+                <colgroup>
+                  {CCTV_DETAIL_COLUMNS.map(({ key }) => <col key={key} />)}
+                  <col /><col /><col /><col />
+                </colgroup>
                 <thead>
                   <tr className="border-b bg-gray-50">
                     {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
-                      <th key={key} className="sticky top-0 z-20 whitespace-nowrap bg-gray-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
+                      <th key={key} className="sticky top-0 z-20 bg-gray-50 px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
                         {label}
                       </th>
                     ))}
-                    <th className="sticky top-0 z-20 whitespace-nowrap bg-gray-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Remarks</th>
-                    <th className="sticky top-0 z-20 whitespace-nowrap bg-gray-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Approval Status</th>
-                    <th className="sticky top-0 z-20 whitespace-nowrap bg-gray-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Version</th>
-                    <th className="sticky right-0 top-0 z-30 whitespace-nowrap border-l border-slate-200 bg-gray-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Actions</th>
+                    <th className="sticky top-0 z-20 bg-gray-50 px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Remarks</th>
+                    <th className="sticky top-0 z-20 bg-gray-50 px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Approval Status</th>
+                    <th className="sticky top-0 z-20 bg-gray-50 px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Version</th>
+                    <th className="sticky top-0 z-20 border-l border-slate-200 bg-gray-50 px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Actions</th>
                   </tr>
                   <tr className="border-b bg-white">
                     {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
@@ -1409,7 +1413,7 @@ export default function HddPendriveRequirementPage() {
                             inputMode="numeric"
                             pattern="[0-9]*"
                             placeholder="Numbers only"
-                            className="min-w-[7rem] px-2 py-1 text-xs"
+                            className="min-w-0 w-full px-2 py-1 text-xs"
                           />
                         ) : (
                           <Select
@@ -1418,7 +1422,7 @@ export default function HddPendriveRequirementPage() {
                             onChange={event => updateCCTVColumnFilter(key, event.target.value)}
                             options={getCCTVColumnOptions(key)}
                             placeholder={`All ${label}`}
-                            className="min-w-[7rem] px-2 py-1 text-xs"
+                            className="min-w-0 w-full px-2 py-1 text-xs"
                           />
                         )}
                       </th>

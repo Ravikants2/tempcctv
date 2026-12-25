@@ -441,8 +441,8 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('columnheader', { name: 'Footage Size (GB)' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Footage Size Per Camera Per Hr (MB)' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Per Camera per hrs requirement (in MB)' })).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Scrollable CCTV Details table' })).toHaveClass('overflow-auto');
-    expect(screen.getByRole('columnheader', { name: 'Actions' })).toHaveClass('sticky', 'right-0');
+    expect(screen.getByRole('region', { name: 'CCTV Details table' })).toHaveClass('overflow-x-hidden');
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toHaveClass('sticky', 'top-0');
   });
 
   it('shows user details and the full change trail in CCTV Details history', () => {

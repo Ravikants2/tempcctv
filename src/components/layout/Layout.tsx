@@ -127,9 +127,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="min-h-screen bg-[#f5f8fe] flex flex-col">
       {/* ── Header ── */}
-      <header className="bg-slate-950 text-white sticky top-0 z-40 border-b border-white/10 shadow-xl shadow-slate-950/10">
+      <header className="bg-[#08162d]/95 text-white sticky top-0 z-40 border-b border-white/10 shadow-xl shadow-slate-950/10 backdrop-blur-xl">
         <div className="max-w-screen-2xl mx-auto px-4 h-[68px] flex items-center justify-between gap-4">
 
           {/* Left: hamburger + title */}
@@ -139,7 +139,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
             <div className="flex items-center gap-2">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 shadow-lg shadow-blue-950/40">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-cyan-400 shadow-lg shadow-blue-950/40">
                 <LayoutDashboard size={18} />
               </span>
               <span className="min-w-0">

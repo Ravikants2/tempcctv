@@ -12,6 +12,32 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+.cctv-details-table {
+  table-layout: fixed;
+  min-width: 0;
+}
+
+.cctv-details-table th,
+.cctv-details-table td {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.cctv-details-table th {
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.cctv-details-table th button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+.cctv-details-table td {
+  vertical-align: top;
+}
+
 :focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
