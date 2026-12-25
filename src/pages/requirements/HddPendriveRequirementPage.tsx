@@ -142,6 +142,14 @@ function isValidTCCenterStatus(value: string): value is TCCenterStatus {
   return TC_CENTER_STATUSES.some(status => status === value);
 }
 
+function isCCTVEditRequestRequired(detail?: TCCenterCCTVDetail): boolean {
+  return Boolean(detail && ['pending', 'surveillance_pending', 'approved'].includes(detail.approvalStatus));
+}
+
+function isCCTVEditLocked(detail: TCCenterCCTVDetail | undefined, center: TCCenterMaster | undefined): boolean {
+  return isCCTVEditRequestRequired(detail) && !center?.cctvEditEnabled;
+}
+
 function isValidTCCenterPreview(row: TCCenterPreview): row is ValidTCCenterPreview {
   return row.status !== 'ERROR' &&
     [row.zone, row.state, row.city, row.tcCode, row.tcType, row.tcName]
@@ -543,8 +551,8 @@ export default function HddPendriveRequirementPage() {
         if (existing?.approvalStatus === 'returned' && !normalized.resubmissionRemarks) {
           return errorRow('Resubmission remarks are required for sent-back CCTV Details');
         }
-        if (existing?.approvalStatus === 'approved' && !center.cctvEditEnabled) {
-          return errorRow('Approved CCTV Details are locked; a Super Admin or Sub Admin must enable editing');
+        if (isCCTVEditLocked(existing, center)) {
+          return errorRow('Submitted CCTV Details are locked; a Super Admin or Sub Admin must enable editing');
         }
         return { ...normalized, status: existing ? 'UPDATE' as const : 'NEW' as const };
       });
@@ -602,7 +610,7 @@ export default function HddPendriveRequirementPage() {
       center.cctvEditEnabled &&
       importedDetails.some(detail => {
         const previous = latestDetailByCode.get(detail.tcCode.trim().toLocaleLowerCase());
-        return previous?.approvalStatus === 'approved' &&
+        return previous && isCCTVEditRequestRequired(previous) &&
           previous.tcCode.trim().toLocaleLowerCase() === center.tcCode.trim().toLocaleLowerCase();
       })
     );
@@ -841,6 +849,25 @@ export default function HddPendriveRequirementPage() {
   const openCCTVEditor = (center: TCCenterMaster) => {
     if (!canHdd('hdd:cctv-details:edit')) return;
     const detail = latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase());
+    if (isCCTVEditLocked(detail, center)) {
+      setCctvEditorError('Submitted CCTV Details are locked; raise an update request for Admin approval.');
+      setCctvEditor({
+        centerCode: center.tcCode,
+        nodes: detail ? String(detail.nodes) : '',
+        cctvSetupType: detail?.cctvSetupType || '',
+        cameraCount: detail ? String(detail.cameraCount) : '',
+        configuredAsPerStandard: detail?.configuredAsPerStandard || false,
+        recordings: detail
+          ? getCCTVRecordingEntries(detail).map(entry => ({
+              recordingHours: entry.recordingHours === undefined ? '' : String(entry.recordingHours),
+              footageSizeGb: entry.footageSizeGb === undefined ? '' : String(entry.footageSizeGb),
+              screenshot: entry.screenshot,
+            }))
+          : Array.from({ length: 3 }, () => ({ recordingHours: '', footageSizeGb: '' })),
+        resubmissionRemarks: detail?.approvalStatus === 'draft' ? detail.submissionRemarks || '' : '',
+      });
+      return;
+    }
     const recordings: TCCenterCCTVRecordingEntry[] = detail
       ? getCCTVRecordingEntries(detail)
       : Array.from({ length: 3 }, () => ({}));
@@ -915,8 +942,8 @@ export default function HddPendriveRequirementPage() {
       return;
     }
     const existing = latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase());
-    if (existing?.approvalStatus === 'approved' && !center.cctvEditEnabled) {
-      setCctvEditorError('Approved CCTV Details are locked; a Super Admin or Sub Admin must enable editing.');
+    if (isCCTVEditLocked(existing, center)) {
+      setCctvEditorError('Submitted CCTV Details are locked; raise an update request for Admin approval.');
       return;
     }
     const remarks = cctvEditor.resubmissionRemarks.trim();
@@ -984,7 +1011,7 @@ export default function HddPendriveRequirementPage() {
       createdAt: now,
       updatedAt: now,
     };
-    const relockCenter = existing?.approvalStatus === 'approved' && center.cctvEditEnabled
+    const relockCenter = isCCTVEditRequestRequired(existing) && center.cctvEditEnabled
       ? {
           ...center,
           cctvEditEnabled: false,
@@ -1201,7 +1228,10 @@ export default function HddPendriveRequirementPage() {
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <Button variant="outline" size="sm" onClick={() => openCenterEditor(center)}>Edit</Button>
-                            {latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase())?.approvalStatus === 'approved' && !center.cctvEditEnabled && (
+                            {isCCTVEditLocked(
+                              latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase()),
+                              center
+                            ) && (
                               <Button
                                 variant="secondary"
                                 size="sm"
@@ -1400,7 +1430,7 @@ export default function HddPendriveRequirementPage() {
                     const revisions = data.cctvDetails.filter(item =>
                       item.tcCode.trim().toLocaleLowerCase() === codeKey
                     );
-                    const editingLocked = detail?.approvalStatus === 'approved' && !center?.cctvEditEnabled;
+                    const editingLocked = isCCTVEditLocked(detail, center);
                     return (
                     <tr key={row.tcCode} className="group border-t hover:bg-gray-50">
                       <td className="px-4 py-3">{row.zone}</td>

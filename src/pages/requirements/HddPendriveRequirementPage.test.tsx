@@ -826,22 +826,66 @@ describe('HddPendriveRequirementPage', () => {
     });
   });
 
-  it('locks approved CCTV edits unless an administrator previously enabled the one-time edit', () => {
-    mockData.tcCenters[0].cctvEditEnabled = true;
+  it.each(['approved', 'pending', 'surveillance_pending'] as const)(
+    'locks %s CCTV edits unless an administrator previously enabled the one-time edit',
+    approvalStatus => {
+      mockData.tcCenters[0].cctvEditEnabled = true;
+      mockData.cctvDetails = [{
+        id: 'cctv-detail-approved',
+        tcCode: 'TC-1001',
+        nodes: 2,
+        cctvSetupType: 'Venue',
+        cameraCount: 24,
+        recordingHours: 1,
+        footageSizeGb: 0.08203125,
+        approvalStatus,
+        recordings: [
+          { recordingHours: 1, footageSizeGb: 0.08203125 },
+          { recordingHours: 1, footageSizeGb: 0.08203125 },
+          { recordingHours: 1, footageSizeGb: 0.08203125 },
+        ],
+        revision: 1,
+        createdBy: 'admin',
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      }];
+      renderPage('/hdd-pendrive-requirement/cctv-details');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'No. of Nodes' }), { target: { value: '3' } });
+      confirmCCTVStandard();
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 2 Hrs of Recording' }), { target: { value: '1' } });
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 2 Footage Size (GB)' }), { target: { value: '0.08203125' } });
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 3 Hrs of Recording' }), { target: { value: '1' } });
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 3 Footage Size (GB)' }), { target: { value: '0.08203125' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
+
+      expect(updatedData?.cctvDetails[0].approvalStatus).toBe(approvalStatus);
+      expect(updatedData?.cctvDetails[1]).toMatchObject({
+        approvalStatus: 'draft',
+        revision: 2,
+        previousRevisionId: 'cctv-detail-approved',
+        nodes: 3,
+        footageSizeGb: 0.08203125,
+        recordings: [
+          { recordingHours: 1, footageSizeGb: 0.08203125 },
+          { recordingHours: 1, footageSizeGb: 0.08203125 },
+          { recordingHours: 1, footageSizeGb: 0.08203125 },
+        ],
+      });
+      expect(updatedData?.tcCenters[0].cctvEditEnabled).toBe(false);
+    }
+  );
+
+  it('requires a change request before editing CCTV details already sent for approval', () => {
     mockData.cctvDetails = [{
-      id: 'cctv-detail-approved',
+      id: 'cctv-detail-pending',
       tcCode: 'TC-1001',
       nodes: 2,
       cctvSetupType: 'Venue',
       cameraCount: 24,
-      recordingHours: 1,
       footageSizeGb: 0.08203125,
-      approvalStatus: 'approved',
-      recordings: [
-        { recordingHours: 1, footageSizeGb: 0.08203125 },
-        { recordingHours: 1, footageSizeGb: 0.08203125 },
-        { recordingHours: 1, footageSizeGb: 0.08203125 },
-      ],
+      approvalStatus: 'pending',
       revision: 1,
       createdBy: 'admin',
       createdAt: '2026-01-01',
@@ -849,29 +893,17 @@ describe('HddPendriveRequirementPage', () => {
     }];
     renderPage('/hdd-pendrive-requirement/cctv-details');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'No. of Nodes' }), { target: { value: '3' } });
-    confirmCCTVStandard();
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 2 Hrs of Recording' }), { target: { value: '1' } });
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 2 Footage Size (GB)' }), { target: { value: '0.08203125' } });
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 3 Hrs of Recording' }), { target: { value: '1' } });
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Screenshot 3 Footage Size (GB)' }), { target: { value: '0.08203125' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
-
-    expect(updatedData?.cctvDetails[0].approvalStatus).toBe('approved');
-    expect(updatedData?.cctvDetails[1]).toMatchObject({
-      approvalStatus: 'draft',
-      revision: 2,
-      previousRevisionId: 'cctv-detail-approved',
-      nodes: 3,
-      footageSizeGb: 0.08203125,
-      recordings: [
-        { recordingHours: 1, footageSizeGb: 0.08203125 },
-        { recordingHours: 1, footageSizeGb: 0.08203125 },
-        { recordingHours: 1, footageSizeGb: 0.08203125 },
-      ],
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Update CCTV details' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Remarks for Admin' }), {
+      target: { value: 'Camera count must be corrected.' },
     });
-    expect(updatedData?.tcCenters[0].cctvEditEnabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Update Request' }));
+
+    expect(updatedData?.tcCenters[0]).toMatchObject({
+      cctvEditRequested: true,
+      cctvEditRequestRemarks: 'Camera count must be corrected.',
+    });
   });
 
   it('requires remarks before requesting an approved CCTV details update', () => {
@@ -913,7 +945,9 @@ describe('HddPendriveRequirementPage', () => {
     });
   });
 
-  it('highlights the Enable CCTV edit action for a pending update request', () => {
+  it.each(['approved', 'pending', 'surveillance_pending'] as const)(
+    'highlights the Enable CCTV edit action for a %s update request',
+    approvalStatus => {
     mockData.tcCenters[0].cctvEditRequested = true;
     mockData.tcCenters[0].cctvEditRequestRemarks = 'Camera count must be corrected.';
     mockData.cctvDetails = [{
@@ -923,7 +957,7 @@ describe('HddPendriveRequirementPage', () => {
       cctvSetupType: 'Venue',
       cameraCount: 24,
       footageSizeGb: 0.08203125,
-      approvalStatus: 'approved',
+      approvalStatus,
       revision: 1,
       createdBy: 'admin',
       createdAt: '2026-01-01',
@@ -932,7 +966,8 @@ describe('HddPendriveRequirementPage', () => {
     renderPage('/hdd-pendrive-requirement/tc-center-details');
 
     expect(screen.getByRole('button', { name: 'Enable CCTV edit' })).toHaveClass('animate-pulse');
-  });
+    }
+  );
 
   it('notifies the requester on login when an admin enables CCTV editing', async () => {
     mockData.tcCenters[0].cctvEditEnabled = true;
