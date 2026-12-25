@@ -431,16 +431,16 @@ describe('HddPendriveRequirementPage', () => {
 
     expect(screen.getByRole('cell', { name: 'Old Center Name' })).toBeInTheDocument();
     expect(screen.queryByRole('cell', { name: 'Inactive Center' })).not.toBeInTheDocument();
-    expect(screen.getByRole('cell', { name: 'Center set up' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'Pending Surveillance Team Approval' })).toBeInTheDocument();
-    expect(screen.getByRole('cell', { name: '4' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'No. of Nodes' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'CCTV Setup Type' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: '# Camera Count' })).toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: 'Hrs of Recording' })).not.toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Footage Size (GB)' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Footage Size Per Camera Per Hr (MB)' })).toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: 'Per Camera per hrs requirement (in MB)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'No. of Nodes' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'View details' }));
+    expect(screen.getAllByText('Center set up')).toHaveLength(2);
+    expect(screen.getByText('4 MB')).toBeInTheDocument();
+    expect(screen.getByText('No. of Nodes', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText('CCTV Setup Type', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText('Camera Count', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText('Footage Size', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText('Per Camera / Hour', { selector: 'p' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'CCTV Details table' })).toHaveClass('overflow-x-hidden');
     expect(screen.getByRole('columnheader', { name: 'Actions' })).toHaveClass('sticky', 'top-0');
   });

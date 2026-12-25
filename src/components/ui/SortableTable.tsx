@@ -73,7 +73,21 @@ function sortedRows(
   if (!isValidElement<{ children?: React.ReactNode }>(node)) return node;
   if (node.type === 'tbody' && activeColumn !== null) {
     const rows = flattenFragments(node.props.children).filter(isValidElement);
-    const sorted = [...rows].sort((left, right) => {
+    const groups = new Map<string, TableElement[]>();
+    const ungrouped: TableElement[] = [];
+    rows.forEach(row => {
+      const group = (row.props as { 'data-sort-group'?: string })['data-sort-group'];
+      if (!group) {
+        ungrouped.push(row as TableElement);
+        return;
+      }
+      const groupRows = groups.get(group) || [];
+      groupRows.push(row as TableElement);
+      groups.set(group, groupRows);
+    });
+    const sortedGroups = [...groups.values()].sort((leftRows, rightRows) => {
+      const left = leftRows[0];
+      const right = rightRows[0];
       const leftCells = flattenFragments((left.props as { children?: React.ReactNode }).children);
       const rightCells = flattenFragments((right.props as { children?: React.ReactNode }).children);
       const result = compareCells(
@@ -82,6 +96,19 @@ function sortedRows(
       );
       return direction === 'asc' ? result : -result;
     });
+    const sortedUngrouped = [...ungrouped].sort((left, right) => {
+      const leftCells = flattenFragments((left.props as { children?: React.ReactNode }).children);
+      const rightCells = flattenFragments((right.props as { children?: React.ReactNode }).children);
+      const result = compareCells(
+        textContent((leftCells[activeColumn] as TableElement | undefined)?.props.children),
+        textContent((rightCells[activeColumn] as TableElement | undefined)?.props.children)
+      );
+      return direction === 'asc' ? result : -result;
+    });
+    const sorted = [
+      ...sortedGroups.flatMap(groupRows => groupRows),
+      ...sortedUngrouped,
+    ];
     return cloneElement(node as TableElement, { children: sorted });
   }
   return cloneElement(node as TableElement, {

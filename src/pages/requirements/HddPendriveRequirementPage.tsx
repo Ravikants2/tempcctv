@@ -50,7 +50,7 @@ import {
   CCTV_SETUP_TYPE_OPTIONS,
   TC_TYPE_OPTIONS,
 } from '../../utils/tcCenterOptions';
-import { Download, Upload } from 'lucide-react';
+import { ChevronDown, Download, Upload } from 'lucide-react';
 import { compressCCTVScreenshot } from '../../utils/cctvScreenshots';
 import { CCTVStandardConfirmation } from './CCTVConfigurationStandardPage';
 import HddPendriveDashboard from './HddPendriveDashboard';
@@ -210,6 +210,7 @@ export default function HddPendriveRequirementPage() {
   const cctvScreenshotInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [activeSearch, setActiveSearch] = useState('');
   const [cctvColumnFilters, setCctvColumnFilters] = useState(createEmptyCCTVDetailsFilters);
+  const [expandedCCTVCodes, setExpandedCCTVCodes] = useState<string[]>([]);
   const [cctvPage, setCctvPage] = useState(1);
   const [masterDataFilters, setMasterDataFilters] = useState(createEmptyCCTVDetailsFilters);
   const [masterDataPage, setMasterDataPage] = useState(1);
@@ -409,6 +410,13 @@ export default function HddPendriveRequirementPage() {
   const updateCCTVColumnFilter = (key: keyof TCCenterCCTVExcelRow, value: string) => {
     setCctvColumnFilters(previous => updateCCTVDetailsFilter(previous, key, value));
     setCctvPage(1);
+  };
+  const toggleCCTVDetails = (tcCode: string) => {
+    setExpandedCCTVCodes(previous =>
+      previous.includes(tcCode)
+        ? previous.filter(code => code !== tcCode)
+        : [...previous, tcCode]
+    );
   };
   const getCCTVColumnOptions = (key: keyof TCCenterCCTVExcelRow) => {
     return getCCTVDetailsFilterOptions(cctvRows, cctvColumnFilters, key);
@@ -1378,6 +1386,40 @@ export default function HddPendriveRequirementPage() {
             </div>
           )}
 
+          <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Column filters</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+              {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
+                <div key={key}>
+                  {key === 'tcCode' ? (
+                    <Input
+                      id={`cctv-filter-${key}`}
+                      label={label}
+                      aria-label={`Filter ${label}`}
+                      value={cctvColumnFilters[key]}
+                      onChange={event => updateCCTVColumnFilter(key, normalizeNumericTCCodeSearch(event.target.value))}
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      placeholder="Numbers only"
+                      className="w-full px-2 py-1 text-xs"
+                    />
+                  ) : (
+                    <Select
+                      id={`cctv-filter-${key}`}
+                      label={label}
+                      aria-label={`Filter ${label}`}
+                      value={cctvColumnFilters[key]}
+                      onChange={event => updateCCTVColumnFilter(key, event.target.value)}
+                      options={getCCTVColumnOptions(key)}
+                      placeholder={`All ${label}`}
+                      className="w-full px-2 py-1 text-xs"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div
               role="region"
@@ -1387,53 +1429,21 @@ export default function HddPendriveRequirementPage() {
             >
               <SortableTable className="cctv-details-table w-full text-sm">
                 <colgroup>
-                  {CCTV_DETAIL_COLUMNS.map(({ key }) => <col key={key} />)}
-                  <col /><col /><col /><col />
+                  {Array.from({ length: 8 }, (_, index) => <col key={index} />)}
                 </colgroup>
                 <thead>
                   <tr className="border-b bg-gray-50">
-                    {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
-                      <th key={key} className="sticky top-0 z-20 bg-gray-50 px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
+                    {['Zone', 'State', 'City', 'TC Code', 'TC Type', 'TC Name', 'Approval Status', 'Actions'].map(label => (
+                      <th key={label} className="sticky top-0 z-20 bg-gray-50 px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
                         {label}
                       </th>
                     ))}
-                    <th className="sticky top-0 z-20 bg-gray-50 px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Remarks</th>
-                    <th className="sticky top-0 z-20 bg-gray-50 px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Approval Status</th>
-                    <th className="sticky top-0 z-20 bg-gray-50 px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Version</th>
-                    <th className="sticky top-0 z-20 border-l border-slate-200 bg-gray-50 px-2 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Actions</th>
-                  </tr>
-                  <tr className="border-b bg-white">
-                    {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
-                      <th key={key} className="sticky top-10 z-20 bg-white px-2 py-2">
-                        {key === 'tcCode' ? (
-                          <Input
-                            aria-label={`Filter ${label}`}
-                            value={cctvColumnFilters[key]}
-                            onChange={event => updateCCTVColumnFilter(key, normalizeNumericTCCodeSearch(event.target.value))}
-                            inputMode="numeric"
-                            pattern="[0-9]*"
-                            placeholder="Numbers only"
-                            className="min-w-0 w-full px-2 py-1 text-xs"
-                          />
-                        ) : (
-                          <Select
-                            aria-label={`Filter ${label}`}
-                            value={cctvColumnFilters[key]}
-                            onChange={event => updateCCTVColumnFilter(key, event.target.value)}
-                            options={getCCTVColumnOptions(key)}
-                            placeholder={`All ${label}`}
-                            className="min-w-0 w-full px-2 py-1 text-xs"
-                          />
-                        )}
-                      </th>
-                    ))}
-                    <th colSpan={4} className="sticky top-10 z-20 border-b bg-white" />
                   </tr>
                 </thead>
                 <tbody>
                   {filteredCctvRows.length === 0 ? (
                     <tr>
-                      <td colSpan={CCTV_DETAIL_COLUMNS.length + 4} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={8} className="px-4 py-8 text-center text-gray-400">
                         {cctvRows.length === 0 ? 'No active TC Centers available.' : 'No CCTV Details match the filters.'}
                       </td>
                     </tr>
@@ -1445,21 +1455,17 @@ export default function HddPendriveRequirementPage() {
                       item.tcCode.trim().toLocaleLowerCase() === codeKey
                     );
                     const editingLocked = isCCTVEditLocked(detail, center);
+                    const expanded = expandedCCTVCodes.includes(row.tcCode);
                     return (
-                    <tr key={row.tcCode} className="group border-t hover:bg-gray-50">
+                    <React.Fragment key={row.tcCode}>
+                    <tr data-sort-group={row.tcCode} className="group border-t hover:bg-gray-50">
                       <td className="px-4 py-3">{row.zone}</td>
                       <td className="px-4 py-3">{row.state}</td>
                       <td className="px-4 py-3">{row.city}</td>
                       <td className="px-4 py-3 font-mono text-xs">{row.tcCode}</td>
                       <td className="px-4 py-3">{row.tcType}</td>
                       <td className="px-4 py-3">{row.tcName}</td>
-                      <td className="px-4 py-3">{row.nodes === '' ? '—' : row.nodes}</td>
-                      <td className="px-4 py-3">{row.cctvSetupType || '—'}</td>
-                      <td className="px-4 py-3">{row.cameraCount === '' ? '—' : row.cameraCount}</td>
-                      <td className="px-4 py-3">{row.footageSizeGb === '' ? '—' : row.footageSizeGb}</td>
-                      <td className="px-4 py-3">{row.footageSizePerCameraPerHourMb === '' ? '—' : row.footageSizePerCameraPerHourMb}</td>
-                      <td className="max-w-xs px-4 py-3">{detail?.approvalRemarks || detail?.submissionRemarks || '—'}</td>
-                      <td className="sticky right-0 z-10 border-l border-slate-200 bg-white px-4 py-3 group-hover:bg-gray-50">
+                      <td className="border-l border-slate-200 bg-white px-4 py-3 group-hover:bg-gray-50">
                         {!detail ? <Badge variant="neutral">Not submitted</Badge> :
                           detail.approvalStatus === 'approved' ? <Badge variant="success">Approved</Badge> :
                             detail.approvalStatus === 'returned' ? <Badge variant="error">Sent Back</Badge> :
@@ -1467,9 +1473,18 @@ export default function HddPendriveRequirementPage() {
                                 ? <Badge variant="neutral">Draft ({getCCTVRecordingEntries(detail).filter(entry => entry.screenshot).length}/3 screenshots)</Badge>
                                 : <Badge variant="warning">{getCCTVApprovalStatusLabel(detail.approvalStatus)}</Badge>}
                       </td>
-                      <td className="px-4 py-3">{detail?.revision || '—'}</td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-expanded={expanded}
+                            aria-controls={`cctv-details-${row.tcCode}`}
+                            onClick={() => toggleCCTVDetails(row.tcCode)}
+                          >
+                            <ChevronDown size={14} className={expanded ? 'rotate-180 transition-transform' : 'transition-transform'} />
+                            {expanded ? 'Hide details' : 'View details'}
+                          </Button>
                           {canHdd('hdd:cctv-details:edit') && (
                             editingLocked
                               ? <Button variant="outline" size="sm" onClick={() => center && openCCTVEditRequest(center)}>
@@ -1487,6 +1502,34 @@ export default function HddPendriveRequirementPage() {
                         </div>
                       </td>
                     </tr>
+                    {expanded && (
+                      <tr data-sort-group={row.tcCode} id={`cctv-details-${row.tcCode}`} className="border-t bg-slate-50">
+                        <td colSpan={8} className="px-4 py-4">
+                          {!detail ? (
+                            <p className="text-sm text-slate-500">No CCTV Details have been submitted for this TC Center.</p>
+                          ) : (
+                            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                              <div><p className="text-xs font-semibold uppercase text-slate-500">No. of Nodes</p><p className="mt-1 text-sm font-medium text-slate-800">{detail.nodes}</p></div>
+                              <div><p className="text-xs font-semibold uppercase text-slate-500">CCTV Setup Type</p><p className="mt-1 text-sm font-medium text-slate-800">{detail.cctvSetupType}</p></div>
+                              <div><p className="text-xs font-semibold uppercase text-slate-500">Camera Count</p><p className="mt-1 text-sm font-medium text-slate-800">{detail.cameraCount}</p></div>
+                              <div><p className="text-xs font-semibold uppercase text-slate-500">Footage Size</p><p className="mt-1 text-sm font-medium text-slate-800">{row.footageSizeGb} GB</p></div>
+                              <div><p className="text-xs font-semibold uppercase text-slate-500">Per Camera / Hour</p><p className="mt-1 text-sm font-medium text-slate-800">{row.footageSizePerCameraPerHourMb} MB</p></div>
+                              <div><p className="text-xs font-semibold uppercase text-slate-500">Version</p><p className="mt-1 text-sm font-medium text-slate-800">{detail.revision || 1}</p></div>
+                              <div className="sm:col-span-2"><p className="text-xs font-semibold uppercase text-slate-500">Remarks</p><p className="mt-1 text-sm text-slate-800">{detail.approvalRemarks || detail.submissionRemarks || '—'}</p></div>
+                              <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center gap-2">
+                                <span className="text-xs text-slate-500">Configured as per standard: {detail.configuredAsPerStandard === true ? 'Yes' : 'No'}</span>
+                                {revisions.length > 1 && (
+                                  <Button variant="ghost" size="sm" onClick={() => setHistoryCenterCode(row.tcCode)}>
+                                    History ({revisions.length})
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                    </React.Fragment>
                     );
                   })}
                 </tbody>
