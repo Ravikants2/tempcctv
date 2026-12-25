@@ -71,9 +71,9 @@ export function getCCTVActorLabel(
   const user = usersById.get(userId);
   const actorEmail = email || user?.email;
   if (actorEmail && actorEmail === userId && actorEmail.includes('@')) return actorEmail;
-  if (user?.name && actorEmail) return `${user.name} (${actorEmail} · ${user.id})`;
-  if (actorEmail) return `${actorEmail} · ${userId}`;
-  if (user?.name) return `${user.name} (${user.id})`;
+  if (user?.name && actorEmail) return `${user.name} (${actorEmail})`;
+  if (actorEmail) return actorEmail;
+  if (user?.name) return user.name;
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
     return 'Former user (email unavailable)';
   }

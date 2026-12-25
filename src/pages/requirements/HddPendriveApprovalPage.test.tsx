@@ -253,8 +253,8 @@ describe('HddPendriveApprovalPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'History (1)' }));
 
-    expect(screen.getAllByText(/Uploader \(uploader@example\.com · uploader\)/)).toHaveLength(2);
-    expect(screen.getAllByText(/Reviewer \(reviewer@example\.com · reviewer\)/)).toHaveLength(2);
+    expect(screen.getAllByText(/Uploader \(uploader@example\.com\)/)).toHaveLength(2);
+    expect(screen.getAllByText(/Reviewer \(reviewer@example\.com\)/)).toHaveLength(2);
     const timestamp = new Date('2026-01-02T10:30:00.000Z').toLocaleString();
     expect(screen.getAllByText((_, element) =>
       element?.tagName === 'P' && element.textContent?.includes(timestamp) === true
