@@ -962,6 +962,9 @@ describe('HddPendriveRequirementPage', () => {
   }) => {
     mockData.tcCenters[0].cctvEditRequested = true;
     mockData.tcCenters[0].cctvEditRequestRemarks = 'Camera count must be corrected.';
+    mockData.tcCenters[0].cctvEditRequestedBy = 'requester';
+    mockData.tcCenters[0].cctvEditRequestedByEmail = 'requester@example.com';
+    mockData.tcCenters[0].cctvEditRequestedAt = '2026-01-02T10:00:00.000Z';
     mockData.cctvDetails = [{
       id: 'cctv-detail-approved',
       tcCode: 'TC-1001',
@@ -1001,7 +1004,46 @@ describe('HddPendriveRequirementPage', () => {
         ? 'Approved for a one-time correction.'
         : 'Request rejected because the evidence is not sufficient.',
       cctvEditDecidedBy: 'admin',
+      cctvEditRequestHistory: [{
+        requestedBy: 'requester',
+        requestedByEmail: 'requester@example.com',
+        requestedAt: '2026-01-02T10:00:00.000Z',
+        requestRemarks: 'Camera count must be corrected.',
+        decision: expectedDecision,
+        decisionRemarks: expectedDecision === 'approved'
+          ? 'Approved for a one-time correction.'
+          : 'Request rejected because the evidence is not sufficient.',
+        decidedBy: 'admin',
+        decidedByEmail: 'admin@example.com',
+      }],
     });
+  });
+
+  it('shows requester and admin login details in CCTV edit request history', () => {
+    mockData.users = [
+      { id: 'requester', name: 'Requester', email: 'requester@example.com', role: 'user' },
+      { id: 'admin', name: 'Admin', email: 'admin@example.com', role: 'super_admin' },
+    ];
+    mockData.tcCenters[0].cctvEditRequestHistory = [{
+      requestedBy: 'requester',
+      requestedByEmail: 'requester@example.com',
+      requestedAt: '2026-01-02T10:00:00.000Z',
+      requestRemarks: 'Camera count must be corrected.',
+      decision: 'approved',
+      decisionRemarks: 'Approved for a one-time correction.',
+      decidedBy: 'admin',
+      decidedByEmail: 'admin@example.com',
+      decidedAt: '2026-01-02T11:00:00.000Z',
+    }];
+    renderPage('/hdd-pendrive-requirement/tc-center-details');
+
+    fireEvent.click(screen.getByRole('button', { name: 'CCTV edit history (1)' }));
+
+    expect(screen.getByRole('heading', { name: 'CCTV edit request history · TC-1001' })).toBeInTheDocument();
+    expect(screen.getByText(/Requester \(requester@example\.com\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Admin \(admin@example\.com\)/)).toBeInTheDocument();
+    expect(screen.getByText('Camera count must be corrected.')).toBeInTheDocument();
+    expect(screen.getByText('Approved for a one-time correction.')).toBeInTheDocument();
   });
 
   it('requires a change request before editing CCTV details already sent for approval', () => {

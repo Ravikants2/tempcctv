@@ -238,6 +238,7 @@ export default function HddPendriveRequirementPage() {
   const [cctvEditRequestError, setCctvEditRequestError] = useState('');
   const [cctvEditDecision, setCctvEditDecision] = useState<CCTVEditDecisionDraft | null>(null);
   const [cctvEditDecisionError, setCctvEditDecisionError] = useState('');
+  const [cctvEditHistoryCenterCode, setCctvEditHistoryCenterCode] = useState('');
   const [isProcessingScreenshots, setIsProcessingScreenshots] = useState(false);
   const [cctvScreenshotViewer, setCctvScreenshotViewer] = useState<{ screenshot: TCCenterCCTVScreenshot; title: string } | null>(null);
   const [cctvScreenshotZoom, setCctvScreenshotZoom] = useState(1);
@@ -851,6 +852,40 @@ export default function HddPendriveRequirementPage() {
     }
     const now = new Date().toISOString();
     const approved = decision === 'approved';
+    const historyEntry = {
+      requestedBy: center.cctvEditRequestedBy || 'system',
+      requestedByEmail: center.cctvEditRequestedByEmail,
+      requestedAt: center.cctvEditRequestedAt || center.updatedAt,
+      requestRemarks: center.cctvEditRequestRemarks || '',
+    };
+    const existingHistory = center.cctvEditRequestHistory || [];
+    const historyIndex = existingHistory.findIndex(entry =>
+      entry.requestedAt === historyEntry.requestedAt
+    );
+    const updatedHistory = historyIndex >= 0
+      ? existingHistory.map((entry, index) =>
+          index === historyIndex
+            ? {
+                ...entry,
+                decision,
+                decisionRemarks: remarks,
+                decidedBy: currentUser?.id || 'system',
+                decidedByEmail: currentUser?.email,
+                decidedAt: now,
+              }
+            : entry
+        )
+      : [
+          ...existingHistory,
+          {
+            ...historyEntry,
+            decision,
+            decisionRemarks: remarks,
+            decidedBy: currentUser?.id || 'system',
+            decidedByEmail: currentUser?.email,
+            decidedAt: now,
+          },
+        ];
     const updatedCenter: TCCenterMaster = {
       ...center,
       cctvEditEnabled: approved,
@@ -858,11 +893,14 @@ export default function HddPendriveRequirementPage() {
       cctvEditRequested: false,
       cctvEditRequestRemarks: undefined,
       cctvEditRequestedBy: approved ? center.cctvEditRequestedBy : undefined,
+      cctvEditRequestedByEmail: approved ? center.cctvEditRequestedByEmail : undefined,
       cctvEditRequestedAt: undefined,
       cctvEditRequestDecision: decision,
       cctvEditDecisionRemarks: remarks,
       cctvEditDecidedBy: currentUser?.id || 'system',
+      cctvEditDecidedByEmail: currentUser?.email,
       cctvEditDecidedAt: now,
+      cctvEditRequestHistory: updatedHistory,
       updatedAt: now,
     };
     updateData(previous => ({
@@ -907,7 +945,17 @@ export default function HddPendriveRequirementPage() {
       cctvEditRequested: true,
       cctvEditRequestRemarks: remarks,
       cctvEditRequestedBy: currentUser.id,
+      cctvEditRequestedByEmail: currentUser.email,
       cctvEditRequestedAt: now,
+      cctvEditRequestHistory: [
+        ...(center.cctvEditRequestHistory || []),
+        {
+          requestedBy: currentUser.id,
+          requestedByEmail: currentUser.email,
+          requestedAt: now,
+          requestRemarks: remarks,
+        },
+      ],
       updatedAt: now,
     };
     updateData(previous => ({
@@ -1121,6 +1169,16 @@ export default function HddPendriveRequirementPage() {
         .filter(detail => detail.tcCode.trim().toLocaleLowerCase() === historyCenterCode.trim().toLocaleLowerCase())
         .sort((left, right) => (right.revision || 1) - (left.revision || 1))
     : [];
+  const cctvEditHistoryCenter = cctvEditHistoryCenterCode
+    ? data.tcCenters.find(center =>
+        center.tcCode.trim().toLocaleLowerCase() === cctvEditHistoryCenterCode.trim().toLocaleLowerCase()
+      )
+    : undefined;
+  const cctvEditHistoryRows = cctvEditHistoryCenter?.cctvEditRequestHistory
+    ? [...cctvEditHistoryCenter.cctvEditRequestHistory].sort((left, right) =>
+        Date.parse(right.requestedAt) - Date.parse(left.requestedAt)
+      )
+    : [];
 
   return (
     <div>
@@ -1301,6 +1359,15 @@ export default function HddPendriveRequirementPage() {
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <Button variant="outline" size="sm" onClick={() => openCenterEditor(center)}>Edit</Button>
+                            {(center.cctvEditRequestHistory?.length || 0) > 0 && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setCctvEditHistoryCenterCode(center.tcCode)}
+                              >
+                                CCTV edit history ({center.cctvEditRequestHistory?.length})
+                              </Button>
+                            )}
                             {isCCTVEditLocked(
                               latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase()),
                               center
@@ -1776,6 +1843,18 @@ export default function HddPendriveRequirementPage() {
             {cctvEditDecisionError && <Alert type="error">{cctvEditDecisionError}</Alert>}
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Requester remarks</p>
+              <p className="mt-1 text-xs text-slate-600">
+                Requested by:{' '}
+                {getCCTVActorLabel(
+                  usersById,
+                  data.tcCenters.find(center =>
+                    center.tcCode.trim().toLocaleLowerCase() === cctvEditDecision.centerCode.trim().toLocaleLowerCase()
+                  )?.cctvEditRequestedBy || 'system',
+                  data.tcCenters.find(center =>
+                    center.tcCode.trim().toLocaleLowerCase() === cctvEditDecision.centerCode.trim().toLocaleLowerCase()
+                  )?.cctvEditRequestedByEmail
+                )}
+              </p>
               <p className="mt-1 text-sm text-slate-800">
                 {data.tcCenters.find(center =>
                   center.tcCode.trim().toLocaleLowerCase() === cctvEditDecision.centerCode.trim().toLocaleLowerCase()
@@ -1819,6 +1898,47 @@ export default function HddPendriveRequirementPage() {
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={Boolean(cctvEditHistoryCenterCode)}
+        onClose={() => setCctvEditHistoryCenterCode('')}
+        title={`CCTV edit request history · ${cctvEditHistoryCenterCode}`}
+        size="lg"
+      >
+        <div className="max-h-[70vh] space-y-3 overflow-y-auto">
+          {cctvEditHistoryRows.map((entry, index) => (
+            <article key={`${entry.requestedAt}-${index}`} className="rounded-lg border border-slate-200 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold text-slate-800">Request {cctvEditHistoryRows.length - index}</h3>
+                <Badge variant={entry.decision === 'approved' ? 'success' : entry.decision === 'rejected' ? 'error' : 'warning'}>
+                  {entry.decision === 'approved'
+                    ? 'Approved'
+                    : entry.decision === 'rejected'
+                      ? 'Rejected'
+                      : 'Pending Admin decision'}
+                </Badge>
+              </div>
+              <p className="mt-2 text-xs text-slate-500">
+                Requested: {new Date(entry.requestedAt).toLocaleString()} · by{' '}
+                {getCCTVActorLabel(usersById, entry.requestedBy, entry.requestedByEmail)}
+              </p>
+              <p className="mt-2 text-sm text-slate-700"><strong>Requester remarks:</strong> {entry.requestRemarks}</p>
+              {entry.decision && (
+                <>
+                  <p className="mt-2 text-xs text-slate-500">
+                    Decision: {new Date(entry.decidedAt || entry.requestedAt).toLocaleString()} · by{' '}
+                    {getCCTVActorLabel(usersById, entry.decidedBy || 'system', entry.decidedByEmail)}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-700"><strong>Admin remarks:</strong> {entry.decisionRemarks || '—'}</p>
+                </>
+              )}
+            </article>
+          ))}
+          {cctvEditHistoryRows.length === 0 && (
+            <p className="text-sm text-slate-500">No CCTV edit request history is available.</p>
+          )}
+        </div>
       </Modal>
 
       <Modal

@@ -60,6 +60,18 @@ export interface RequirementMaster {
 export const TC_CENTER_STATUSES = ['Active', 'Inactive', 'Not in Use'] as const;
 export type TCCenterStatus = typeof TC_CENTER_STATUSES[number];
 
+export interface CCTVEditRequestHistoryEntry {
+  requestedBy: string;
+  requestedByEmail?: string;
+  requestedAt: string;
+  requestRemarks: string;
+  decision?: 'approved' | 'rejected';
+  decisionRemarks?: string;
+  decidedBy?: string;
+  decidedByEmail?: string;
+  decidedAt?: string;
+}
+
 export interface TCCenterMaster {
   id: string;
   zone: string;
@@ -74,11 +86,14 @@ export interface TCCenterMaster {
   cctvEditRequested?: boolean;
   cctvEditRequestRemarks?: string;
   cctvEditRequestedBy?: string;
+  cctvEditRequestedByEmail?: string;
   cctvEditRequestedAt?: string;
   cctvEditRequestDecision?: 'approved' | 'rejected';
   cctvEditDecisionRemarks?: string;
   cctvEditDecidedBy?: string;
+  cctvEditDecidedByEmail?: string;
   cctvEditDecidedAt?: string;
+  cctvEditRequestHistory?: CCTVEditRequestHistoryEntry[];
   createdBy: string;
   createdAt: string;
   updatedAt: string;
