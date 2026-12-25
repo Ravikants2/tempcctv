@@ -445,6 +445,69 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('columnheader', { name: 'Actions' })).toHaveClass('sticky', 'right-0');
   });
 
+  it('shows user details and the full change trail in CCTV Details history', () => {
+    const before = {
+      id: 'cctv-detail-v2',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'Venue',
+      cameraCount: 24,
+      footageSizeGb: 0.08203125,
+      approvalStatus: 'pending' as const,
+      revision: 2,
+      createdBy: 'admin',
+      createdAt: '2026-01-02T10:00:00.000Z',
+      updatedAt: '2026-01-02T10:00:00.000Z',
+    };
+    const after = {
+      ...before,
+      approvalStatus: 'surveillance_pending' as const,
+      reviewedBy: 'reviewer@example.com',
+      reviewedAt: '2026-01-02T11:00:00.000Z',
+      updatedAt: '2026-01-02T11:00:00.000Z',
+    };
+    mockData.users = [
+      { id: 'admin', name: 'Admin', email: 'admin@example.com', role: 'super_admin' },
+      { id: 'reviewer', name: 'Reviewer', email: 'reviewer@example.com', role: 'super_admin' },
+    ];
+    mockData.cctvDetails = [
+      {
+        ...before,
+        id: 'cctv-detail-v1',
+        approvalStatus: 'approved',
+        revision: 1,
+        createdAt: '2026-01-01T10:00:00.000Z',
+        updatedAt: '2026-01-01T10:00:00.000Z',
+      },
+      after,
+    ];
+    mockData.auditLogs = [{
+      id: 'audit-v2',
+      userId: 'admin',
+      userEmail: 'admin@example.com',
+      action: 'UPDATE',
+      entityType: 'TCCenterCCTVDetail',
+      entityId: after.id,
+      beforeJson: JSON.stringify(before),
+      afterJson: JSON.stringify(after),
+      timestamp: '2026-01-02T11:00:00.000Z',
+    }];
+    renderPage('/hdd-pendrive-requirement/cctv-details');
+
+    fireEvent.click(screen.getByRole('button', { name: 'History (2)' }));
+
+    expect(screen.getByRole('heading', { name: 'CCTV Details history · TC-1001' })).toBeInTheDocument();
+    expect(screen.getAllByText(/Admin \(admin@example\.com · admin\)/)).toHaveLength(4);
+    expect(screen.getByText((_, element) =>
+      element?.tagName === 'P' &&
+      element.textContent?.includes('Initial approver login ID: reviewer@example.com') === true
+    )).toBeInTheDocument();
+    expect(screen.getByText('Change tracking')).toBeInTheDocument();
+    expect(screen.getByText((_, element) =>
+      element?.tagName === 'LI' && element.textContent?.includes('Approval status:')
+    )).toHaveTextContent('Pending Ops./Admin Approval → Pending Surveillance Team Approval');
+  });
+
   it('shows consolidated Master Data for approved latest revisions and filters every column', () => {
     mockData.tcCenters.push({
       id: 'tc-center-master-pending',

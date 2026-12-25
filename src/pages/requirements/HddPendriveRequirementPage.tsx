@@ -20,6 +20,7 @@ import {
 import {
   TC_CENTER_STATUSES,
   ZONES,
+  type AppData,
   type TCCenterCCTVDetail,
   type TCCenterCCTVExcelRow,
   type TCCenterMaster,
@@ -43,6 +44,7 @@ import {
   normalizeNumericTCCodeSearch,
   updateCCTVDetailsFilter,
 } from '../../utils/cctvDetails';
+import { getCCTVActorLabel, getCCTVAuditChanges } from '../../utils/cctvAudit';
 import {
   canonicalizeOption,
   CCTV_SETUP_TYPE_OPTIONS,
@@ -377,6 +379,14 @@ export default function HddPendriveRequirementPage() {
     detail.tcCode.trim().toLocaleLowerCase(),
     detail,
   ]));
+  const usersById = new Map(data.users.map(user => [user.id, user]));
+  const auditEntriesByDetailId = new Map<string, AppData['auditLogs'][number][]>();
+  data.auditLogs.forEach(entry => {
+    if (entry.entityType !== 'TCCenterCCTVDetail') return;
+    const entries = auditEntriesByDetailId.get(entry.entityId) || [];
+    entries.push(entry);
+    auditEntriesByDetailId.set(entry.entityId, entries);
+  });
   const cctvRows: Array<TCCenterCCTVExcelRow & { resubmissionRemarks?: string }> = activeCenters.map(center => {
     const detail = latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase());
     const summary = detail ? getCCTVDetailSummary(detail) : undefined;
@@ -1931,6 +1941,9 @@ export default function HddPendriveRequirementPage() {
         <div className="space-y-3">
           {historyRows.map(detail => {
             const summary = getCCTVDetailSummary(detail);
+            const auditEntries = (auditEntriesByDetailId.get(detail.id) || [])
+              .sort((left, right) => Date.parse(left.timestamp) - Date.parse(right.timestamp));
+            const latestAuditEntry = auditEntries[auditEntries.length - 1];
             return (
             <article key={detail.id} className="rounded-lg border border-slate-200 p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -1944,8 +1957,61 @@ export default function HddPendriveRequirementPage() {
               <p className="text-sm text-slate-700">
                 {detail.nodes} nodes · {detail.cctvSetupType} · {detail.cameraCount} cameras · max {summary?.footageSizeGb ?? '—'} GB footage · {summary?.footageSizePerCameraPerHourMb ?? '—'} MB per camera per hour
               </p>
+              <p className="mt-1 text-sm text-slate-700">
+                Configured as per standard: {detail.configuredAsPerStandard === true ? 'Yes' : 'No'}
+              </p>
+              <p className="mt-2 text-xs text-slate-500">
+                Created: {new Date(detail.createdAt).toLocaleString()} · by{' '}
+                {getCCTVActorLabel(usersById, detail.createdBy)}
+              </p>
+              {latestAuditEntry && (
+                <p className="mt-1 text-xs text-slate-500">
+                  Last updated: {new Date(latestAuditEntry.timestamp).toLocaleString()} · by{' '}
+                  {getCCTVActorLabel(usersById, latestAuditEntry.userId, latestAuditEntry.userEmail)}
+                </p>
+              )}
+              <p className="mt-1 text-xs text-slate-500">
+                Initial approver login ID: {detail.reviewedBy
+                  ? getCCTVActorLabel(usersById, detail.reviewedBy, detail.reviewedBy)
+                  : '—'}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Surveillance approver login ID: {detail.surveillanceReviewedBy
+                  ? getCCTVActorLabel(usersById, detail.surveillanceReviewedBy, detail.surveillanceReviewedBy)
+                  : '—'}
+              </p>
               {detail.submissionRemarks && <p className="mt-2 text-sm"><strong>Resubmission remarks:</strong> {detail.submissionRemarks}</p>}
               {detail.approvalRemarks && <p className="mt-1 text-sm"><strong>Reviewer remarks:</strong> {detail.approvalRemarks}</p>}
+              {auditEntries.length > 0 && (
+                <div className="mt-3 rounded border border-slate-200 bg-slate-50 p-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Change tracking</p>
+                  <div className="mt-2 space-y-2">
+                    {auditEntries.map(entry => {
+                      const changes = getCCTVAuditChanges(entry, usersById);
+                      return (
+                        <article key={entry.id} className="rounded border border-slate-200 bg-white p-2 text-xs">
+                          <p className="font-medium text-slate-700">
+                            {entry.action === 'CREATE' ? 'Created CCTV Details version' : 'Updated CCTV Details'}
+                          </p>
+                          <p className="mt-1 text-slate-500">
+                            {new Date(entry.timestamp).toLocaleString()} · by{' '}
+                            {getCCTVActorLabel(usersById, entry.userId, entry.userEmail)}
+                          </p>
+                          {changes.length > 0 && (
+                            <ul className="mt-2 space-y-1 text-slate-700">
+                              {changes.map(change => (
+                                <li key={change.field}>
+                                  <strong>{change.field}:</strong> {change.before} → {change.after}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {getCCTVRecordingEntries(detail).map((entry, index) => (
                   <div key={index} className="rounded border border-slate-200 p-2 text-sm">
