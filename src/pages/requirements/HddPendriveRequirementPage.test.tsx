@@ -432,6 +432,7 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('cell', { name: 'Old Center Name' })).toBeInTheDocument();
     expect(screen.queryByRole('cell', { name: 'Inactive Center' })).not.toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'Center set up' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Pending Surveillance Team Approval' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: '4' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'No. of Nodes' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'CCTV Setup Type' })).toBeInTheDocument();

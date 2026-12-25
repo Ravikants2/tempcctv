@@ -191,6 +191,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         auditLogs: [...prev.auditLogs, {
           id: uuidv4(),
           userId: currentUser?.id || 'system',
+          userEmail: currentUser?.email,
           action, entityType, entityId,
           beforeJson: before ? JSON.stringify(auditSnapshot(before)) : undefined,
           afterJson: after ? JSON.stringify(auditSnapshot(after)) : undefined,

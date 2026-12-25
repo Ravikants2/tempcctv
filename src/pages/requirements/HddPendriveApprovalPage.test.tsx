@@ -181,6 +181,17 @@ describe('HddPendriveApprovalPage', () => {
     });
   });
 
+  it('shows the Ops./Admin pending owner in the Surveillance Team Approver page', () => {
+    mockData.cctvDetails = [makeDetail(1, 'pending')];
+    render(<HddPendriveApprovalPage stage="surveillance" />);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Approval status' }), {
+      target: { value: '' },
+    });
+
+    expect(screen.getByRole('cell', { name: 'Pending Ops./Admin Approval' })).toBeInTheDocument();
+  });
+
   it.each([
     { stage: 'initial' as const, pendingStatus: 'pending' as const },
     { stage: 'surveillance' as const, pendingStatus: 'surveillance_pending' as const },
@@ -198,6 +209,61 @@ describe('HddPendriveApprovalPage', () => {
     expect(screen.getByRole('heading', { name: 'Version 2' })).toBeInTheDocument();
     expect(screen.getAllByText('Exam: Exam 1')).toHaveLength(2);
     expect(screen.getAllByText('Exam date: 2026-01-01')).toHaveLength(6);
+  });
+
+  it('shows actor email, login ID, timestamp, and changed fields in version history', () => {
+    const detail = makeDetail(1);
+    const before = { ...detail, approvalStatus: 'pending' as const };
+    const after = {
+      ...detail,
+      approvalStatus: 'returned' as const,
+      approvalRemarks: 'Please correct the evidence.',
+      updatedAt: '2026-01-02T10:30:00.000Z',
+    };
+    mockData.users = [
+      { id: 'uploader', name: 'Uploader', email: 'uploader@example.com', role: 'user' },
+      { id: 'reviewer', name: 'Reviewer', email: 'reviewer@example.com', role: 'super_admin' },
+    ];
+    mockData.cctvDetails = [detail];
+    mockData.auditLogs = [
+      {
+        id: 'audit-create',
+        userId: 'uploader',
+        userEmail: 'uploader@example.com',
+        action: 'CREATE',
+        entityType: 'TCCenterCCTVDetail',
+        entityId: detail.id,
+        afterJson: JSON.stringify(detail),
+        timestamp: '2026-01-01T09:00:00.000Z',
+      },
+      {
+        id: 'audit-return',
+        userId: 'reviewer',
+        userEmail: 'reviewer@example.com',
+        action: 'UPDATE',
+        entityType: 'TCCenterCCTVDetail',
+        entityId: detail.id,
+        beforeJson: JSON.stringify(before),
+        afterJson: JSON.stringify(after),
+        timestamp: '2026-01-02T10:30:00.000Z',
+      },
+    ];
+    render(<HddPendriveApprovalPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'History (1)' }));
+
+    expect(screen.getAllByText(/Uploader \(uploader@example\.com · uploader\)/)).toHaveLength(2);
+    expect(screen.getAllByText(/Reviewer \(reviewer@example\.com · reviewer\)/)).toHaveLength(2);
+    const timestamp = new Date('2026-01-02T10:30:00.000Z').toLocaleString();
+    expect(screen.getAllByText((_, element) =>
+      element?.tagName === 'P' && element.textContent?.includes(timestamp) === true
+    )).toHaveLength(2);
+    expect(screen.getByText((_, element) =>
+      element?.tagName === 'LI' && element.textContent?.includes('Approval status:')
+    )).toHaveTextContent('Pending Ops./Admin Approval → Sent Back');
+    expect(screen.getByText((_, element) =>
+      element?.tagName === 'LI' && element.textContent?.includes('Reviewer remarks:')
+    )).toHaveTextContent('— → Please correct the evidence.');
   });
 
   it('keeps drafts out of the approval queue and blocks approval without three screenshots', () => {

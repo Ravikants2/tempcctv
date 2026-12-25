@@ -297,6 +297,7 @@ export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | 'IMPORT' | 'EXPORT' |
 export interface AuditLog {
   id: string;
   userId: string;
+  userEmail?: string;
   action: AuditAction;
   entityType: string;
   entityId: string;

@@ -1,8 +1,20 @@
 import type {
+  CCTVApprovalStatus,
   TCCenterCCTVDetail,
   TCCenterCCTVExcelRow,
   TCCenterCCTVRecordingEntry,
 } from '../types';
+
+export function getCCTVApprovalStatusLabel(status: CCTVApprovalStatus): string {
+  const labels: Record<CCTVApprovalStatus, string> = {
+    draft: 'Draft',
+    pending: 'Pending Ops./Admin Approval',
+    surveillance_pending: 'Pending Surveillance Team Approval',
+    approved: 'Approved',
+    returned: 'Sent Back',
+  };
+  return labels[status];
+}
 
 export interface CCTVRecordingSummary {
   recordingHours: number;

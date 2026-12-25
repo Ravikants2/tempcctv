@@ -34,6 +34,7 @@ import {
   calculateFootageSizePerCameraPerHourMb,
   createEmptyCCTVDetailsFilters,
   filterCCTVDetails,
+  getCCTVApprovalStatusLabel,
   getCCTVDetailSummary,
   getCCTVRecordingEntries,
   getMaximumCCTVRecording,
@@ -1420,9 +1421,7 @@ export default function HddPendriveRequirementPage() {
                             detail.approvalStatus === 'returned' ? <Badge variant="error">Sent Back</Badge> :
                               detail.approvalStatus === 'draft'
                                 ? <Badge variant="neutral">Draft ({getCCTVRecordingEntries(detail).filter(entry => entry.screenshot).length}/3 screenshots)</Badge>
-                                : detail.approvalStatus === 'surveillance_pending'
-                                  ? <Badge variant="warning">Pending Surveillance Approval</Badge>
-                                : <Badge variant="warning">Sent for Approval</Badge>}
+                                : <Badge variant="warning">{getCCTVApprovalStatusLabel(detail.approvalStatus)}</Badge>}
                       </td>
                       <td className="px-4 py-3">{detail?.revision || '—'}</td>
                       <td className="px-4 py-3">
@@ -1907,7 +1906,9 @@ export default function HddPendriveRequirementPage() {
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold text-slate-800">Version {detail.revision || 1}</h3>
                 <Badge variant={detail.approvalStatus === 'approved' ? 'success' : detail.approvalStatus === 'returned' ? 'error' : detail.approvalStatus === 'draft' ? 'neutral' : 'warning'}>
-                  {detail.approvalStatus === 'approved' ? 'Approved' : detail.approvalStatus === 'returned' ? 'Sent Back' : detail.approvalStatus === 'draft' ? `Draft (${getCCTVRecordingEntries(detail).filter(entry => entry.screenshot).length}/3 screenshots)` : detail.approvalStatus === 'surveillance_pending' ? 'Pending Surveillance Approval' : 'Sent for Approval'}
+                  {detail.approvalStatus === 'draft'
+                    ? `Draft (${getCCTVRecordingEntries(detail).filter(entry => entry.screenshot).length}/3 screenshots)`
+                    : getCCTVApprovalStatusLabel(detail.approvalStatus)}
                 </Badge>
               </div>
               <p className="text-sm text-slate-700">

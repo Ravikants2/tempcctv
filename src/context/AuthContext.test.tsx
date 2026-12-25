@@ -58,6 +58,7 @@ function CctvAuditProbe() {
         Add CCTV audit entry
       </button>
       <output data-testid="cctv-audit">{data.auditLogs.map(entry => entry.afterJson || '').join('|')}</output>
+      <output data-testid="cctv-audit-actor">{data.auditLogs.map(entry => entry.userEmail || '').join('|')}</output>
     </>
   );
 }
@@ -152,6 +153,7 @@ describe('HDD zone data access', () => {
       const auditJson = screen.getByTestId('cctv-audit').textContent || '';
       expect(auditJson).toContain('"mimeType":"image/jpeg"');
       expect(auditJson).not.toContain('private-image');
+      expect(screen.getByTestId('cctv-audit-actor')).toHaveTextContent('admin@example.com');
     });
   });
 

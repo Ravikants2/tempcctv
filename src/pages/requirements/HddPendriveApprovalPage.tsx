@@ -17,11 +17,13 @@ import {
   CCTV_DETAIL_COLUMNS,
   createEmptyCCTVDetailsFilters,
   filterCCTVDetails,
+  getCCTVApprovalStatusLabel,
   getLatestCCTVDetails,
   getCCTVDetailsFilterOptions,
   updateCCTVDetailsFilter,
 } from '../../utils/cctvDetails';
 import type {
+  AppData,
   CCTVApprovalStatus,
   TCCenterCCTVDetail,
   TCCenterCCTVExcelRow,
@@ -36,14 +38,6 @@ interface RecordingEntryDraft {
   footageSizeGb: string;
 }
 
-const approvalStatusLabels: Record<CCTVApprovalStatus, string> = {
-  draft: 'Draft',
-  pending: 'Sent for Approval',
-  surveillance_pending: 'Pending Surveillance Approval',
-  approved: 'Approved',
-  returned: 'Sent Back',
-};
-
 const approvalStatusVariants: Record<CCTVApprovalStatus, 'neutral' | 'warning' | 'success' | 'error'> = {
   draft: 'neutral',
   pending: 'warning',
@@ -52,8 +46,70 @@ const approvalStatusVariants: Record<CCTVApprovalStatus, 'neutral' | 'warning' |
   returned: 'error',
 };
 
+const auditFieldLabels: Record<string, string> = {
+  nodes: 'Nodes',
+  cctvSetupType: 'CCTV setup type',
+  cameraCount: 'Camera count',
+  configuredAsPerStandard: 'Configured as per standard',
+  recordings: 'Recording entries',
+  footageSizeGb: 'Maximum footage size',
+  approvalStatus: 'Approval status',
+  approvalRemarks: 'Reviewer remarks',
+  submissionRemarks: 'Submission remarks',
+  reviewedBy: 'Initial approver login ID',
+  surveillanceReviewedBy: 'Surveillance approver login ID',
+};
+
+const ignoredAuditFields = new Set([
+  'id',
+  'tcCode',
+  'revision',
+  'previousRevisionId',
+  'createdBy',
+  'createdAt',
+  'updatedAt',
+  'reviewedAt',
+  'surveillanceReviewedAt',
+]);
+
 type ApprovalSortKey = keyof TCCenterCCTVExcelRow | 'revision' | 'status' | 'remarks' | 'submittedAt';
 type ApprovalPageStage = 'initial' | 'surveillance';
+
+function formatAuditValue(field: string, value: unknown): string {
+  if (value === undefined || value === null || value === '') return '—';
+  if (field === 'approvalStatus') {
+    return getCCTVApprovalStatusLabel(value as CCTVApprovalStatus) || String(value);
+  }
+  if (field === 'recordings' && Array.isArray(value)) {
+    return value.map((entry, index) => {
+      if (!entry || typeof entry !== 'object') return `Screenshot ${index + 1}: changed`;
+      const recording = entry as TCCenterCCTVRecordingEntry;
+      const screenshotName = recording.screenshot?.name;
+      return `Screenshot ${index + 1}: ${recording.recordingHours ?? '—'}h / ${recording.footageSizeGb ?? '—'} GB${screenshotName ? ` / ${screenshotName}` : ''}`;
+    }).join('; ');
+  }
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'string' || typeof value === 'number') return String(value);
+  return 'changed';
+}
+
+function getAuditChanges(entry: AppData['auditLogs'][number]): Array<{ field: string; before: string; after: string }> {
+  if (!entry.beforeJson || !entry.afterJson) return [];
+  try {
+    const before = JSON.parse(entry.beforeJson) as Record<string, unknown>;
+    const after = JSON.parse(entry.afterJson) as Record<string, unknown>;
+    return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+      .filter(field => !ignoredAuditFields.has(field))
+      .filter(field => JSON.stringify(before[field]) !== JSON.stringify(after[field]))
+      .map(field => ({
+        field: auditFieldLabels[field] || field,
+        before: formatAuditValue(field, before[field]),
+        after: formatAuditValue(field, after[field]),
+      }));
+  } catch {
+    return [];
+  }
+}
 
 export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?: ApprovalPageStage }) {
   const { data, updateData, addAuditLog, currentUser, can } = useAuth();
@@ -119,13 +175,29 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
         .filter(detail => detail.tcCode.trim().toLocaleLowerCase() === historyCenterCode.trim().toLocaleLowerCase())
         .sort((left, right) => (right.revision || 1) - (left.revision || 1))
     : [];
+  const usersById = new Map(data.users.map(user => [user.id, user]));
+  const auditEntriesByDetailId = new Map<string, AppData['auditLogs'][number][]>();
+  data.auditLogs.forEach(entry => {
+    if (entry.entityType !== 'TCCenterCCTVDetail') return;
+    const entries = auditEntriesByDetailId.get(entry.entityId) || [];
+    entries.push(entry);
+    auditEntriesByDetailId.set(entry.entityId, entries);
+  });
+  const getActorLabel = (userId: string, email?: string) => {
+    const user = usersById.get(userId);
+    const name = user?.name;
+    const actorEmail = email || user?.email;
+    if (name && actorEmail) return `${name} (${actorEmail} · ${userId})`;
+    if (actorEmail) return `${actorEmail} · ${userId}`;
+    return name ? `${name} (${userId})` : userId;
+  };
   const filteredRows = new Set(filterCCTVDetails(rows.map(item => item.row), filters));
   const matchingRows = rows
     .filter(({ row }) => filteredRows.has(row))
     .sort((left, right) => {
       const getValue = (item: typeof left): string | number => {
         if (sort.key === 'revision') return item.detail.revision || 1;
-        if (sort.key === 'status') return approvalStatusLabels[item.detail.approvalStatus];
+        if (sort.key === 'status') return getCCTVApprovalStatusLabel(item.detail.approvalStatus);
         if (sort.key === 'remarks') return item.detail.approvalRemarks || item.detail.submissionRemarks || '';
         if (sort.key === 'submittedAt') return item.detail.createdAt;
         return item.row[sort.key];
@@ -385,9 +457,14 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
           value={statusFilter}
           onChange={event => updateStatusFilter(event.target.value)}
           options={[
-            { value: pendingStatus, label: isSurveillanceStage ? 'Pending Surveillance Approval' : 'Pending' },
+            {
+              value: pendingStatus,
+              label: isSurveillanceStage
+                ? getCCTVApprovalStatusLabel('surveillance_pending')
+                : getCCTVApprovalStatusLabel('pending'),
+            },
             ...(!isSurveillanceStage
-              ? [{ value: 'surveillance_pending', label: 'Pending Surveillance Approval' }]
+              ? [{ value: 'surveillance_pending', label: getCCTVApprovalStatusLabel('surveillance_pending') }]
               : []),
             { value: 'approved', label: 'Approved' },
             { value: 'returned', label: 'Sent back' },
@@ -515,7 +592,7 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
                 </td>
                 <td className="whitespace-nowrap px-3 py-3">{detail.revision || 1}</td>
                 <td className="whitespace-nowrap px-3 py-3">
-                  <Badge variant={approvalStatusVariants[detail.approvalStatus]}>{approvalStatusLabels[detail.approvalStatus]}</Badge>
+                  <Badge variant={approvalStatusVariants[detail.approvalStatus]}>{getCCTVApprovalStatusLabel(detail.approvalStatus)}</Badge>
                 </td>
                 <td className="max-w-xs px-3 py-3">{detail.approvalRemarks || detail.submissionRemarks || '—'}</td>
                 <td className="whitespace-nowrap px-3 py-3">{new Date(detail.createdAt).toLocaleString()}</td>
@@ -643,20 +720,61 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
         <div className="max-h-[70vh] space-y-3 overflow-y-auto">
           {historyRows.map(detail => {
             const summary = getCCTVDetailSummary(detail);
+            const auditEntries = (auditEntriesByDetailId.get(detail.id) || [])
+              .sort((left, right) => Date.parse(left.timestamp) - Date.parse(right.timestamp));
+            const latestAuditEntry = auditEntries[auditEntries.length - 1];
             return (
               <article key={detail.id} className="rounded-lg border border-slate-200 p-3">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-semibold text-slate-800">Version {detail.revision || 1}</h2>
                   <Badge variant={approvalStatusVariants[detail.approvalStatus]}>
-                    {approvalStatusLabels[detail.approvalStatus]}
+                    {getCCTVApprovalStatusLabel(detail.approvalStatus)}
                   </Badge>
                 </div>
                 <p className="text-sm text-slate-700">
                   {detail.nodes} nodes · {detail.cctvSetupType} · {detail.cameraCount} cameras · max {summary?.footageSizeGb ?? '—'} GB footage · {summary?.footageSizePerCameraPerHourMb ?? '—'} MB per camera per hour
                 </p>
-                <p className="mt-1 text-xs text-slate-500">Submitted: {new Date(detail.createdAt).toLocaleString()}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Submitted: {new Date(detail.createdAt).toLocaleString()} · by {getActorLabel(detail.createdBy)}
+                </p>
+                {latestAuditEntry && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    Last updated: {new Date(latestAuditEntry.timestamp).toLocaleString()} · by{' '}
+                    {getActorLabel(latestAuditEntry.userId, latestAuditEntry.userEmail)}
+                  </p>
+                )}
                 {detail.submissionRemarks && <p className="mt-2 text-sm"><strong>Submission remarks:</strong> {detail.submissionRemarks}</p>}
                 {detail.approvalRemarks && <p className="mt-1 text-sm"><strong>Reviewer remarks:</strong> {detail.approvalRemarks}</p>}
+                {auditEntries.length > 0 && (
+                  <div className="mt-3 rounded border border-slate-200 bg-slate-50 p-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Change tracking</p>
+                    <div className="mt-2 space-y-2">
+                      {auditEntries.map(entry => {
+                        const changes = getAuditChanges(entry);
+                        return (
+                          <article key={entry.id} className="rounded border border-slate-200 bg-white p-2 text-xs">
+                            <p className="font-medium text-slate-700">
+                              {entry.action === 'CREATE' ? 'Created CCTV Details version' : 'Updated CCTV Details'}
+                            </p>
+                            <p className="mt-1 text-slate-500">
+                              {new Date(entry.timestamp).toLocaleString()} · by{' '}
+                              {getActorLabel(entry.userId, entry.userEmail)}
+                            </p>
+                            {changes.length > 0 && (
+                              <ul className="mt-2 space-y-1 text-slate-700">
+                                {changes.map(change => (
+                                  <li key={change.field}>
+                                    <strong>{change.field}:</strong> {change.before} → {change.after}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {getCCTVRecordingEntries(detail).map((entry, index) => (
                     <div key={index} className="rounded border border-slate-200 p-2 text-sm">
