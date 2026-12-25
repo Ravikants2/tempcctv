@@ -96,7 +96,7 @@ describe('HddPendriveApprovalPage', () => {
     expect(updatedData?.cctvDetails[0]).toMatchObject({
       approvalStatus: 'returned',
       approvalRemarks: 'Please correct the camera count.',
-      reviewedBy: 'reviewer',
+      reviewedBy: 'reviewer@example.com',
     });
     expect(addAuditLog).toHaveBeenCalledWith(
       'UPDATE',
@@ -136,7 +136,7 @@ describe('HddPendriveApprovalPage', () => {
 
     expect(updatedData?.cctvDetails[0]).toMatchObject({
       approvalStatus: 'surveillance_pending',
-      reviewedBy: 'reviewer',
+      reviewedBy: 'reviewer@example.com',
       footageSizeGb: 2,
       recordings: [
         { recordingHours: 1, footageSizeGb: 2 },
@@ -177,7 +177,7 @@ describe('HddPendriveApprovalPage', () => {
 
     expect(updatedData?.cctvDetails[0]).toMatchObject({
       approvalStatus: 'approved',
-      surveillanceReviewedBy: 'reviewer',
+      surveillanceReviewedBy: 'reviewer@example.com',
     });
   });
 
@@ -218,6 +218,7 @@ describe('HddPendriveApprovalPage', () => {
       ...detail,
       approvalStatus: 'returned' as const,
       approvalRemarks: 'Please correct the evidence.',
+      reviewedBy: 'reviewer',
       updatedAt: '2026-01-02T10:30:00.000Z',
     };
     mockData.users = [
@@ -264,6 +265,9 @@ describe('HddPendriveApprovalPage', () => {
     expect(screen.getByText((_, element) =>
       element?.tagName === 'LI' && element.textContent?.includes('Reviewer remarks:')
     )).toHaveTextContent('— → Please correct the evidence.');
+    expect(screen.getByText((_, element) =>
+      element?.tagName === 'LI' && element.textContent?.includes('Initial approver login ID:')
+    )).toHaveTextContent('— → reviewer@example.com');
   });
 
   it('keeps drafts out of the approval queue and blocks approval without three screenshots', () => {

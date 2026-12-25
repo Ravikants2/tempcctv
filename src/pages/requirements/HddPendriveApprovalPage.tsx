@@ -75,7 +75,11 @@ const ignoredAuditFields = new Set([
 type ApprovalSortKey = keyof TCCenterCCTVExcelRow | 'revision' | 'status' | 'remarks' | 'submittedAt';
 type ApprovalPageStage = 'initial' | 'surveillance';
 
-function formatAuditValue(field: string, value: unknown): string {
+function formatAuditValue(
+  field: string,
+  value: unknown,
+  usersById: Map<string, AppData['users'][number]>
+): string {
   if (value === undefined || value === null || value === '') return '—';
   if (field === 'approvalStatus') {
     return getCCTVApprovalStatusLabel(value as CCTVApprovalStatus) || String(value);
@@ -88,12 +92,23 @@ function formatAuditValue(field: string, value: unknown): string {
       return `Screenshot ${index + 1}: ${recording.recordingHours ?? '—'}h / ${recording.footageSizeGb ?? '—'} GB${screenshotName ? ` / ${screenshotName}` : ''}`;
     }).join('; ');
   }
+  if ((field === 'reviewedBy' || field === 'surveillanceReviewedBy') && typeof value === 'string') {
+    const email = usersById.get(value)?.email;
+    if (email) return email;
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+      return 'Former user (email unavailable)';
+    }
+    return value;
+  }
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'string' || typeof value === 'number') return String(value);
   return 'changed';
 }
 
-function getAuditChanges(entry: AppData['auditLogs'][number]): Array<{ field: string; before: string; after: string }> {
+function getAuditChanges(
+  entry: AppData['auditLogs'][number],
+  usersById: Map<string, AppData['users'][number]>
+): Array<{ field: string; before: string; after: string }> {
   if (!entry.beforeJson || !entry.afterJson) return [];
   try {
     const before = JSON.parse(entry.beforeJson) as Record<string, unknown>;
@@ -103,8 +118,8 @@ function getAuditChanges(entry: AppData['auditLogs'][number]): Array<{ field: st
       .filter(field => JSON.stringify(before[field]) !== JSON.stringify(after[field]))
       .map(field => ({
         field: auditFieldLabels[field] || field,
-        before: formatAuditValue(field, before[field]),
-        after: formatAuditValue(field, after[field]),
+        before: formatAuditValue(field, before[field], usersById),
+        after: formatAuditValue(field, after[field], usersById),
       }));
   } catch {
     return [];
@@ -263,8 +278,8 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
       ? 'returned'
       : isSurveillanceStage ? 'approved' : 'surveillance_pending';
     const reviewerFields = isSurveillanceStage
-      ? { surveillanceReviewedBy: currentUser?.id, surveillanceReviewedAt: now }
-      : { reviewedBy: currentUser?.id, reviewedAt: now };
+      ? { surveillanceReviewedBy: currentUser?.email, surveillanceReviewedAt: now }
+      : { reviewedBy: currentUser?.email, reviewedAt: now };
     const beforeById = new Map(data.cctvDetails.map(detail => [detail.id, detail]));
     const decisionIds = ids.filter(id => {
       const detail = beforeById.get(id);
@@ -374,8 +389,8 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
     const now = new Date().toISOString();
     const nextStatus: CCTVApprovalStatus = isSurveillanceStage ? 'approved' : 'surveillance_pending';
     const reviewerFields = isSurveillanceStage
-      ? { surveillanceReviewedBy: currentUser?.id, surveillanceReviewedAt: now }
-      : { reviewedBy: currentUser?.id, reviewedAt: now };
+      ? { surveillanceReviewedBy: currentUser?.email, surveillanceReviewedAt: now }
+      : { reviewedBy: currentUser?.email, reviewedAt: now };
     const decidedDetail: TCCenterCCTVDetail = {
       ...correctedDetail,
       footageSizeGb: summary.footageSizeGb,
@@ -750,7 +765,7 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Change tracking</p>
                     <div className="mt-2 space-y-2">
                       {auditEntries.map(entry => {
-                        const changes = getAuditChanges(entry);
+                        const changes = getAuditChanges(entry, usersById);
                         return (
                           <article key={entry.id} className="rounded border border-slate-200 bg-white p-2 text-xs">
                             <p className="font-medium text-slate-700">
