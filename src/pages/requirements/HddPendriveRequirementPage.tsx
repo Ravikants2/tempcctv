@@ -44,7 +44,7 @@ import {
   normalizeNumericTCCodeSearch,
   updateCCTVDetailsFilter,
 } from '../../utils/cctvDetails';
-import { getCCTVActorLabel, getCCTVAuditChanges } from '../../utils/cctvAudit';
+import { getCCTVActorLabel, getCCTVAuditChanges, getCCTVDetailChanges } from '../../utils/cctvAudit';
 import {
   canonicalizeOption,
   CCTV_SETUP_TYPE_OPTIONS,
@@ -2231,6 +2231,11 @@ export default function HddPendriveRequirementPage() {
             const auditEntries = (auditEntriesByDetailId.get(detail.id) || [])
               .sort((left, right) => Date.parse(left.timestamp) - Date.parse(right.timestamp));
             const latestAuditEntry = auditEntries[auditEntries.length - 1];
+            const previousDetail = historyRows.find(item => item.id === detail.previousRevisionId)
+              || historyRows.find(item => (item.revision || 1) === (detail.revision || 1) - 1);
+            const versionChanges = previousDetail
+              ? getCCTVDetailChanges(previousDetail, detail, usersById)
+              : [];
             return (
             <article key={detail.id} className="rounded-lg border border-slate-200 p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -2269,6 +2274,33 @@ export default function HddPendriveRequirementPage() {
               </p>
               {detail.submissionRemarks && <p className="mt-2 text-sm"><strong>Resubmission remarks:</strong> {detail.submissionRemarks}</p>}
               {detail.approvalRemarks && <p className="mt-1 text-sm"><strong>Reviewer remarks:</strong> {detail.approvalRemarks}</p>}
+              {previousDetail && (
+                <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+                    Changes from Version {previousDetail.revision || 1}
+                  </p>
+                  {versionChanges.length > 0 ? (
+                    <ul className="mt-2 space-y-2">
+                      {versionChanges.map(change => (
+                        <li key={change.field} className="rounded border border-amber-100 bg-white p-2 text-xs">
+                          <span className="block font-semibold text-slate-800">{change.field}</span>
+                          <span className="mt-1 flex flex-wrap items-center gap-2">
+                            <span className="rounded bg-red-50 px-2 py-1 text-red-700">
+                              Before: {change.before}
+                            </span>
+                            <span aria-hidden="true" className="text-slate-400">→</span>
+                            <span className="rounded bg-emerald-50 px-2 py-1 text-emerald-700">
+                              After: {change.after}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-xs text-slate-600">No field changes from the previous version.</p>
+                  )}
+                </div>
+              )}
               {auditEntries.length > 0 && (
                 <div className="mt-3 rounded border border-slate-200 bg-slate-50 p-2">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Change tracking</p>

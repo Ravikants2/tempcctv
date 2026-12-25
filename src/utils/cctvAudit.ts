@@ -80,6 +80,23 @@ export function getCCTVActorLabel(
   return userId;
 }
 
+export function getCCTVDetailChanges(
+  before: object,
+  after: object,
+  usersById: Map<string, AppData['users'][number]>
+): CCTVAuditChange[] {
+  const beforeRecord = before as Record<string, unknown>;
+  const afterRecord = after as Record<string, unknown>;
+  return [...new Set([...Object.keys(beforeRecord), ...Object.keys(afterRecord)])]
+    .filter(field => !ignoredAuditFields.has(field))
+    .filter(field => JSON.stringify(beforeRecord[field]) !== JSON.stringify(afterRecord[field]))
+    .map(field => ({
+      field: auditFieldLabels[field] || field,
+      before: formatAuditValue(field, beforeRecord[field], usersById),
+      after: formatAuditValue(field, afterRecord[field], usersById),
+    }));
+}
+
 export function getCCTVAuditChanges(
   entry: AppData['auditLogs'][number],
   usersById: Map<string, AppData['users'][number]>
@@ -88,14 +105,7 @@ export function getCCTVAuditChanges(
   try {
     const before = JSON.parse(entry.beforeJson) as Record<string, unknown>;
     const after = JSON.parse(entry.afterJson) as Record<string, unknown>;
-    return [...new Set([...Object.keys(before), ...Object.keys(after)])]
-      .filter(field => !ignoredAuditFields.has(field))
-      .filter(field => JSON.stringify(before[field]) !== JSON.stringify(after[field]))
-      .map(field => ({
-        field: auditFieldLabels[field] || field,
-        before: formatAuditValue(field, before[field], usersById),
-        after: formatAuditValue(field, after[field], usersById),
-      }));
+    return getCCTVDetailChanges(before, after, usersById);
   } catch {
     return [];
   }

@@ -476,6 +476,7 @@ describe('HddPendriveRequirementPage', () => {
         ...before,
         id: 'cctv-detail-v1',
         approvalStatus: 'approved',
+        cameraCount: 20,
         revision: 1,
         createdAt: '2026-01-01T10:00:00.000Z',
         updatedAt: '2026-01-01T10:00:00.000Z',
@@ -505,6 +506,10 @@ describe('HddPendriveRequirementPage', () => {
       element.textContent?.includes('Initial approver login ID: reviewer@example.com') === true
     )).toBeInTheDocument();
     expect(screen.getByText('Change tracking')).toBeInTheDocument();
+    expect(screen.getByText('Changes from Version 1')).toBeInTheDocument();
+    expect(screen.getByText((_, element) =>
+      element?.tagName === 'LI' && element.textContent?.includes('Camera count')
+    )).toHaveTextContent('Before: 20→After: 24');
     expect(screen.getByText((_, element) =>
       element?.tagName === 'LI' && element.textContent?.includes('Approval status:')
     )).toHaveTextContent('Pending Ops./Admin Approval → Pending Surveillance Team Approval');
