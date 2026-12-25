@@ -140,6 +140,11 @@ interface CCTVEditRequestDraft {
   remarks: string;
 }
 
+interface CCTVEditDecisionDraft {
+  centerCode: string;
+  remarks: string;
+}
+
 function isValidTCCenterStatus(value: string): value is TCCenterStatus {
   return TC_CENTER_STATUSES.some(status => status === value);
 }
@@ -231,6 +236,8 @@ export default function HddPendriveRequirementPage() {
   const [cctvEditorError, setCctvEditorError] = useState('');
   const [cctvEditRequest, setCctvEditRequest] = useState<CCTVEditRequestDraft | null>(null);
   const [cctvEditRequestError, setCctvEditRequestError] = useState('');
+  const [cctvEditDecision, setCctvEditDecision] = useState<CCTVEditDecisionDraft | null>(null);
+  const [cctvEditDecisionError, setCctvEditDecisionError] = useState('');
   const [isProcessingScreenshots, setIsProcessingScreenshots] = useState(false);
   const [cctvScreenshotViewer, setCctvScreenshotViewer] = useState<{ screenshot: TCCenterCCTVScreenshot; title: string } | null>(null);
   const [cctvScreenshotZoom, setCctvScreenshotZoom] = useState(1);
@@ -824,6 +831,54 @@ export default function HddPendriveRequirementPage() {
     });
   };
 
+  const decideCCTVEditRequest = (decision: 'approved' | 'rejected') => {
+    if (!cctvEditDecision) return;
+    const remarks = cctvEditDecision.remarks.trim();
+    if (!remarks) {
+      setCctvEditDecisionError(
+        decision === 'approved'
+          ? 'Remarks are required when approving CCTV edit access.'
+          : 'Remarks are required when rejecting CCTV edit access.'
+      );
+      return;
+    }
+    const center = data.tcCenters.find(item =>
+      item.tcCode.trim().toLocaleLowerCase() === cctvEditDecision.centerCode.trim().toLocaleLowerCase()
+    );
+    if (!center || !center.cctvEditRequested) {
+      setCctvEditDecisionError('The pending CCTV edit request could not be found.');
+      return;
+    }
+    const now = new Date().toISOString();
+    const approved = decision === 'approved';
+    const updatedCenter: TCCenterMaster = {
+      ...center,
+      cctvEditEnabled: approved,
+      cctvEditEnabledAt: approved ? now : undefined,
+      cctvEditRequested: false,
+      cctvEditRequestRemarks: undefined,
+      cctvEditRequestedBy: approved ? center.cctvEditRequestedBy : undefined,
+      cctvEditRequestedAt: undefined,
+      cctvEditRequestDecision: decision,
+      cctvEditDecisionRemarks: remarks,
+      cctvEditDecidedBy: currentUser?.id || 'system',
+      cctvEditDecidedAt: now,
+      updatedAt: now,
+    };
+    updateData(previous => ({
+      ...previous,
+      tcCenters: previous.tcCenters.map(item => item.id === center.id ? updatedCenter : item),
+    }));
+    addAuditLog('UPDATE', 'TCCenterMaster', center.id, center, updatedCenter);
+    setCctvEditDecision(null);
+    setAlert({
+      type: 'success',
+      msg: approved
+        ? `CCTV edit request approved for ${center.tcCode}.`
+        : `CCTV edit request rejected for ${center.tcCode}.`,
+    });
+  };
+
   const openCCTVEditRequest = (center: TCCenterMaster) => {
     setCctvEditRequestError('');
     setCctvEditRequest({
@@ -1255,7 +1310,14 @@ export default function HddPendriveRequirementPage() {
                                 size="sm"
                                 className={center.cctvEditRequested ? 'animate-pulse bg-amber-100 ring-2 ring-amber-400' : undefined}
                                 title={center.cctvEditRequestRemarks || undefined}
-                                onClick={() => setCCTVEditEnabled(center)}
+                                onClick={() => {
+                                  if (center.cctvEditRequested) {
+                                    setCctvEditDecisionError('');
+                                    setCctvEditDecision({ centerCode: center.tcCode, remarks: '' });
+                                  } else {
+                                    setCCTVEditEnabled(center);
+                                  }
+                                }}
                               >
                                 Enable CCTV edit
                               </Button>
@@ -1698,6 +1760,64 @@ export default function HddPendriveRequirementPage() {
               <Button type="submit">Save TC Center</Button>
             </div>
           </form>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(cctvEditDecision)}
+        onClose={() => setCctvEditDecision(null)}
+        title="Review CCTV edit request"
+      >
+        {cctvEditDecision && (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Approve one-time CCTV editing or reject this request. Remarks are required for either decision.
+            </p>
+            {cctvEditDecisionError && <Alert type="error">{cctvEditDecisionError}</Alert>}
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Requester remarks</p>
+              <p className="mt-1 text-sm text-slate-800">
+                {data.tcCenters.find(center =>
+                  center.tcCode.trim().toLocaleLowerCase() === cctvEditDecision.centerCode.trim().toLocaleLowerCase()
+                )?.cctvEditRequestRemarks || '—'}
+              </p>
+            </div>
+            <Textarea
+              label="Admin remarks"
+              value={cctvEditDecision.remarks}
+              onChange={event => setCctvEditDecision(previous =>
+                previous ? { ...previous, remarks: event.target.value } : previous
+              )}
+              required
+              rows={3}
+            />
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="outline" onClick={() => setCctvEditDecision(null)}>Cancel</Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  if (!cctvEditDecision.remarks.trim()) {
+                    setCctvEditDecisionError('Remarks are required when rejecting CCTV edit access.');
+                    return;
+                  }
+                  decideCCTVEditRequest('rejected');
+                }}
+              >
+                Reject CCTV edit
+              </Button>
+              <Button
+                onClick={() => {
+                  if (!cctvEditDecision.remarks.trim()) {
+                    setCctvEditDecisionError('Remarks are required when approving CCTV edit access.');
+                    return;
+                  }
+                  decideCCTVEditRequest('approved');
+                }}
+              >
+                Approve CCTV edit
+              </Button>
+            </div>
+          </div>
         )}
       </Modal>
 

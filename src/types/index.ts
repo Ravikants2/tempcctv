@@ -75,6 +75,10 @@ export interface TCCenterMaster {
   cctvEditRequestRemarks?: string;
   cctvEditRequestedBy?: string;
   cctvEditRequestedAt?: string;
+  cctvEditRequestDecision?: 'approved' | 'rejected';
+  cctvEditDecisionRemarks?: string;
+  cctvEditDecidedBy?: string;
+  cctvEditDecidedAt?: string;
   createdBy: string;
   createdAt: string;
   updatedAt: string;

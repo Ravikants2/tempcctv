@@ -942,6 +942,68 @@ describe('HddPendriveRequirementPage', () => {
     }
   );
 
+  it.each([
+    {
+      decision: 'approved' as const,
+      buttonName: 'Approve CCTV edit',
+      expectedEnabled: true,
+      expectedDecision: 'approved',
+    },
+    {
+      decision: 'rejected' as const,
+      buttonName: 'Reject CCTV edit',
+      expectedEnabled: false,
+      expectedDecision: 'rejected',
+    },
+  ])('requires remarks and $decision a pending CCTV edit request', ({
+    buttonName,
+    expectedEnabled,
+    expectedDecision,
+  }) => {
+    mockData.tcCenters[0].cctvEditRequested = true;
+    mockData.tcCenters[0].cctvEditRequestRemarks = 'Camera count must be corrected.';
+    mockData.cctvDetails = [{
+      id: 'cctv-detail-approved',
+      tcCode: 'TC-1001',
+      nodes: 2,
+      cctvSetupType: 'Venue',
+      cameraCount: 24,
+      footageSizeGb: 0.08203125,
+      approvalStatus: 'approved',
+      revision: 1,
+      createdBy: 'admin',
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+    }];
+    renderPage('/hdd-pendrive-requirement/tc-center-details');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enable CCTV edit' }));
+    fireEvent.click(screen.getByRole('button', { name: buttonName }));
+
+    expect(screen.getByText(
+      expectedDecision === 'approved'
+        ? 'Remarks are required when approving CCTV edit access.'
+        : 'Remarks are required when rejecting CCTV edit access.'
+    )).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Admin remarks' }), {
+      target: { value: expectedDecision === 'approved'
+        ? 'Approved for a one-time correction.'
+        : 'Request rejected because the evidence is not sufficient.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: buttonName }));
+
+    expect(updatedData?.tcCenters[0]).toMatchObject({
+      cctvEditEnabled: expectedEnabled,
+      cctvEditRequested: false,
+      cctvEditRequestDecision: expectedDecision,
+      cctvEditDecisionRemarks: expectedDecision === 'approved'
+        ? 'Approved for a one-time correction.'
+        : 'Request rejected because the evidence is not sufficient.',
+      cctvEditDecidedBy: 'admin',
+    });
+  });
+
   it('requires a change request before editing CCTV details already sent for approval', () => {
     mockData.cctvDetails = [{
       id: 'cctv-detail-pending',
