@@ -19,7 +19,6 @@ import VenueDashboard from './pages/dashboard/VenueDashboard';
 import InsightsDashboard from './pages/dashboard/InsightsDashboard';
 import UserManagementPage from './pages/users/UserManagementPage';
 import ConfigurableParametersPage from './pages/configuration/ConfigurableParametersPage';
-import ApprovalAlertCriteriaPage from './pages/users/ApprovalAlertCriteriaPage';
 import ApprovalsPage from './pages/approvals/ApprovalsPage';
 import WorkorderPage from './pages/workorders/WorkorderPage';
 import InstallationStatusPage from './pages/installations/InstallationStatusPage';
@@ -142,7 +141,7 @@ function AppRoutes() {
       <Route path="/notifications" element={<ProtectedRoute viewerAllowed zonalAllowed permission="page:notifications"><NotificationPage category="temp-cctv" /></ProtectedRoute>} />
       <Route path="/configurable-parameters" element={<ProtectedRoute permission="manage_users"><ConfigurableParametersPage /></ProtectedRoute>} />
       <Route path="/users"                element={<ProtectedRoute permission="manage_users"><UserManagementPage /></ProtectedRoute>} />
-      <Route path="/approval-alert-criteria" element={<ProtectedRoute permission="manage_users"><ApprovalAlertCriteriaPage /></ProtectedRoute>} />
+      <Route path="/approval-alert-criteria" element={<Navigate to="/configurable-parameters" replace />} />
       <Route path="/installation/new"     element={<ProtectedRoute zonalAllowed permission="records:create"><InstallationFormPage /></ProtectedRoute>} />
       <Route path="/installation/edit/:id" element={<ProtectedRoute zonalAllowed permission="records:edit"><InstallationFormPage /></ProtectedRoute>} />
       <Route path="/installation/bulk"    element={<ProtectedRoute permission="records:bulk"><BulkUploadPage /></ProtectedRoute>} />

@@ -52,6 +52,32 @@ describe('Installation Records and configurable parameters', () => {
     expect(savedData?.recordMandatoryFields).toEqual(['vendorName', 'examDate']);
   });
 
+  it('lets an admin configure approval alert criteria from Configurable Parameters', () => {
+    render(<MemoryRouter><ConfigurableParametersPage /></MemoryRouter>);
+
+    expect(screen.getByRole('heading', { name: 'Approval Alert Criteria' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Alert quote providers before an exam (days)')).toHaveValue(7);
+    expect(screen.getByLabelText('Alert approvers before an exam (days)')).toHaveValue(7);
+
+    fireEvent.change(screen.getByLabelText('Alert quote providers before an exam (days)'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save criteria' }));
+
+    expect(savedData?.approvalAlertCriteria).toEqual({
+      approvalDaysBeforeExam: 7,
+      quotationDaysBeforeExam: 10,
+    });
+  });
+
+  it('rejects invalid approval alert windows from Configurable Parameters', () => {
+    render(<MemoryRouter><ConfigurableParametersPage /></MemoryRouter>);
+
+    fireEvent.change(screen.getByLabelText('Alert approvers before an exam (days)'), { target: { value: '366' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save criteria' }));
+
+    expect(savedData).toBeUndefined();
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter whole numbers from 1 to 365 days for both alert windows.');
+  });
+
   it('does not show approved installations in the records table', () => {
     const requirement = (tcCode: string): RequirementMaster => ({
       id: `requirement-${tcCode}`,
