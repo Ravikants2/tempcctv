@@ -106,7 +106,7 @@ export function FilterDrawer({ activeFilters, onClearAll, children }: FilterDraw
             type="button"
             aria-label="Dismiss filters"
             onClick={close}
-            className="absolute inset-0 h-full w-full bg-slate-950/40 backdrop-blur-[1px]"
+            className="absolute inset-0 h-full w-full bg-slate-950/40"
           />
           <aside
             ref={panelRef}
