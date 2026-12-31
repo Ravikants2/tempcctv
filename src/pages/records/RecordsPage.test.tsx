@@ -5,10 +5,11 @@ import type { AppData, InstallationRecord, RequirementMaster } from '../../types
 import { useAuth } from '../../context/AuthContext';
 import { getInitialData } from '../../utils/storage';
 import RecordsPage from './RecordsPage';
+import ConfigurableParametersPage from '../configuration/ConfigurableParametersPage';
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 
-describe('RecordsPage configuration', () => {
+describe('Installation Records and configurable parameters', () => {
   let data: AppData;
   let savedData: AppData | undefined;
   const updateData = vi.fn((updater: (previous: AppData) => AppData) => {
@@ -36,10 +37,10 @@ describe('RecordsPage configuration', () => {
     });
   });
 
-  it('lets an admin configure mandatory bulk fields, defaulting to vendor and cost', () => {
-    render(<MemoryRouter><RecordsPage /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('tab', { name: 'Configuration parameter' }));
+  it('lets an admin configure mandatory bulk fields from Configurable Parameters', () => {
+    render(<MemoryRouter><ConfigurableParametersPage /></MemoryRouter>);
 
+    expect(screen.getByRole('heading', { name: 'Configurable Parameters' })).toBeInTheDocument();
     expect(screen.getByLabelText('Vendor Name')).toBeChecked();
     expect(screen.getByLabelText('Local Vendor Cost (₹, Excl. Tax)')).toBeChecked();
     expect(screen.getByLabelText('Exam Date')).not.toBeChecked();
@@ -89,6 +90,7 @@ describe('RecordsPage configuration', () => {
 
     render(<MemoryRouter><RecordsPage /></MemoryRouter>);
 
+    expect(screen.queryByRole('tab', { name: 'Configuration parameter' })).not.toBeInTheDocument();
     expect(screen.getByText('TC-PENDING')).toBeInTheDocument();
     expect(screen.queryByText('TC-APPROVED')).not.toBeInTheDocument();
   });

@@ -18,6 +18,7 @@ import VendorDashboard from './pages/dashboard/VendorDashboard';
 import VenueDashboard from './pages/dashboard/VenueDashboard';
 import InsightsDashboard from './pages/dashboard/InsightsDashboard';
 import UserManagementPage from './pages/users/UserManagementPage';
+import ConfigurableParametersPage from './pages/configuration/ConfigurableParametersPage';
 import ApprovalAlertCriteriaPage from './pages/users/ApprovalAlertCriteriaPage';
 import ApprovalsPage from './pages/approvals/ApprovalsPage';
 import WorkorderPage from './pages/workorders/WorkorderPage';
@@ -139,6 +140,7 @@ function AppRoutes() {
       <Route path="/camera-configuration-standard" element={<ProtectedRoute permission="hdd:cctv-details:view"><CCTVConfigurationStandardPage /></ProtectedRoute>} />
       <Route path="/hdd-pendrive-requirement/*" element={<ProtectedRoute viewerAllowed zonalAllowed permissions={accessibleHddTabs.map(tab => tab.permission)}><HddPendriveRequirementPage /></ProtectedRoute>} />
       <Route path="/notifications" element={<ProtectedRoute viewerAllowed zonalAllowed permission="page:notifications"><NotificationPage category="temp-cctv" /></ProtectedRoute>} />
+      <Route path="/configurable-parameters" element={<ProtectedRoute permission="manage_users"><ConfigurableParametersPage /></ProtectedRoute>} />
       <Route path="/users"                element={<ProtectedRoute permission="manage_users"><UserManagementPage /></ProtectedRoute>} />
       <Route path="/approval-alert-criteria" element={<ProtectedRoute permission="manage_users"><ApprovalAlertCriteriaPage /></ProtectedRoute>} />
       <Route path="/installation/new"     element={<ProtectedRoute zonalAllowed permission="records:create"><InstallationFormPage /></ProtectedRoute>} />

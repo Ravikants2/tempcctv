@@ -14,6 +14,7 @@ import {
   Wrench, LogOut, Menu, X, ChevronDown,
   Download, Upload, Github, Loader2, CheckCircle2, AlertCircle,
   UserCog, BellRing, ClipboardCheck, Activity, Lightbulb, FileSpreadsheet, HardDrive,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 const navItems = [
@@ -58,11 +59,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const tempCctvHomePath = visibleNavItems.find(item => item.permission.startsWith('page:'))?.to || '/requirements';
   const currentPath = location.pathname.replace(/\/+$/, '');
   const isHddRequirementPage = currentPath.startsWith('/hdd-pendrive-requirement');
-  const showTempCctvSubnav = canAccessTempCctv && !isHddRequirementPage && currentPath !== '/users';
+  const showTempCctvSubnav = canAccessTempCctv && !isHddRequirementPage &&
+    currentPath !== '/users' && currentPath !== '/configurable-parameters';
   const pageHasDedicatedExcelExport = currentPath.startsWith('/hdd-pendrive-requirement') || [
     '/requirements',
     '/vendors',
     '/records',
+    '/configurable-parameters',
     '/approvals',
     '/reports',
   ].some(path => currentPath.endsWith(path));
@@ -179,6 +182,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 )}
               >
                 <HardDrive size={15} />HDD/Pen Drive Requirement
+              </NavLink>
+            )}
+            {can('manage_users') && (
+              <NavLink
+                to="/configurable-parameters"
+                end
+                className={({ isActive }) => clsx(
+                  'flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors',
+                  isActive
+                    ? 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100 dark:bg-blue-950 dark:text-blue-200 dark:ring-blue-800'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+                )}
+              >
+                <SlidersHorizontal size={15} />Configurable Parameters
               </NavLink>
             )}
             {can('manage_users') && (
@@ -333,6 +350,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
               )}>
               <HardDrive size={15} />HDD/Pen Drive Requirement
             </NavLink>}
+            {can('manage_users') && (
+              <NavLink to="/configurable-parameters" onClick={() => setMobileOpen(false)}
+                className={() => clsx(
+                  'flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium',
+                  currentPath === '/configurable-parameters'
+                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200'
+                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                )}>
+                <SlidersHorizontal size={15} />Configurable Parameters
+              </NavLink>
+            )}
             {can('manage_users') && (
               <NavLink to="/users" onClick={() => setMobileOpen(false)}
                 className={() => clsx(
