@@ -6,6 +6,7 @@ import { Input, Select, Textarea } from '../../components/ui/FormFields';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasHddPermission } from './hddPendriveTabs';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 import {
   calculateFootageSizePerCameraPerHourMb,
   getCCTVDetailSummary,
@@ -188,6 +189,28 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
     setSelectedIds([]);
     setPage(1);
   };
+  const clearFilters = () => {
+    setFilters(createEmptyCCTVDetailsFilters());
+    setStatusFilter('');
+    setSelectedIds([]);
+    setPage(1);
+  };
+  const activeFilters: ActiveFilter[] = [
+    ...(statusFilter ? [{
+      id: 'approvalStatus',
+      label: 'Approval status',
+      value: getCCTVApprovalStatusLabel(statusFilter),
+      onRemove: () => updateStatusFilter(''),
+    }] : []),
+    ...CCTV_DETAIL_COLUMNS
+      .filter(({ key }) => Boolean(filters[key]))
+      .map(({ key, label }) => ({
+        id: key,
+        label,
+        value: filters[key],
+        onRemove: () => changeFilter(key, ''),
+      })),
+  ];
 
   const makeDecision = (ids: string[], decision: 'approved' | 'returned', remarks = '') => {
     const now = new Date().toISOString();
@@ -383,46 +406,40 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
         </div>
       )}
 
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Select
-          label="Approval status"
-          value={statusFilter}
-          onChange={event => updateStatusFilter(event.target.value)}
-          options={[
-            {
-              value: pendingStatus,
-              label: isSurveillanceStage
-                ? getCCTVApprovalStatusLabel('surveillance_pending')
-                : getCCTVApprovalStatusLabel('pending'),
-            },
-            ...(!isSurveillanceStage
-              ? [{ value: 'surveillance_pending', label: getCCTVApprovalStatusLabel('surveillance_pending') }]
-              : []),
-            { value: 'approved', label: 'Approved' },
-            { value: 'returned', label: 'Sent back' },
-          ]}
-          placeholder="All statuses"
-        />
-        {CCTV_DETAIL_COLUMNS.slice(0, 4).map(({ key, label }) => (
-          <Select
-            key={key}
-            label={label}
-            value={filters[key]}
-            onChange={event => changeFilter(key, event.target.value)}
-            options={getCCTVDetailsFilterOptions(rows.map(item => item.row), filters, key)}
-            placeholder={`All ${label}`}
-          />
-        ))}
-        {CCTV_DETAIL_COLUMNS.slice(4).map(({ key, label }) => (
-          <Select
-            key={key}
-            label={label}
-            value={filters[key]}
-            onChange={event => changeFilter(key, event.target.value)}
-            options={getCCTVDetailsFilterOptions(rows.map(item => item.row), filters, key)}
-            placeholder={`All ${label}`}
-          />
-        ))}
+      <div className="mb-4">
+        <FilterDrawer activeFilters={activeFilters} onClearAll={clearFilters}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Select
+              label="Approval status"
+              value={statusFilter}
+              onChange={event => updateStatusFilter(event.target.value)}
+              options={[
+                {
+                  value: pendingStatus,
+                  label: isSurveillanceStage
+                    ? getCCTVApprovalStatusLabel('surveillance_pending')
+                    : getCCTVApprovalStatusLabel('pending'),
+                },
+                ...(!isSurveillanceStage
+                  ? [{ value: 'surveillance_pending', label: getCCTVApprovalStatusLabel('surveillance_pending') }]
+                  : []),
+                { value: 'approved', label: 'Approved' },
+                { value: 'returned', label: 'Sent back' },
+              ]}
+              placeholder="All statuses"
+            />
+            {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
+              <Select
+                key={key}
+                label={label}
+                value={filters[key]}
+                onChange={event => changeFilter(key, event.target.value)}
+                options={getCCTVDetailsFilterOptions(rows.map(item => item.row), filters, key)}
+                placeholder={`All ${label}`}
+              />
+            ))}
+          </div>
+        </FilterDrawer>
       </div>
 
       {canDecide && statusFilter === pendingStatus && pendingPageRows.length > 0 && (

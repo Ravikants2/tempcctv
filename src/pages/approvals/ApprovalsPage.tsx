@@ -13,6 +13,7 @@ import { daysUntilExam, formatExamDate, normalizeExamDate } from '../../utils/da
 import { exportApprovalsToExcel } from '../../utils/excel';
 import type { ApprovalEvent, ApprovalStage, ApprovalStatus, InstallationRecord, QuoteRevision } from '../../types';
 import { ArrowLeft, Check, CheckCircle2, Clock3, CornerUpLeft, Download, History } from 'lucide-react';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 
 const PAGE_SIZE = 10;
 
@@ -151,6 +152,37 @@ export default function ApprovalsPage() {
       (!zoneFilter || requirement?.zone === zoneFilter) &&
       (!tcCodeFilter || requirement?.tcCode.replace(/\D/g, '').includes(tcCodeFilter));
   });
+  const clearQueueFilters = () => {
+    setClientFilter('');
+    setExamFilter('');
+    setZoneFilter('');
+    setTcCodeFilter('');
+    setSelectedIds([]);
+    setPage(1);
+  };
+  const activeFilters: ActiveFilter[] = [
+    ...(clientFilter ? [{ id: 'client', label: 'Client', value: clientFilter, onRemove: () => {
+      setClientFilter('');
+      setExamFilter('');
+      setSelectedIds([]);
+      setPage(1);
+    } }] : []),
+    ...(examFilter ? [{ id: 'exam', label: 'Exam', value: examFilter, onRemove: () => {
+      setExamFilter('');
+      setSelectedIds([]);
+      setPage(1);
+    } }] : []),
+    ...(zoneFilter ? [{ id: 'zone', label: 'Zone', value: zoneFilter, onRemove: () => {
+      setZoneFilter('');
+      setSelectedIds([]);
+      setPage(1);
+    } }] : []),
+    ...(tcCodeFilter ? [{ id: 'tcCode', label: 'TC Code', value: tcCodeFilter, onRemove: () => {
+      setTcCodeFilter('');
+      setSelectedIds([]);
+      setPage(1);
+    } }] : []),
+  ];
   const pageCount = Math.max(1, Math.ceil(filteredQueue.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageQueue = filteredQueue.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -618,28 +650,32 @@ export default function ApprovalsPage() {
         </div>
       ) : (
         <>
-          <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-4">
-            <Select label="Client Name" value={clientFilter} onChange={event => {
-              setClientFilter(event.target.value);
-              setExamFilter('');
-              setSelectedIds([]);
-              setPage(1);
-            }} options={clientOptions.map(client => ({ value: client, label: client }))} placeholder="Select client" />
-            <Select label="Exam Name" value={examFilter} onChange={event => {
-              setExamFilter(event.target.value);
-              setSelectedIds([]);
-              setPage(1);
-            }} options={examOptions.map(exam => ({ value: exam, label: exam }))} placeholder="Select exam" disabled={!clientFilter} />
-            <Select label="Zone" value={zoneFilter} onChange={event => {
-              setZoneFilter(event.target.value);
-              setSelectedIds([]);
-              setPage(1);
-            }} options={zoneOptions.map(zone => ({ value: zone, label: zone }))} placeholder="All zones" />
-            <Input label="TC Code" value={tcCodeFilter} onChange={event => {
-              setTcCodeFilter(event.target.value.replace(/\D/g, ''));
-              setSelectedIds([]);
-              setPage(1);
-            }} inputMode="numeric" pattern="[0-9]*" placeholder="Numbers only" />
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <FilterDrawer activeFilters={activeFilters} onClearAll={clearQueueFilters}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Select label="Client Name" value={clientFilter} onChange={event => {
+                  setClientFilter(event.target.value);
+                  setExamFilter('');
+                  setSelectedIds([]);
+                  setPage(1);
+                }} options={clientOptions.map(client => ({ value: client, label: client }))} placeholder="Select client" />
+                <Select label="Exam Name" value={examFilter} onChange={event => {
+                  setExamFilter(event.target.value);
+                  setSelectedIds([]);
+                  setPage(1);
+                }} options={examOptions.map(exam => ({ value: exam, label: exam }))} placeholder="Select exam" disabled={!clientFilter} />
+                <Select label="Zone" value={zoneFilter} onChange={event => {
+                  setZoneFilter(event.target.value);
+                  setSelectedIds([]);
+                  setPage(1);
+                }} options={zoneOptions.map(zone => ({ value: zone, label: zone }))} placeholder="All zones" />
+                <Input label="TC Code" value={tcCodeFilter} onChange={event => {
+                  setTcCodeFilter(event.target.value.replace(/\D/g, ''));
+                  setSelectedIds([]);
+                  setPage(1);
+                }} inputMode="numeric" pattern="[0-9]*" placeholder="Numbers only" />
+              </div>
+            </FilterDrawer>
           </section>
 
           <section data-approval-queue className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

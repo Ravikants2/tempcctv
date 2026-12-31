@@ -11,6 +11,7 @@ import type { InstallationRecord } from '../../types';
 import { CheckCircle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { TEMP_CCTV_INSTALLATION_DECLARATION } from '../../utils/installation';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 
 const PAGE_SIZE = 10;
 
@@ -90,6 +91,23 @@ export default function InstallationStatusPage() {
     .map(row => row.record.id);
   const allVisibleEligibleSelected = visibleEligibleIds.length > 0 &&
     visibleEligibleIds.every(id => selectedIds.has(id));
+  const clearAllFilters = () => {
+    setSearch('');
+    setStatusFilter('all');
+    setClientFilter('');
+    setExamFilter('');
+    setZoneFilter('');
+    setStateFilter('');
+    setPage(1);
+  };
+  const activeFilters: ActiveFilter[] = [
+    ...(search ? [{ id: 'search', label: 'Search', value: search, onRemove: () => { setSearch(''); setPage(1); } }] : []),
+    ...(clientFilter ? [{ id: 'client', label: 'Client', value: clientFilter, onRemove: () => { setClientFilter(''); setExamFilter(''); setPage(1); } }] : []),
+    ...(examFilter ? [{ id: 'exam', label: 'Exam', value: examFilter, onRemove: () => { setExamFilter(''); setPage(1); } }] : []),
+    ...(zoneFilter ? [{ id: 'zone', label: 'Zone', value: zoneFilter, onRemove: () => { setZoneFilter(''); setStateFilter(''); setPage(1); } }] : []),
+    ...(stateFilter ? [{ id: 'state', label: 'State', value: stateFilter, onRemove: () => { setStateFilter(''); setPage(1); } }] : []),
+    ...(statusFilter !== 'all' ? [{ id: 'status', label: 'Status', value: statusFilter, onRemove: () => { setStatusFilter('all'); setPage(1); } }] : []),
+  ];
 
   const beginCompletion = (recordIds: string[]) => {
     setCompletionRecordIds(recordIds);
@@ -170,20 +188,20 @@ export default function InstallationStatusPage() {
         <p className="mt-1 text-sm text-slate-500">View venues with downloaded workorders and track confirmed temporary CCTV installation.</p>
       </div>
 
-      <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-end gap-3">
+      <FilterDrawer activeFilters={activeFilters} onClearAll={clearAllFilters}>
+        <div className="grid gap-3 sm:grid-cols-2">
           <Input aria-label="Search installation status" placeholder="Search..." value={search}
-            onChange={event => { setSearch(event.target.value); setPage(1); }} className="w-52" />
+            onChange={event => { setSearch(event.target.value); setPage(1); }} className="w-full" />
           <Select label="Client" value={clientFilter}
             onChange={event => { setClientFilter(event.target.value); setExamFilter(''); setPage(1); }}
-            options={clients.map(value => ({ value, label: value }))} placeholder="All clients" className="w-44" />
+            options={clients.map(value => ({ value, label: value }))} placeholder="All clients" className="w-full" />
           <Select label="Exam" value={examFilter} onChange={event => { setExamFilter(event.target.value); setPage(1); }}
-            options={exams.map(value => ({ value, label: value }))} placeholder="All exams" className="w-44" />
+            options={exams.map(value => ({ value, label: value }))} placeholder="All exams" className="w-full" />
           <Select label="Zone" value={zoneFilter}
             onChange={event => { setZoneFilter(event.target.value); setStateFilter(''); setPage(1); }}
-            options={zones.map(value => ({ value, label: value }))} placeholder="All zones" className="w-36" />
+            options={zones.map(value => ({ value, label: value }))} placeholder="All zones" className="w-full" />
           <Select label="State" value={stateFilter} onChange={event => { setStateFilter(event.target.value); setPage(1); }}
-            options={states.map(value => ({ value, label: value }))} placeholder="All states" className="w-40" />
+            options={states.map(value => ({ value, label: value }))} placeholder="All states" className="w-full" />
           <Select label="Status" value={statusFilter}
             onChange={event => { setStatusFilter(event.target.value); setPage(1); }}
             options={[
@@ -194,16 +212,16 @@ export default function InstallationStatusPage() {
               { value: 'Completed', label: 'Completed' },
               { value: 'Sent back', label: 'Sent back' },
             ]}
-            placeholder="All statuses" className="w-44" />
-          <span className="mb-0.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-            {filtered.length} records
-          </span>
-          {canCompleteInstallation && (
-            <Button disabled={selectedIds.size === 0} onClick={() => beginCompletion([...selectedIds])}>
-              <CheckCircle size={14} /> Mark selected installed ({selectedIds.size})
-            </Button>
-          )}
+            placeholder="All statuses" className="w-full" />
         </div>
+      </FilterDrawer>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <span className="text-xs font-semibold text-slate-500">{filtered.length} records</span>
+        {canCompleteInstallation && (
+          <Button disabled={selectedIds.size === 0} onClick={() => beginCompletion([...selectedIds])}>
+            <CheckCircle size={14} /> Mark selected installed ({selectedIds.size})
+          </Button>
+        )}
       </div>
 
       {completionAlert && <div className="mb-4"><Alert type="error" onClose={() => setCompletionAlert('')}>{completionAlert}</Alert></div>}

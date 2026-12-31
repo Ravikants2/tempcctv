@@ -13,6 +13,7 @@ import type {
   RequirementMaster,
 } from '../../types';
 import { formatExamDate, normalizeExamDate } from '../../utils/dates';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 
 const PAGE_SIZE = 10;
 
@@ -115,6 +116,14 @@ export default function PostExamObservationPage() {
     setSearch('');
     setPage(1);
   };
+  const activeFilters: ActiveFilter[] = [
+    ...(clientFilter ? [{ id: 'client', label: 'Client', value: clientFilter, onRemove: () => { setClientFilter(''); setExamFilter(''); setExamDateFilter(''); setPage(1); } }] : []),
+    ...(examFilter ? [{ id: 'exam', label: 'Exam', value: examFilter, onRemove: () => { setExamFilter(''); setExamDateFilter(''); setPage(1); } }] : []),
+    ...(zoneFilter ? [{ id: 'zone', label: 'Zone', value: zoneFilter, onRemove: () => { setZoneFilter(''); setStateFilter(''); setPage(1); } }] : []),
+    ...(stateFilter ? [{ id: 'state', label: 'State', value: stateFilter, onRemove: () => { setStateFilter(''); setPage(1); } }] : []),
+    ...(examDateFilter ? [{ id: 'examDate', label: 'Exam date', value: formatExamDate(examDateFilter), onRemove: () => { setExamDateFilter(''); setPage(1); } }] : []),
+    ...(search ? [{ id: 'search', label: 'Venue / TC code', value: search, onRemove: () => { setSearch(''); setPage(1); } }] : []),
+  ];
 
   const addSeverity = () => {
     const name = severityName.trim();
@@ -220,30 +229,29 @@ export default function PostExamObservationPage() {
       )}
 
       <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Observation filters">
-        <div className="flex flex-wrap items-end gap-3">
-          <Select label="Client" value={clientFilter} options={clients.map(value => ({ value, label: value }))}
-            placeholder="All clients" className="w-44"
-            onChange={event => { setClientFilter(event.target.value); setExamFilter(''); setExamDateFilter(''); setPage(1); }} />
-          <Select label="Exam" value={examFilter} options={exams.map(value => ({ value, label: value }))}
-            placeholder="All exams" className="w-44"
-            onChange={event => { setExamFilter(event.target.value); setExamDateFilter(''); setPage(1); }} />
-          <Select label="Zone" value={zoneFilter} options={zones.map(value => ({ value, label: value }))}
-            placeholder="All zones" className="w-40"
-            onChange={event => { setZoneFilter(event.target.value); setStateFilter(''); setPage(1); }} />
-          <Select label="State" value={stateFilter} options={states.map(value => ({ value, label: value }))}
-            placeholder="All states" className="w-44"
-            onChange={event => { setStateFilter(event.target.value); setPage(1); }} />
-          <Select label="Exam date" value={examDateFilter} options={examDates.map(value => ({
-            value, label: formatExamDate(value),
-          }))} placeholder="All dates" className="w-40"
-            onChange={event => { setExamDateFilter(event.target.value); setPage(1); }} />
-          <Input label="Venue / TC code" value={search} className="w-48" placeholder="Search venue"
-            onChange={event => { setSearch(event.target.value); setPage(1); }} />
-          {(clientFilter || examFilter || zoneFilter || stateFilter || examDateFilter || search) && (
-            <Button variant="ghost" size="sm" onClick={clearFilters}>Clear filters</Button>
-          )}
-        </div>
-        <p className="mt-3 text-xs text-slate-500">{filteredRows.length} venue exam date{filteredRows.length === 1 ? '' : 's'}</p>
+        <FilterDrawer activeFilters={activeFilters} onClearAll={clearFilters}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select label="Client" value={clientFilter} options={clients.map(value => ({ value, label: value }))}
+              placeholder="All clients" className="w-full"
+              onChange={event => { setClientFilter(event.target.value); setExamFilter(''); setExamDateFilter(''); setPage(1); }} />
+            <Select label="Exam" value={examFilter} options={exams.map(value => ({ value, label: value }))}
+              placeholder="All exams" className="w-full"
+              onChange={event => { setExamFilter(event.target.value); setExamDateFilter(''); setPage(1); }} />
+            <Select label="Zone" value={zoneFilter} options={zones.map(value => ({ value, label: value }))}
+              placeholder="All zones" className="w-full"
+              onChange={event => { setZoneFilter(event.target.value); setStateFilter(''); setPage(1); }} />
+            <Select label="State" value={stateFilter} options={states.map(value => ({ value, label: value }))}
+              placeholder="All states" className="w-full"
+              onChange={event => { setStateFilter(event.target.value); setPage(1); }} />
+            <Select label="Exam date" value={examDateFilter} options={examDates.map(value => ({
+              value, label: formatExamDate(value),
+            }))} placeholder="All dates" className="w-full"
+              onChange={event => { setExamDateFilter(event.target.value); setPage(1); }} />
+            <Input label="Venue / TC code" value={search} className="w-full" placeholder="Search venue"
+              onChange={event => { setSearch(event.target.value); setPage(1); }} />
+          </div>
+        </FilterDrawer>
+        <p className="text-xs font-semibold text-slate-500">{filteredRows.length} venue exam date{filteredRows.length === 1 ? '' : 's'}</p>
       </section>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

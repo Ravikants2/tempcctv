@@ -10,6 +10,7 @@ import { applyDashboardFilters, getInstallationStats, getRequirementCompletion }
 import { CheckCircle, Clock, FileText, AlertTriangle, Pencil } from 'lucide-react';
 import { CostValue } from '../../components/ui/CostValue';
 import { TablePagination } from '../../components/ui/TablePagination';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 
 const PAGE_SIZE = 10;
 
@@ -155,6 +156,42 @@ export default function OperationsDashboard() {
     setVenueFilters(previous => ({ ...previous, [key]: value }));
     setVenuePage(1);
   };
+  const clearVenueFilters = () => {
+    setVenueFilters({
+      exam: '',
+      zone: '',
+      state: '',
+      recordStatus: '',
+      approvalStatus: '',
+      workorderStatus: '',
+      installationStatus: '',
+    });
+    setVenuePage(1);
+  };
+  const venueActiveFilters: ActiveFilter[] = [
+    ...(venueFilters.exam ? [{ id: 'exam', label: 'Exam', value: venueFilters.exam, onRemove: () => updateVenueFilter('exam', '') }] : []),
+    ...(venueFilters.zone ? [{ id: 'zone', label: 'Zone', value: venueFilters.zone, onRemove: () => updateVenueFilter('zone', '') }] : []),
+    ...(venueFilters.state ? [{ id: 'state', label: 'State', value: venueFilters.state, onRemove: () => updateVenueFilter('state', '') }] : []),
+    ...(venueFilters.recordStatus ? [{ id: 'recordStatus', label: 'Record status', value: venueFilters.recordStatus, onRemove: () => updateVenueFilter('recordStatus', '') }] : []),
+    ...(venueFilters.approvalStatus ? [{
+      id: 'approvalStatus',
+      label: 'Approval status',
+      value: venueFilters.approvalStatus === 'pending' ? 'Pending approval' : venueFilters.approvalStatus,
+      onRemove: () => updateVenueFilter('approvalStatus', ''),
+    }] : []),
+    ...(venueFilters.workorderStatus ? [{
+      id: 'workorderStatus',
+      label: 'WO status',
+      value: venueFilters.workorderStatus,
+      onRemove: () => updateVenueFilter('workorderStatus', ''),
+    }] : []),
+    ...(venueFilters.installationStatus ? [{
+      id: 'installationStatus',
+      label: 'Temp. CCTV status',
+      value: venueFilters.installationStatus,
+      onRemove: () => updateVenueFilter('installationStatus', ''),
+    }] : []),
+  ];
 
   const fullVendor = filtered.filter(i => i.installationType === 'Full Vendor');
   const partialVendor = filtered.filter(i => i.installationType === 'Partial Vendor');
@@ -328,27 +365,29 @@ export default function OperationsDashboard() {
 
           <div className="bg-white border rounded-xl shadow-sm overflow-x-auto">
             <div className="px-4 py-3 border-b font-semibold text-gray-800">Venue Details</div>
-            <div className="flex flex-wrap items-end gap-3 border-b bg-slate-50 p-4">
-              <Select label="Exam" value={venueFilters.exam} onChange={event => updateVenueFilter('exam', event.target.value)}
-                options={venueFilterOptions.exams.map(value => ({ value, label: value }))} placeholder="All exams" className="w-44" />
-              <Select label="Zone" value={venueFilters.zone} onChange={event => updateVenueFilter('zone', event.target.value)}
-                options={venueFilterOptions.zones.map(value => ({ value, label: value }))} placeholder="All zones" className="w-36" />
-              <Select label="State" value={venueFilters.state} onChange={event => updateVenueFilter('state', event.target.value)}
-                options={venueFilterOptions.states.map(value => ({ value, label: value }))} placeholder="All states" className="w-40" />
-              <Select label="Record status" value={venueFilters.recordStatus} onChange={event => updateVenueFilter('recordStatus', event.target.value)}
-                options={venueFilterOptions.recordStatuses.map(value => ({ value, label: value }))} placeholder="All record statuses" className="w-44" />
-              <Select label="Approval status" value={venueFilters.approvalStatus} onChange={event => updateVenueFilter('approvalStatus', event.target.value)}
-                options={venueFilterOptions.approvalStatuses.map(value => ({
-                  value,
-                  label: value === 'pending' ? 'Pending approval' : value,
-                }))} placeholder="All approval statuses" className="w-48" />
-              <Select label="WO status" value={venueFilters.workorderStatus} onChange={event => updateVenueFilter('workorderStatus', event.target.value)}
-                options={venueFilterOptions.workorderStatuses.map(value => ({ value, label: value }))} placeholder="All WO statuses" className="w-44" />
-              <Select label="Temp. CCTV status" value={venueFilters.installationStatus} onChange={event => updateVenueFilter('installationStatus', event.target.value)}
-                options={venueFilterOptions.installationStatuses.map(value => ({ value, label: value }))} placeholder="All installation statuses" className="w-48" />
-              <span className="mb-0.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                {filteredClientVenueRows.length} venues
-              </span>
+            <div className="border-b bg-slate-50 p-4">
+              <FilterDrawer activeFilters={venueActiveFilters} onClearAll={clearVenueFilters}>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Select label="Exam" value={venueFilters.exam} onChange={event => updateVenueFilter('exam', event.target.value)}
+                    options={venueFilterOptions.exams.map(value => ({ value, label: value }))} placeholder="All exams" className="w-full" />
+                  <Select label="Zone" value={venueFilters.zone} onChange={event => updateVenueFilter('zone', event.target.value)}
+                    options={venueFilterOptions.zones.map(value => ({ value, label: value }))} placeholder="All zones" className="w-full" />
+                  <Select label="State" value={venueFilters.state} onChange={event => updateVenueFilter('state', event.target.value)}
+                    options={venueFilterOptions.states.map(value => ({ value, label: value }))} placeholder="All states" className="w-full" />
+                  <Select label="Record status" value={venueFilters.recordStatus} onChange={event => updateVenueFilter('recordStatus', event.target.value)}
+                    options={venueFilterOptions.recordStatuses.map(value => ({ value, label: value }))} placeholder="All record statuses" className="w-full" />
+                  <Select label="Approval status" value={venueFilters.approvalStatus} onChange={event => updateVenueFilter('approvalStatus', event.target.value)}
+                    options={venueFilterOptions.approvalStatuses.map(value => ({
+                      value,
+                      label: value === 'pending' ? 'Pending approval' : value,
+                    }))} placeholder="All approval statuses" className="w-full" />
+                  <Select label="WO status" value={venueFilters.workorderStatus} onChange={event => updateVenueFilter('workorderStatus', event.target.value)}
+                    options={venueFilterOptions.workorderStatuses.map(value => ({ value, label: value }))} placeholder="All WO statuses" className="w-full" />
+                  <Select label="Temp. CCTV status" value={venueFilters.installationStatus} onChange={event => updateVenueFilter('installationStatus', event.target.value)}
+                    options={venueFilterOptions.installationStatuses.map(value => ({ value, label: value }))} placeholder="All installation statuses" className="w-full" />
+                </div>
+              </FilterDrawer>
+              <span className="text-xs font-semibold text-slate-500">{filteredClientVenueRows.length} venues</span>
             </div>
             <div className="overflow-x-auto">
               <SortableTable className="w-full table-fixed text-sm">

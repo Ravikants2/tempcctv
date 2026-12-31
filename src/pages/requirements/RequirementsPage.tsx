@@ -12,6 +12,7 @@ import { TablePagination } from '../../components/ui/TablePagination';
 import { normalizeExamDate } from '../../utils/dates';
 import { getRequirementExamDetails, groupRequirementExamDetails } from '../../utils/calculations';
 import type { RequirementExamGroup } from '../../utils/calculations';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 
 const PAGE_SIZE = 10;
 
@@ -231,6 +232,26 @@ export default function RequirementsPage() {
     }
   };
 
+  const clearAllFilters = () => {
+    setSearch('');
+    setFilterClient('');
+    setFilterExam('');
+    setFilterZone('');
+    setFilterState('');
+    setFilterCity('');
+    setFilterTcCode('');
+    setPage(1);
+  };
+  const activeFilters: ActiveFilter[] = [
+    ...(search ? [{ id: 'search', label: 'Search', value: search, onRemove: () => { setSearch(''); setPage(1); } }] : []),
+    ...(filterZone ? [{ id: 'zone', label: 'Zone', value: filterZone, onRemove: () => { setFilterZone(''); setFilterState(''); setFilterCity(''); setPage(1); } }] : []),
+    ...(filterState ? [{ id: 'state', label: 'State', value: filterState, onRemove: () => { setFilterState(''); setFilterCity(''); setPage(1); } }] : []),
+    ...(filterCity ? [{ id: 'city', label: 'City', value: filterCity, onRemove: () => { setFilterCity(''); setPage(1); } }] : []),
+    ...(filterClient ? [{ id: 'client', label: 'Client', value: filterClient, onRemove: () => { setFilterClient(''); setFilterExam(''); setPage(1); } }] : []),
+    ...(filterExam ? [{ id: 'exam', label: 'Exam', value: filterExam, onRemove: () => { setFilterExam(''); setPage(1); } }] : []),
+    ...(filterTcCode ? [{ id: 'tcCode', label: 'TC Code', value: filterTcCode, onRemove: () => { setFilterTcCode(''); setPage(1); } }] : []),
+  ];
+
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -260,35 +281,26 @@ export default function RequirementsPage() {
 
       {alert && <div className="mb-4"><Alert type={alert.type} onClose={() => setAlert(null)}>{alert.msg}</Alert></div>}
 
-      {/* Filters */}
-      <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-800">Filter requirements</h2>
-            <p className="mt-0.5 text-xs text-slate-500">Narrow results by location, client, exam, or centre.</p>
-          </div>
-          <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{filteredGroups.length} results</span>
+      <FilterDrawer activeFilters={activeFilters} onClearAll={clearAllFilters}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input aria-label="Search requirements" placeholder="Search requirements…" value={search}
+            onChange={e => { setSearch(e.target.value); setPage(1); }} className="w-full" />
+          <Select label="Zone" value={filterZone} onChange={e => { setFilterZone(e.target.value); setFilterState(''); setFilterCity(''); setPage(1); }}
+            options={zones.map(zone => ({ value: zone, label: zone }))} placeholder="All zones" className="w-full" />
+          <Select label="State" value={filterState} onChange={e => { setFilterState(e.target.value); setFilterCity(''); setPage(1); }}
+            options={states.map(state => ({ value: state, label: state }))} placeholder="All states" className="w-full" />
+          <Select label="City" value={filterCity} onChange={e => { setFilterCity(e.target.value); setPage(1); }}
+            options={cities.map(city => ({ value: city, label: city }))} placeholder="All cities" className="w-full" />
+          <Select label="Client" value={filterClient} onChange={e => { setFilterClient(e.target.value); setFilterExam(''); setPage(1); }}
+            options={clients.map(c => ({ value: c, label: c }))} placeholder="All Clients" className="w-full" />
+          <Select label="Exam" value={filterExam} onChange={e => { setFilterExam(e.target.value); setPage(1); }}
+            options={exams.map(e => ({ value: e, label: e }))} placeholder="All Exams" className="w-full" />
+          <Input label="TC Code" value={filterTcCode}
+            onChange={e => { setFilterTcCode(e.target.value.replace(/\D/g, '')); setPage(1); }}
+            inputMode="numeric" pattern="[0-9]*" placeholder="Numbers only" className="w-full" />
         </div>
-        <div className="flex flex-wrap items-end gap-3">
-        <Input aria-label="Search requirements" placeholder="Search requirements…" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} className="w-52" />
-        <Select label="Zone" value={filterZone} onChange={e => { setFilterZone(e.target.value); setFilterState(''); setFilterCity(''); setPage(1); }}
-          options={zones.map(zone => ({ value: zone, label: zone }))} placeholder="All zones" className="w-36" />
-        <Select label="State" value={filterState} onChange={e => { setFilterState(e.target.value); setFilterCity(''); setPage(1); }}
-          options={states.map(state => ({ value: state, label: state }))} placeholder="All states" className="w-40" />
-        <Select label="City" value={filterCity} onChange={e => { setFilterCity(e.target.value); setPage(1); }}
-          options={cities.map(city => ({ value: city, label: city }))} placeholder="All cities" className="w-40" />
-        <Select label="Client" value={filterClient} onChange={e => { setFilterClient(e.target.value); setFilterExam(''); setPage(1); }}
-          options={clients.map(c => ({ value: c, label: c }))} placeholder="All Clients" className="w-44" />
-        <Select label="Exam" value={filterExam} onChange={e => { setFilterExam(e.target.value); setPage(1); }}
-          options={exams.map(e => ({ value: e, label: e }))} placeholder="All Exams" className="w-44" />
-        <Input label="TC Code" value={filterTcCode}
-          onChange={e => { setFilterTcCode(e.target.value.replace(/\D/g, '')); setPage(1); }}
-          inputMode="numeric" pattern="[0-9]*" placeholder="Numbers only" className="w-40" />
-        {(filterClient || filterExam || filterZone || filterState || filterCity || filterTcCode || search) && (
-          <Button variant="ghost" size="sm" className="mb-0.5" onClick={() => { setFilterClient(''); setFilterExam(''); setFilterZone(''); setFilterState(''); setFilterCity(''); setFilterTcCode(''); setSearch(''); setPage(1); }}>Clear filters</Button>
-        )}
-        </div>
-      </div>
+      </FilterDrawer>
+      <div className="mb-3 text-xs font-semibold text-slate-500">{filteredGroups.length} results</div>
 
       {/* Preview */}
       {preview && (

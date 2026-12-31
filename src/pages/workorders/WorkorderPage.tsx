@@ -10,6 +10,7 @@ import { Alert, Modal } from '../../components/ui/index';
 import { Download, Eye, CheckCircle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { TEMP_CCTV_INSTALLATION_DECLARATION } from '../../utils/installation';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 
 const PAGE_SIZE = 10;
 
@@ -77,6 +78,28 @@ export default function WorkorderPage() {
     .map(record => record.id);
   const allVisibleEligibleSelected = visibleEligibleCompletionIds.length > 0 &&
     visibleEligibleCompletionIds.every(id => selectedCompletionIds.has(id));
+  const clearAllFilters = () => {
+    setSearch('');
+    setClient('');
+    setExam('');
+    setZone('');
+    setState('');
+    setDownloadStatus('');
+    setPage(1);
+  };
+  const activeFilters: ActiveFilter[] = [
+    ...(search ? [{ id: 'search', label: 'Search', value: search, onRemove: () => { setSearch(''); setPage(1); } }] : []),
+    ...(client ? [{ id: 'client', label: 'Client', value: client, onRemove: () => { setClient(''); setExam(''); setPage(1); } }] : []),
+    ...(exam ? [{ id: 'exam', label: 'Exam', value: exam, onRemove: () => { setExam(''); setPage(1); } }] : []),
+    ...(zone ? [{ id: 'zone', label: 'Zone', value: zone, onRemove: () => { setZone(''); setState(''); setPage(1); } }] : []),
+    ...(state ? [{ id: 'state', label: 'State', value: state, onRemove: () => { setState(''); setPage(1); } }] : []),
+    ...(downloadStatus ? [{
+      id: 'downloadStatus',
+      label: 'Workorder status',
+      value: downloadStatus === 'downloaded' ? 'Downloaded' : 'Not downloaded',
+      onRemove: () => { setDownloadStatus(''); setPage(1); },
+    }] : []),
+  ];
 
   const markDownloaded = (records: typeof filtered) => {
     const timestamp = new Date().toISOString();
@@ -238,26 +261,28 @@ export default function WorkorderPage() {
       </div>
 
       <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-end gap-3">
-          <Input aria-label="Search workorders" placeholder="Search workorders..." value={search}
-            onChange={event => { setSearch(event.target.value); setPage(1); }} className="w-52" />
-          <Select label="Client" value={client}
-            onChange={event => { setClient(event.target.value); setExam(''); setPage(1); }}
-            options={clients.map(value => ({ value, label: value }))} placeholder="All clients" className="w-44" />
-          <Select label="Exam" value={exam} onChange={event => { setExam(event.target.value); setPage(1); }}
-            options={exams.map(value => ({ value, label: value }))} placeholder="All exams" className="w-44" />
-          <Select label="Zone" value={zone}
-            onChange={event => { setZone(event.target.value); setState(''); setPage(1); }}
-            options={zones.map(value => ({ value, label: value }))} placeholder="All zones" className="w-36" />
-          <Select label="State" value={state} onChange={event => { setState(event.target.value); setPage(1); }}
-            options={states.map(value => ({ value, label: value }))} placeholder="All states" className="w-40" />
-          <Select label="Workorder status" value={downloadStatus}
-            onChange={event => { setDownloadStatus(event.target.value); setPage(1); }}
-            options={[{ value: 'downloaded', label: 'Downloaded' }, { value: 'not-downloaded', label: 'Not downloaded' }]}
-            placeholder="All workorders" className="w-44" />
-          <span className="mb-0.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-            {filtered.length} workorders
-          </span>
+        <FilterDrawer activeFilters={activeFilters} onClearAll={clearAllFilters}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input aria-label="Search workorders" placeholder="Search workorders..." value={search}
+              onChange={event => { setSearch(event.target.value); setPage(1); }} className="w-full" />
+            <Select label="Client" value={client}
+              onChange={event => { setClient(event.target.value); setExam(''); setPage(1); }}
+              options={clients.map(value => ({ value, label: value }))} placeholder="All clients" className="w-full" />
+            <Select label="Exam" value={exam} onChange={event => { setExam(event.target.value); setPage(1); }}
+              options={exams.map(value => ({ value, label: value }))} placeholder="All exams" className="w-full" />
+            <Select label="Zone" value={zone}
+              onChange={event => { setZone(event.target.value); setState(''); setPage(1); }}
+              options={zones.map(value => ({ value, label: value }))} placeholder="All zones" className="w-full" />
+            <Select label="State" value={state} onChange={event => { setState(event.target.value); setPage(1); }}
+              options={states.map(value => ({ value, label: value }))} placeholder="All states" className="w-full" />
+            <Select label="Workorder status" value={downloadStatus}
+              onChange={event => { setDownloadStatus(event.target.value); setPage(1); }}
+              options={[{ value: 'downloaded', label: 'Downloaded' }, { value: 'not-downloaded', label: 'Not downloaded' }]}
+              placeholder="All workorders" className="w-full" />
+          </div>
+        </FilterDrawer>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-auto text-xs font-semibold text-slate-500">{filtered.length} workorders</span>
           <Button variant="outline" size="sm" disabled={selectedIds.size === 0}
             onClick={() => downloadWorkorders(filtered.filter(record => selectedIds.has(record.id)))}>
             <Download size={14} /> Download CSV ({selectedIds.size})

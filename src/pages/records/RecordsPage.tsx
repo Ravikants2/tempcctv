@@ -7,9 +7,10 @@ import { Input, Select } from '../../components/ui/FormFields';
 import { KPICard } from '../../components/ui/index';
 import { downloadInstallationTemplate, exportRecordsToExcel } from '../../utils/excel';
 import { getInstallationStats, getRequirementExamSchedule } from '../../utils/calculations';
-import { ChevronDown, Download, Eye, Menu, Pencil } from 'lucide-react';
+import { ChevronDown, Download, Eye, Pencil } from 'lucide-react';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { CostValue } from '../../components/ui/CostValue';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 import { daysUntilExam, normalizeExamDate } from '../../utils/dates';
 import { PostExamObservationHistory } from '../../components/observations/PostExamObservationHistory';
 import { groupPostExamObservationsByTcCode, tcCodeKey } from '../../utils/postExamObservations';
@@ -48,7 +49,6 @@ export default function RecordsPage() {
   const [filterTcCode, setFilterTcCode] = useState('');
   const [approvalFilter, setApprovalFilter] = useState<'all' | 'pending' | 'returned'>('all');
   const [pendingProjectsOpen, setPendingProjectsOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
 
   const scopedRequirements = data.requirements.filter(r => currentUser?.role !== 'zonal_user' || r.zone === currentUser.zone);
@@ -197,6 +197,34 @@ export default function RecordsPage() {
     setApprovalFilter(status);
     setPage(1);
   };
+
+  const clearAllFilters = () => {
+    setFilterClient('');
+    setFilterExam('');
+    setFilterZone('');
+    setFilterState('');
+    setFilterCity('');
+    setFilterTcCode('');
+    setStartDate('');
+    setEndDate('');
+    showApprovalStatus('all');
+  };
+  const activeFilters: ActiveFilter[] = [
+    ...(startDate ? [{ id: 'startDate', label: 'Start date', value: startDate, onRemove: () => { setStartDate(''); setPage(1); } }] : []),
+    ...(endDate ? [{ id: 'endDate', label: 'End date', value: endDate, onRemove: () => { setEndDate(''); setPage(1); } }] : []),
+    ...(filterClient ? [{ id: 'client', label: 'Client', value: filterClient, onRemove: () => { setFilterClient(''); setFilterExam(''); setPage(1); } }] : []),
+    ...(filterExam ? [{ id: 'exam', label: 'Exam', value: filterExam, onRemove: () => { setFilterExam(''); setPage(1); } }] : []),
+    ...(approvalFilter !== 'all' ? [{
+      id: 'approvalStatus',
+      label: 'Approval status',
+      value: approvalFilter === 'pending' ? 'Pending approval' : 'Sent back',
+      onRemove: () => showApprovalStatus('all'),
+    }] : []),
+    ...(filterZone ? [{ id: 'zone', label: 'Zone', value: filterZone, onRemove: () => { setFilterZone(''); setFilterState(''); setFilterCity(''); setPage(1); } }] : []),
+    ...(filterState ? [{ id: 'state', label: 'State', value: filterState, onRemove: () => { setFilterState(''); setFilterCity(''); setPage(1); } }] : []),
+    ...(filterCity ? [{ id: 'city', label: 'City', value: filterCity, onRemove: () => { setFilterCity(''); setPage(1); } }] : []),
+    ...(filterTcCode ? [{ id: 'tcCode', label: 'TC Code', value: filterTcCode, onRemove: () => { setFilterTcCode(''); setPage(1); } }] : []),
+  ];
 
   const showProjectPendingRecords = (clientName: string, examName: string) => {
     setFilterClient(clientName);
@@ -353,50 +381,33 @@ export default function RecordsPage() {
         </section>
       )}
 
-      {/* Filters */}
-      <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <button type="button" onClick={() => setFiltersOpen(open => !open)}
-            aria-expanded={filtersOpen} aria-controls="record-filters"
-            className="flex items-center gap-2 text-left">
-            <Menu size={20} className="shrink-0 text-slate-600" aria-hidden="true" />
-            <span>
-            <h2 className="text-sm font-semibold text-slate-800">Filter records</h2>
-              <span className="mt-0.5 block text-xs text-slate-500">
-                {filtersOpen ? 'Filters apply to the table and exported reports.' : 'Click to show filters.'}
-              </span>
-            </span>
-          </button>
-          <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">{filtered.length} results</span>
+      <FilterDrawer activeFilters={activeFilters} onClearAll={clearAllFilters}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input type="date" label="Start date" value={startDate} onChange={e => { setStartDate(e.target.value); setPage(1); }} className="w-full" />
+          <Input type="date" label="End date" value={endDate} onChange={e => { setEndDate(e.target.value); setPage(1); }} className="w-full" />
+          <Select label="Client" value={filterClient} onChange={e => { setFilterClient(e.target.value); setFilterExam(''); setPage(1); }}
+            options={clients.map(c => ({ value: c, label: c }))} placeholder="All Clients" className="w-full" />
+          <Select label="Exam" value={filterExam} onChange={e => { setFilterExam(e.target.value); setPage(1); }}
+            options={exams.map(e => ({ value: e, label: e }))} placeholder="All Exams" className="w-full" />
+          <Select label="Approval status" value={approvalFilter}
+            onChange={e => showApprovalStatus(e.target.value as typeof approvalFilter)}
+            options={[
+              { value: 'all', label: 'All statuses' },
+              { value: 'pending', label: 'Pending approval' },
+              { value: 'returned', label: 'Sent back' },
+            ]} className="w-full" />
+          <Select label="Zone" value={filterZone} onChange={e => { setFilterZone(e.target.value); setFilterState(''); setFilterCity(''); setPage(1); }}
+            options={zones.map(z => ({ value: z, label: z }))} placeholder="All zones" className="w-full" />
+          <Select label="State" value={filterState} onChange={e => { setFilterState(e.target.value); setFilterCity(''); setPage(1); }}
+            options={states.map(state => ({ value: state, label: state }))} placeholder="All states" className="w-full" />
+          <Select label="City" value={filterCity} onChange={e => { setFilterCity(e.target.value); setPage(1); }}
+            options={cities.map(city => ({ value: city, label: city }))} placeholder="All cities" className="w-full" />
+          <Input label="TC Code" value={filterTcCode}
+            onChange={e => { setFilterTcCode(e.target.value.replace(/\D/g, '')); setPage(1); }}
+            inputMode="numeric" pattern="[0-9]*" placeholder="Numbers only" className="w-full" />
         </div>
-        {filtersOpen && <div id="record-filters" className="flex flex-wrap items-end gap-3">
-        <Input type="date" label="Start date" value={startDate} onChange={e => { setStartDate(e.target.value); setPage(1); }} className="w-36" />
-        <Input type="date" label="End date" value={endDate} onChange={e => { setEndDate(e.target.value); setPage(1); }} className="w-36" />
-        <Select label="Client" value={filterClient} onChange={e => { setFilterClient(e.target.value); setFilterExam(''); setPage(1); }}
-          options={clients.map(c => ({ value: c, label: c }))} placeholder="All Clients" className="w-44" />
-        <Select label="Exam" value={filterExam} onChange={e => { setFilterExam(e.target.value); setPage(1); }}
-          options={exams.map(e => ({ value: e, label: e }))} placeholder="All Exams" className="w-44" />
-        <Select label="Approval status" value={approvalFilter}
-          onChange={e => showApprovalStatus(e.target.value as typeof approvalFilter)}
-          options={[
-            { value: 'all', label: 'All statuses' },
-            { value: 'pending', label: 'Pending approval' },
-            { value: 'returned', label: 'Sent back' },
-          ]} className="w-44" />
-        <Select label="Zone" value={filterZone} onChange={e => { setFilterZone(e.target.value); setFilterState(''); setFilterCity(''); setPage(1); }}
-          options={zones.map(z => ({ value: z, label: z }))} placeholder="All zones" className="w-36" />
-        <Select label="State" value={filterState} onChange={e => { setFilterState(e.target.value); setFilterCity(''); setPage(1); }}
-          options={states.map(state => ({ value: state, label: state }))} placeholder="All states" className="w-40" />
-        <Select label="City" value={filterCity} onChange={e => { setFilterCity(e.target.value); setPage(1); }}
-          options={cities.map(city => ({ value: city, label: city }))} placeholder="All cities" className="w-40" />
-        <Input label="TC Code" value={filterTcCode}
-          onChange={e => { setFilterTcCode(e.target.value.replace(/\D/g, '')); setPage(1); }}
-          inputMode="numeric" pattern="[0-9]*" placeholder="Numbers only" className="w-40" />
-        {(filterClient || filterExam || filterZone || filterState || filterCity || filterTcCode || startDate || endDate || approvalFilter !== 'all') && (
-          <Button variant="ghost" size="sm" className="mb-0.5" onClick={() => { setFilterClient(''); setFilterExam(''); setFilterZone(''); setFilterState(''); setFilterCity(''); setFilterTcCode(''); setStartDate(''); setEndDate(''); showApprovalStatus('all'); }}>Clear filters</Button>
-        )}
-        </div>}
-      </div>
+      </FilterDrawer>
+      <div className="mb-3 text-xs font-semibold text-slate-500">{filtered.length} results</div>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">

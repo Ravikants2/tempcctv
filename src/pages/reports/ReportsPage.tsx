@@ -11,6 +11,7 @@ import {
   summarizeReportVenues,
   type ReportVenue,
 } from '../../utils/reports';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 
 function normalizeClientName(value: string): string {
   return value.trim().toLocaleLowerCase();
@@ -86,6 +87,27 @@ export default function ReportsPage() {
       `${report.clientName} / ${report.examName} / ${startDate || 'all'}-${endDate || 'all'}`
     );
   };
+  const clearFilters = () => {
+    setSelectedClient('');
+    setSelectedExam('');
+    setStartDate('');
+    setEndDate('');
+  };
+  const activeFilters: ActiveFilter[] = [
+    ...(selectedClient ? [{ id: 'client', label: 'Client', value: selectedClient, onRemove: () => {
+      setSelectedClient('');
+      setSelectedExam('');
+      setStartDate('');
+      setEndDate('');
+    } }] : []),
+    ...(selectedExam ? [{ id: 'exam', label: 'Exam', value: selectedExam, onRemove: () => {
+      setSelectedExam('');
+      setStartDate('');
+      setEndDate('');
+    } }] : []),
+    ...(startDate ? [{ id: 'startDate', label: 'Start date', value: formatExamDate(startDate), onRemove: () => setStartDate('') }] : []),
+    ...(endDate ? [{ id: 'endDate', label: 'End date', value: formatExamDate(endDate), onRemove: () => setEndDate('') }] : []),
+  ];
 
   return (
     <div>
@@ -98,36 +120,40 @@ export default function ReportsPage() {
       <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Report filters">
         {clients.length > 0 ? (
           <>
-            <div className="flex flex-wrap items-end gap-3">
-              <Select label="Client name" value={selectedClient}
-                onChange={event => {
-                  setSelectedClient(event.target.value);
-                  setSelectedExam('');
-                  setStartDate('');
-                  setEndDate('');
-                }}
-                options={clients.map(value => ({ value, label: value }))}
-                placeholder="Select client" className="w-56" />
-              <Select label="Exam name" value={selectedExam}
-                onChange={event => {
-                  setSelectedExam(event.target.value);
-                  setStartDate('');
-                  setEndDate('');
-                }}
-                options={exams.map(value => ({ value, label: value }))}
-                placeholder="Select exam" className="w-56" disabled={!selectedClient} />
-              <Input label="Start date" type="date" value={startDate}
-                onChange={event => {
-                  setStartDate(event.target.value);
-                  if (endDate && event.target.value > endDate) setEndDate(event.target.value);
-                }}
-                max={endDate || undefined} disabled={!report} className="w-44" />
-              <Input label="End date (latest venue date)" type="date" value={endDate}
-                onChange={event => {
-                  setEndDate(event.target.value);
-                  if (startDate && event.target.value < startDate) setStartDate(event.target.value);
-                }}
-                min={startDate || undefined} disabled={!report} className="w-52" />
+            <FilterDrawer activeFilters={activeFilters} onClearAll={clearFilters}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Select label="Client name" value={selectedClient}
+                  onChange={event => {
+                    setSelectedClient(event.target.value);
+                    setSelectedExam('');
+                    setStartDate('');
+                    setEndDate('');
+                  }}
+                  options={clients.map(value => ({ value, label: value }))}
+                  placeholder="Select client" className="w-full" />
+                <Select label="Exam name" value={selectedExam}
+                  onChange={event => {
+                    setSelectedExam(event.target.value);
+                    setStartDate('');
+                    setEndDate('');
+                  }}
+                  options={exams.map(value => ({ value, label: value }))}
+                  placeholder="Select exam" className="w-full" disabled={!selectedClient} />
+                <Input label="Start date" type="date" value={startDate}
+                  onChange={event => {
+                    setStartDate(event.target.value);
+                    if (endDate && event.target.value > endDate) setEndDate(event.target.value);
+                  }}
+                  max={endDate || undefined} disabled={!report} className="w-full" />
+                <Input label="End date (latest venue date)" type="date" value={endDate}
+                  onChange={event => {
+                    setEndDate(event.target.value);
+                    if (startDate && event.target.value < startDate) setStartDate(event.target.value);
+                  }}
+                  min={startDate || undefined} disabled={!report} className="w-full" />
+              </div>
+            </FilterDrawer>
+            <div className="mt-3">
               <Button onClick={downloadCsv} disabled={!report || filteredVenues.length === 0}>
                 <Download size={14} /> Download CSV
               </Button>

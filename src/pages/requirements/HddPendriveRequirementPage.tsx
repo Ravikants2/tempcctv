@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -8,6 +7,7 @@ import { Button } from '../../components/ui/Button';
 import { Input, Select, Textarea } from '../../components/ui/FormFields';
 import { SortableTable } from '../../components/ui/SortableTable';
 import { TablePagination } from '../../components/ui/TablePagination';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 import {
   downloadTCCenterCCTVTemplate,
   downloadTemplate,
@@ -51,7 +51,7 @@ import {
   CCTV_SETUP_TYPE_OPTIONS,
   TC_TYPE_OPTIONS,
 } from '../../utils/tcCenterOptions';
-import { ChevronDown, Download, Menu, Upload, X } from 'lucide-react';
+import { ChevronDown, Download, Upload } from 'lucide-react';
 import { compressCCTVScreenshot } from '../../utils/cctvScreenshots';
 import { CCTVStandardConfirmation } from './CCTVConfigurationStandardPage';
 import HddPendriveDashboard from './HddPendriveDashboard';
@@ -216,10 +216,6 @@ export default function HddPendriveRequirementPage() {
   const cctvScreenshotInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [activeSearch, setActiveSearch] = useState('');
   const [cctvColumnFilters, setCctvColumnFilters] = useState(createEmptyCCTVDetailsFilters);
-  const [isCctvColumnFiltersOpen, setIsCctvColumnFiltersOpen] = useState(false);
-  const cctvColumnFiltersToggleRef = useRef<HTMLButtonElement>(null);
-  const cctvColumnFiltersCloseRef = useRef<HTMLButtonElement>(null);
-  const cctvColumnFiltersPanelRef = useRef<HTMLElement>(null);
   const [expandedCCTVCodes, setExpandedCCTVCodes] = useState<string[]>([]);
   const [cctvPage, setCctvPage] = useState(1);
   const [masterDataFilters, setMasterDataFilters] = useState(createEmptyCCTVDetailsFilters);
@@ -249,36 +245,6 @@ export default function HddPendriveRequirementPage() {
   const [cctvScreenshotZoom, setCctvScreenshotZoom] = useState(1);
   const [historyCenterCode, setHistoryCenterCode] = useState('');
   const [page, setPage] = useState(1);
-  useEffect(() => {
-    if (!isCctvColumnFiltersOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsCctvColumnFiltersOpen(false);
-        cctvColumnFiltersToggleRef.current?.focus();
-        return;
-      }
-
-      if (event.key !== 'Tab') return;
-      const focusableElements = cctvColumnFiltersPanelRef.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
-      );
-      if (!focusableElements?.length) return;
-      const firstElement = focusableElements[0];
-      const lastElement = focusableElements[focusableElements.length - 1];
-      if (event.shiftKey && document.activeElement === firstElement) {
-        event.preventDefault();
-        lastElement.focus();
-      } else if (!event.shiftKey && document.activeElement === lastElement) {
-        event.preventDefault();
-        firstElement.focus();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    cctvColumnFiltersCloseRef.current?.focus();
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isCctvColumnFiltersOpen]);
   const activeTab = hddPendriveTabs.find(tab => pathname.endsWith(`/${tab.slug}`));
   const canHdd = (permission: string) => hasHddPermission(currentUser?.role, can, permission);
   const accessibleTabs = getAccessibleHddTabs(currentUser?.role, can);
@@ -347,6 +313,23 @@ export default function HddPendriveRequirementPage() {
     });
     setPage(1);
   };
+  const tcCenterActiveFilters: ActiveFilter[] = [
+    ...(activeSearch ? [{
+      id: 'search',
+      label: 'Search',
+      value: activeSearch,
+      onRemove: () => { setActiveSearch(''); setPage(1); },
+    }] : []),
+    ...([
+      ['zone', 'Zone'],
+      ['state', 'State'],
+      ['city', 'City'],
+      ['tcType', 'TC Type'],
+      ['tcStatus', 'TC Status'],
+    ] as const).flatMap(([key, label]) => filters[key]
+      ? [{ id: key, label, value: filters[key], onRemove: () => updateFilter(key, '') }]
+      : []),
+  ];
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -466,7 +449,12 @@ export default function HddPendriveRequirementPage() {
     return getCCTVDetailsFilterOptions(cctvRows, cctvColumnFilters, key);
   };
   const filteredCctvRows = filterCCTVDetails(cctvRows, cctvColumnFilters);
-  const activeCCTVColumnFilterCount = Object.values(cctvColumnFilters).filter(Boolean).length;
+  const cctvActiveFilters: ActiveFilter[] = CCTV_DETAIL_COLUMNS.flatMap(({ key, label }) => {
+    const value = cctvColumnFilters[key];
+    return value
+      ? [{ id: key, label, value, onRemove: () => updateCCTVColumnFilter(key, '') }]
+      : [];
+  });
   const centerByCode = new Map(data.tcCenters.map(center => [center.tcCode.trim().toLocaleLowerCase(), center]));
   const masterDataRows: TCCenterCCTVExcelRow[] = latestApprovedCCTVDetails.flatMap(detail => {
     const center = centerByCode.get(detail.tcCode.trim().toLocaleLowerCase());
@@ -496,6 +484,12 @@ export default function HddPendriveRequirementPage() {
     setMasterDataFilters(previous => updateCCTVDetailsFilter(previous, key, normalizedValue, MASTER_DATA_COLUMNS));
     setMasterDataPage(1);
   };
+  const masterDataActiveFilters: ActiveFilter[] = MASTER_DATA_COLUMNS.flatMap(({ key, label }) => {
+    const value = masterDataFilters[key];
+    return value
+      ? [{ id: key, label, value, onRemove: () => updateMasterDataFilter(key, '') }]
+      : [];
+  });
   const filteredMasterDataRows = filterCCTVDetails(masterDataRows, masterDataFilters, MASTER_DATA_COLUMNS);
   const masterDataPageCount = Math.max(1, Math.ceil(filteredMasterDataRows.length / PAGE_SIZE));
   const currentMasterDataPage = Math.min(masterDataPage, masterDataPageCount);
@@ -1264,54 +1258,63 @@ export default function HddPendriveRequirementPage() {
 
           {alert && <div className="mb-4"><Alert type={alert.type} onClose={() => setAlert(null)}>{alert.msg}</Alert></div>}
 
-          <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <Input
-              aria-label="Search TC Centers"
-              placeholder="Search TC Centers..."
-              value={activeSearch}
-              onChange={event => {
-                setActiveSearch(event.target.value);
-                setPage(1);
-              }}
-              className="w-full"
-            />
-            <Select
-              aria-label="Zone"
-              value={filters.zone}
-              onChange={event => updateFilter('zone', event.target.value)}
-              options={filterOptions.zone}
-              placeholder="All Zones"
-            />
-            <Select
-              aria-label="State"
-              value={filters.state}
-              onChange={event => updateFilter('state', event.target.value)}
-              options={filterOptions.state}
-              placeholder="All States"
-            />
-            <Select
-              aria-label="City"
-              value={filters.city}
-              onChange={event => updateFilter('city', event.target.value)}
-              options={filterOptions.city}
-              placeholder="All Cities"
-              disabled={!filters.zone || !filters.state}
-            />
-            <Select
-              aria-label="TC Type"
-              value={filters.tcType}
-              onChange={event => updateFilter('tcType', event.target.value)}
-              options={filterOptions.tcType}
-              placeholder="All TC Types"
-            />
-            <Select
-              aria-label="TC Status"
-              value={filters.tcStatus}
-              onChange={event => updateFilter('tcStatus', event.target.value)}
-              options={filterOptions.tcStatus}
-              placeholder="All TC Statuses"
-            />
-          </div>
+          <FilterDrawer
+            activeFilters={tcCenterActiveFilters}
+            onClearAll={() => {
+              setActiveSearch('');
+              setFilters({ zone: '', state: '', city: '', tcType: '', tcStatus: '' });
+              setPage(1);
+            }}
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                aria-label="Search TC Centers"
+                placeholder="Search TC Centers..."
+                value={activeSearch}
+                onChange={event => {
+                  setActiveSearch(event.target.value);
+                  setPage(1);
+                }}
+                className="w-full"
+              />
+              <Select
+                aria-label="Zone"
+                value={filters.zone}
+                onChange={event => updateFilter('zone', event.target.value)}
+                options={filterOptions.zone}
+                placeholder="All Zones"
+              />
+              <Select
+                aria-label="State"
+                value={filters.state}
+                onChange={event => updateFilter('state', event.target.value)}
+                options={filterOptions.state}
+                placeholder="All States"
+              />
+              <Select
+                aria-label="City"
+                value={filters.city}
+                onChange={event => updateFilter('city', event.target.value)}
+                options={filterOptions.city}
+                placeholder="All Cities"
+                disabled={!filters.zone || !filters.state}
+              />
+              <Select
+                aria-label="TC Type"
+                value={filters.tcType}
+                onChange={event => updateFilter('tcType', event.target.value)}
+                options={filterOptions.tcType}
+                placeholder="All TC Types"
+              />
+              <Select
+                aria-label="TC Status"
+                value={filters.tcStatus}
+                onChange={event => updateFilter('tcStatus', event.target.value)}
+                options={filterOptions.tcStatus}
+                placeholder="All TC Statuses"
+              />
+            </div>
+          </FilterDrawer>
 
           {preview && (
             <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -1459,7 +1462,6 @@ export default function HddPendriveRequirementPage() {
             <div>
               <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">HDD/Pen Drive Requirement</p>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">CCTV Details</h1>
-              <p className="mt-1 text-sm text-slate-500">Records are saved as drafts until three screenshots are attached. Sent-back revisions require remarks; approved records need a one-time admin unlock before editing.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => downloadTCCenterCCTVTemplate(cctvRows)}>
@@ -1482,99 +1484,47 @@ export default function HddPendriveRequirementPage() {
                   />
                 </>
               )}
-              <button
-                ref={cctvColumnFiltersToggleRef}
-                type="button"
-                aria-controls="cctv-column-filters-panel"
-                aria-expanded={isCctvColumnFiltersOpen}
-                aria-haspopup="dialog"
-                onClick={() => setIsCctvColumnFiltersOpen(open => !open)}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-blue-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              >
-                <Menu size={15} aria-hidden="true" />
-                Column filters
-                {activeCCTVColumnFilterCount > 0 && (
-                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-blue-50 px-1 text-[10px] font-bold text-blue-700 dark:bg-blue-900 dark:text-blue-200">
-                    {activeCCTVColumnFilterCount}
-                  </span>
-                )}
-              </button>
             </div>
           </div>
 
-          {isCctvColumnFiltersOpen && createPortal(
-            <div className="fixed inset-0 z-[80]">
-              <button
-                type="button"
-                aria-label="Dismiss column filters"
-                onClick={() => {
-                  setIsCctvColumnFiltersOpen(false);
-                  cctvColumnFiltersToggleRef.current?.focus();
-                }}
-                className="absolute inset-0 h-full w-full bg-slate-950/40 backdrop-blur-[1px]"
-              />
-              <aside
-                ref={cctvColumnFiltersPanelRef}
-                id="cctv-column-filters-panel"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="cctv-column-filters-title"
-                className="absolute inset-y-0 right-0 z-10 flex w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
-              >
-                <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                  <div>
-                    <h2 id="cctv-column-filters-title" className="text-lg font-bold text-slate-900">Column filters</h2>
-                    <p className="mt-1 text-xs text-slate-500">Filter CCTV details by column.</p>
-                  </div>
-                  <button
-                    ref={cctvColumnFiltersCloseRef}
-                    type="button"
-                    aria-label="Close column filters"
-                    onClick={() => {
-                      setIsCctvColumnFiltersOpen(false);
-                      cctvColumnFiltersToggleRef.current?.focus();
-                    }}
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:hover:bg-slate-800 dark:hover:text-white"
-                  >
-                    <X size={18} aria-hidden="true" />
-                  </button>
+          <FilterDrawer
+            activeFilters={cctvActiveFilters}
+            onClearAll={() => {
+              setCctvColumnFilters(createEmptyCCTVDetailsFilters());
+              setCctvPage(1);
+            }}
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
+                <div key={key}>
+                  {key === 'tcCode' ? (
+                    <Input
+                      id={`cctv-filter-${key}`}
+                      label={label}
+                      aria-label={`Filter ${label}`}
+                      value={cctvColumnFilters[key]}
+                      onChange={event => updateCCTVColumnFilter(key, normalizeNumericTCCodeSearch(event.target.value))}
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      placeholder="Numbers only"
+                      className="w-full px-2 py-1 text-xs"
+                    />
+                  ) : (
+                    <Select
+                      id={`cctv-filter-${key}`}
+                      label={label}
+                      aria-label={`Filter ${label}`}
+                      value={cctvColumnFilters[key]}
+                      onChange={event => updateCCTVColumnFilter(key, event.target.value)}
+                      options={getCCTVColumnOptions(key)}
+                      placeholder={`All ${label}`}
+                      className="w-full px-2 py-1 text-xs"
+                    />
+                  )}
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto p-4">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {CCTV_DETAIL_COLUMNS.map(({ key, label }) => (
-                      <div key={key}>
-                        {key === 'tcCode' ? (
-                          <Input
-                            id={`cctv-filter-${key}`}
-                            label={label}
-                            aria-label={`Filter ${label}`}
-                            value={cctvColumnFilters[key]}
-                            onChange={event => updateCCTVColumnFilter(key, normalizeNumericTCCodeSearch(event.target.value))}
-                            inputMode="numeric"
-                            pattern="[0-9]*"
-                            placeholder="Numbers only"
-                            className="w-full px-2 py-1 text-xs"
-                          />
-                        ) : (
-                          <Select
-                            id={`cctv-filter-${key}`}
-                            label={label}
-                            aria-label={`Filter ${label}`}
-                            value={cctvColumnFilters[key]}
-                            onChange={event => updateCCTVColumnFilter(key, event.target.value)}
-                            options={getCCTVColumnOptions(key)}
-                            placeholder={`All ${label}`}
-                            className="w-full px-2 py-1 text-xs"
-                          />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </aside>
-            </div>,
-            document.body
-          )}
+              ))}
+            </div>
+          </FilterDrawer>
 
           {alert && <div className="mb-4"><Alert type={alert.type} onClose={() => setAlert(null)}>{alert.msg}</Alert></div>}
 
@@ -1798,6 +1748,41 @@ export default function HddPendriveRequirementPage() {
               <Download size={14} /> Excel ({filteredMasterDataRows.length})
             </Button>
           </div>
+          <FilterDrawer
+            activeFilters={masterDataActiveFilters}
+            onClearAll={() => {
+              setMasterDataFilters(createEmptyCCTVDetailsFilters());
+              setMasterDataPage(1);
+            }}
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              {MASTER_DATA_COLUMNS.map(({ key, label }) => (
+                <div key={key}>
+                  {key === 'tcCode' ? (
+                    <Input
+                      aria-label={`Filter ${label}`}
+                      value={masterDataFilters[key]}
+                      onChange={event => updateMasterDataFilter(key, event.target.value)}
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      placeholder="Numbers only"
+                      className="w-full px-2 py-1 text-xs"
+                    />
+                  ) : (
+                    <Select
+                      label={label}
+                      aria-label={`Filter ${label}`}
+                      value={masterDataFilters[key]}
+                      onChange={event => updateMasterDataFilter(key, event.target.value)}
+                      options={getCCTVDetailsFilterOptions(masterDataRows, masterDataFilters, key, MASTER_DATA_COLUMNS)}
+                      placeholder={`All ${label}`}
+                      className="w-full px-2 py-1 text-xs"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </FilterDrawer>
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div className="overflow-x-auto">
               <SortableTable className="w-full text-sm">
@@ -1806,32 +1791,6 @@ export default function HddPendriveRequirementPage() {
                     {MASTER_DATA_COLUMNS.map(({ key, label }) => (
                       <th key={key} className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
                         {label}
-                      </th>
-                    ))}
-                  </tr>
-                  <tr className="border-b bg-white">
-                    {MASTER_DATA_COLUMNS.map(({ key, label }) => (
-                      <th key={key} className="px-2 py-2">
-                        {key === 'tcCode' ? (
-                          <Input
-                            aria-label={`Filter ${label}`}
-                            value={masterDataFilters[key]}
-                            onChange={event => updateMasterDataFilter(key, event.target.value)}
-                            inputMode="numeric"
-                            pattern="[0-9]*"
-                            placeholder="Numbers only"
-                            className="min-w-[7rem] px-2 py-1 text-xs"
-                          />
-                        ) : (
-                          <Select
-                            aria-label={`Filter ${label}`}
-                            value={masterDataFilters[key]}
-                            onChange={event => updateMasterDataFilter(key, event.target.value)}
-                            options={getCCTVDetailsFilterOptions(masterDataRows, masterDataFilters, key, MASTER_DATA_COLUMNS)}
-                            placeholder={`All ${label}`}
-                            className="min-w-[7rem] px-2 py-1 text-xs"
-                          />
-                        )}
                       </th>
                     ))}
                   </tr>
