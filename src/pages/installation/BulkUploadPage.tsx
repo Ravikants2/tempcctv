@@ -13,7 +13,7 @@ import type { InstallationRecord, QuoteRevision } from '../../types';
 import { Download, Upload, ArrowLeft } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { STORAGE_SIZE_OPTIONS } from '../../utils/storageOptions';
-import { getRequirementExamSchedule } from '../../utils/calculations';
+import { formatINR, getRequirementExamSchedule } from '../../utils/calculations';
 import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 
 type RowStatus = 'NEW' | 'UPDATE' | 'ERROR';
@@ -504,11 +504,11 @@ export default function BulkUploadPage() {
                     <td className="px-2 py-1">{r.scheduledCandidates}</td>
                     <td className="px-2 py-1">{r.vendorName}</td>
                     <td className="px-2 py-1">
-                      ₹{r.localVendorCost.toLocaleString('en-IN')}
+                      {formatINR(r.localVendorCost)}
                     </td>
                     <td className="px-2 py-1">
                       {r.totalCandidates > 0
-                        ? `₹${(r.localVendorCost / r.totalCandidates).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        ? formatINR(r.localVendorCost / r.totalCandidates)
                         : '—'}
                     </td>
                     <td className="px-2 py-1 text-red-600">{r.errors.join('; ')}</td>

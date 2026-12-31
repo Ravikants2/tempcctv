@@ -125,7 +125,7 @@ describe('BulkUploadPage', () => {
     fireEvent.change(fileInput!, { target: { files: [file] } });
 
     expect(await screen.findAllByText('NEW')).toHaveLength(2);
-    expect(screen.getAllByText('₹2.40')).toHaveLength(2);
+    expect(screen.getAllByText(/₹\s*2\.40/)).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Import 2 Valid Rows' }));
 
     await waitFor(() => expect(updatedData?.installations).toHaveLength(1));

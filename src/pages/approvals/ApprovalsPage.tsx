@@ -11,6 +11,7 @@ import { getVenueScheduleConflicts } from '../../utils/venueScheduleConflicts';
 import { useAuth } from '../../context/AuthContext';
 import { daysUntilExam, formatExamDate, normalizeExamDate } from '../../utils/dates';
 import { exportApprovalsToExcel } from '../../utils/excel';
+import { formatINR } from '../../utils/calculations';
 import type { ApprovalEvent, ApprovalStage, ApprovalStatus, InstallationRecord, QuoteRevision } from '../../types';
 import { ArrowLeft, Check, CheckCircle2, Clock3, CornerUpLeft, Download, History } from 'lucide-react';
 import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
@@ -22,7 +23,7 @@ const stageTitle: Record<ApprovalStage, string> = {
   enablement_head: 'Head of Enablement',
 };
 
-const money = (amount: number) => `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const money = formatINR;
 const dateLabel = (date: string) => {
   const normalized = normalizeExamDate(date);
   const value = normalized

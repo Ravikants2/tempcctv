@@ -5,7 +5,7 @@ import { useFilters } from '../../context/FilterContext';
 import { GlobalFilters } from '../../components/dashboard/GlobalFilters';
 import { KPICard } from '../../components/ui/index';
 import { applyDashboardFilters, getDashboardKPIs, getInstallationStats, safeDiv } from '../../utils/calculations';
-import { DollarSign, Building2, Camera, Users, TrendingUp } from 'lucide-react';
+import { IndianRupee, Building2, Camera, Users, TrendingUp } from 'lucide-react';
 import { CostValue } from '../../components/ui/CostValue';
 import { TablePagination } from '../../components/ui/TablePagination';
 
@@ -141,7 +141,7 @@ export default function FinancialDashboard() {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
         {[
-          { key: 'totalCost', title: 'Total Cost', value: <CostValue amount={kpis.totalCost} />, icon: <DollarSign size={20} />, color: 'red' },
+          { key: 'totalCost', title: 'Total Cost', value: <CostValue amount={kpis.totalCost} />, icon: <IndianRupee size={20} />, color: 'red' },
           { key: 'costPerVenue', title: 'Cost per Venue', value: <CostValue amount={kpis.costPerVenue} />, icon: <Building2 size={20} />, color: 'blue' },
           { key: 'costPerCamera', title: 'Cost per Camera', value: <CostValue amount={kpis.costPerCamera} />, icon: <Camera size={20} />, color: 'orange' },
           { key: 'candidatesPerCamera', title: 'Candidates/Camera', value: kpis.candidatesPerCamera.toFixed(1), icon: <Users size={20} />, color: 'purple' },

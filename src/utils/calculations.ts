@@ -2,8 +2,8 @@ import type { InstallationRecord, ExamDateDetail, RequirementMaster, VendorMaste
 import { normalizeExamDate } from './dates';
 
 export function formatINR(amount: number): string {
-  if (isNaN(amount) || amount === 0) return '₹0';
-  return '₹' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (isNaN(amount) || amount === 0) return '₹\u00a00';
+  return '₹\u00a0' + amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function numberToIndianWords(value: number): string {
