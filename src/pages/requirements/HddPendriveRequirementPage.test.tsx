@@ -136,6 +136,7 @@ describe('HddPendriveRequirementPage', () => {
     expect(configurableParametersIndex).toBeGreaterThanOrEqual(0);
     expect(configurableParametersIndex).toBeLessThan(userManagementIndex);
     expect(links[configurableParametersIndex]).toHaveAttribute('aria-current', 'page');
+    expect(mainNavigation.queryByRole('link', { name: 'Approval Alert Criteria' })).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Temp. CCTV sub navigation' })).not.toBeInTheDocument();
   });
 

@@ -34,7 +34,6 @@ const navItems = [
   { to: '/reports',              label: 'Reports',             icon: FileSpreadsheet, permission: 'page:reports' },
   { to: '/approvals',            label: 'Approvals',           icon: CheckCircle2,    permission: 'page:approvals' },
   { to: '/users',                label: 'User Management',     icon: UserCog,         permission: 'manage_users' },
-  { to: '/approval-alert-criteria', label: 'Approval Alert Criteria', icon: BellRing, permission: 'manage_users' },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
