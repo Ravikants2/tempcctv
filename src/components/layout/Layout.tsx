@@ -6,6 +6,7 @@ import { PageExportActions } from './PageExportActions';
 import { getAccessibleHddTabs } from '../../pages/requirements/hddPendriveTabs';
 import { getPendingNotifications, type PendingNotification } from '../../utils/pendingNotifications';
 import { Modal } from '../ui';
+import { ThemeToggle } from '../ui/ThemeToggle';
 import { PERMISSION_SECTIONS } from '../../utils/permissions';
 import { clsx } from 'clsx';
 import {
@@ -200,6 +201,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           {/* Right: sync + user menu */}
           <div className="flex shrink-0 items-center gap-3">
             <SyncIcon />
+            <ThemeToggle />
 
             {/* User dropdown */}
             <div className="relative">

@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { FilterProvider } from './context/FilterContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { Layout } from './components/layout/Layout';
 import { Loader2 } from 'lucide-react';
 import LoginPage from './pages/LoginPage';
@@ -151,12 +152,14 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <FilterProvider>
-        <BrowserRouter basename="/tempcctv">
-          <AppRoutes />
-        </BrowserRouter>
-      </FilterProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <FilterProvider>
+          <BrowserRouter basename="/tempcctv">
+            <AppRoutes />
+          </BrowserRouter>
+        </FilterProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

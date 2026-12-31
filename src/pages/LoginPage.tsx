@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { Input } from '../components/ui/FormFields';
 import { Button } from '../components/ui/Button';
 import { Alert } from '../components/ui/index';
+import { ThemeToggle } from '../components/ui/ThemeToggle';
 import {
   Activity,
   ArrowRight,
@@ -192,9 +193,12 @@ export default function LoginPage() {
 
           <div className="rounded-[26px] border border-slate-200/80 bg-white/95 p-6 shadow-[0_24px_70px_rgba(15,35,75,0.13)] backdrop-blur sm:p-9">
             <div className="mb-7">
-              <span className="mb-5 grid h-11 w-11 place-items-center rounded-xl bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100">
-                <ShieldCheck size={21} />
-              </span>
+              <div className="mb-5 flex items-center justify-between">
+                <span className="grid h-11 w-11 place-items-center rounded-xl bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100">
+                  <ShieldCheck size={21} />
+                </span>
+                <ThemeToggle />
+              </div>
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-blue-700">Organization sign-in</p>
               <h2 id="sign-in-title" className="mt-2 text-2xl font-bold tracking-[-0.035em] text-slate-950 sm:text-[28px]">Welcome to iON CCTV</h2>
               <p className="mt-2 text-sm leading-6 text-slate-500">Sign in with your organization account to open your assigned workspace.</p>

@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppData } from '../../types';
 import { useAuth } from '../../context/AuthContext';
+import { ThemeProvider } from '../../context/ThemeContext';
 import { getInitialData } from '../../utils/storage';
 import { parseTCCenterCCTVFile, parseTCCenterFile } from '../../utils/excel';
 import { Layout } from '../../components/layout/Layout';
@@ -93,12 +94,14 @@ describe('HddPendriveRequirementPage', () => {
   });
 
   const pageElement = (path: string) => (
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/camera-configuration-standard" element={<CCTVConfigurationStandardPage />} />
-        <Route path="/hdd-pendrive-requirement/*" element={<HddPendriveRequirementPage />} />
-      </Routes>
-    </MemoryRouter>
+    <ThemeProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/camera-configuration-standard" element={<CCTVConfigurationStandardPage />} />
+          <Route path="/hdd-pendrive-requirement/*" element={<HddPendriveRequirementPage />} />
+        </Routes>
+      </MemoryRouter>
+    </ThemeProvider>
   );
   const renderPage = (path: string) => render(pageElement(path));
 
@@ -1173,12 +1176,14 @@ describe('HddPendriveRequirementPage', () => {
     sessionStorage.clear();
 
     render(
-      <MemoryRouter initialEntries={['/']}>
-        <Routes>
-          <Route path="/" element={<Layout><div>Workspace</div></Layout>} />
-          <Route path="/hdd-pendrive-requirement/cctv-details" element={<div>Pending CCTV details</div>} />
-        </Routes>
-      </MemoryRouter>
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route path="/" element={<Layout><div>Workspace</div></Layout>} />
+            <Route path="/hdd-pendrive-requirement/cctv-details" element={<div>Pending CCTV details</div>} />
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>
     );
 
     const notification = await screen.findByRole('button', {
@@ -1213,9 +1218,11 @@ describe('HddPendriveRequirementPage', () => {
     sessionStorage.clear();
 
     render(
-      <MemoryRouter>
-        <Layout><div>Workspace</div></Layout>
-      </MemoryRouter>
+      <ThemeProvider>
+        <MemoryRouter>
+          <Layout><div>Workspace</div></Layout>
+        </MemoryRouter>
+      </ThemeProvider>
     );
 
     expect(await screen.findByRole('dialog', { name: /Pending activity notifications/ })).toBeInTheDocument();
@@ -1248,12 +1255,14 @@ describe('HddPendriveRequirementPage', () => {
     sessionStorage.clear();
 
     render(
-      <MemoryRouter initialEntries={['/']}>
-        <Routes>
-          <Route path="/" element={<Layout><div>Workspace</div></Layout>} />
-          <Route path="/workorders" element={<div>Pending work</div>} />
-        </Routes>
-      </MemoryRouter>
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route path="/" element={<Layout><div>Workspace</div></Layout>} />
+            <Route path="/workorders" element={<div>Pending work</div>} />
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>
     );
 
     expect(await screen.findByRole('link', { name: /Notifications 1/ })).toBeInTheDocument();
