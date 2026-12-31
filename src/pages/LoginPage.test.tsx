@@ -17,6 +17,22 @@ describe('LoginPage', () => {
     authMocks.login.mockResolvedValue(true);
   });
 
+  it('presents the current operations workspace and authorized-use notice', () => {
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/" element={<p>Permission-selected landing</p>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('heading', { name: 'Welcome to iON CCTV' })).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: 'Original illustration of venue locations and CCTV operations' })).toHaveLength(2);
+    expect(screen.getByText(/Authorized personnel only\./)).toBeInTheDocument();
+    expect(screen.getByText(/© \d{4} iON CCTV\. All rights reserved\./)).toBeInTheDocument();
+  });
+
   it('navigates to the permission-aware app landing route after login', async () => {
     render(
       <MemoryRouter initialEntries={['/login']}>

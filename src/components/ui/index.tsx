@@ -10,13 +10,13 @@ interface BadgeProps {
 export function Badge({ children, variant = 'neutral' }: BadgeProps) {
   return (
     <span className={clsx(
-      'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium',
+      'inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold tracking-wide',
       {
-        'bg-green-100 text-green-800': variant === 'success',
-        'bg-yellow-100 text-yellow-800': variant === 'warning',
-        'bg-red-100 text-red-800': variant === 'error',
-        'bg-blue-100 text-blue-800': variant === 'info',
-        'bg-gray-100 text-gray-700': variant === 'neutral',
+        'border-emerald-200 bg-emerald-50 text-emerald-700': variant === 'success',
+        'border-amber-200 bg-amber-50 text-amber-700': variant === 'warning',
+        'border-rose-200 bg-rose-50 text-rose-700': variant === 'error',
+        'border-blue-200 bg-blue-50 text-blue-700': variant === 'info',
+        'border-slate-200 bg-slate-100 text-slate-600': variant === 'neutral',
       }
     )}>
       {children}
@@ -32,13 +32,13 @@ interface AlertProps {
 
 export function Alert({ type, children, onClose }: AlertProps) {
   const styles = {
-    success: 'bg-green-50 border-green-400 text-green-800',
-    warning: 'bg-yellow-50 border-yellow-400 text-yellow-800',
-    error: 'bg-red-50 border-red-400 text-red-800',
-    info: 'bg-blue-50 border-blue-400 text-blue-800',
+    success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    warning: 'border-amber-200 bg-amber-50 text-amber-800',
+    error: 'border-rose-200 bg-rose-50 text-rose-800',
+    info: 'border-blue-200 bg-blue-50 text-blue-800',
   };
   return (
-    <div className={clsx('border-l-4 p-4 rounded-r-lg flex items-start gap-3', styles[type])} role="alert">
+    <div className={clsx('flex items-start gap-3 rounded-xl border p-4 shadow-sm', styles[type])} role="alert">
       <div className="flex-1 text-sm">{children}</div>
       {onClose && (
         <button onClick={onClose} className="text-current opacity-60 hover:opacity-100" aria-label="Close">✕</button>
@@ -58,33 +58,40 @@ interface KPICardProps {
 
 export function KPICard({ title, value, subtitle, onClick, icon, color = 'blue' }: KPICardProps) {
   const colorMap: Record<string, string> = {
-    blue: 'border-blue-500 bg-blue-50',
-    green: 'border-green-500 bg-green-50',
-    purple: 'border-purple-500 bg-purple-50',
-    orange: 'border-orange-500 bg-orange-50',
-    red: 'border-red-500 bg-red-50',
-    teal: 'border-teal-500 bg-teal-50',
+    blue: 'bg-blue-50 text-blue-700 ring-blue-100',
+    green: 'bg-emerald-50 text-emerald-700 ring-emerald-100',
+    purple: 'bg-violet-50 text-violet-700 ring-violet-100',
+    orange: 'bg-orange-50 text-orange-700 ring-orange-100',
+    red: 'bg-rose-50 text-rose-700 ring-rose-100',
+    teal: 'bg-teal-50 text-teal-700 ring-teal-100',
   };
   const Tag = onClick ? 'button' : 'div';
   return (
     <Tag
       className={clsx(
-        'border-l-4 rounded-lg p-4 shadow-sm w-full text-left transition-shadow',
-        colorMap[color] || colorMap.blue,
-        onClick && 'hover:shadow-md cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500'
+        'group relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm shadow-slate-900/[0.03] transition-all duration-200',
+        onClick && 'cursor-pointer hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-lg hover:shadow-blue-900/[0.06] focus:outline-none focus:ring-4 focus:ring-blue-500/15'
       )}
       onClick={onClick}
       tabIndex={onClick ? 0 : undefined}
       onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') onClick(); } : undefined}
       aria-label={onClick ? `View details for ${title}` : undefined}
     >
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">{title}</p>
-          <p className="text-2xl font-bold text-gray-900 mt-1">{value}</p>
-          {subtitle && <p className="text-xs text-gray-500 mt-1">{subtitle}</p>}
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{title}</p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">{value}</p>
+          {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
         </div>
-        {icon && <div className="text-gray-400">{icon}</div>}
+        {icon && (
+          <span className={clsx(
+            'grid h-11 w-11 shrink-0 place-items-center rounded-xl ring-1 ring-inset transition-transform',
+            colorMap[color] || colorMap.blue,
+            onClick && 'group-hover:scale-105'
+          )}>
+            {icon}
+          </span>
+        )}
       </div>
     </Tag>
   );
@@ -93,7 +100,7 @@ export function KPICard({ title, value, subtitle, onClick, icon, color = 'blue' 
 export function Spinner() {
   return (
     <div className="flex items-center justify-center p-8">
-      <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" aria-label="Loading" />
+      <div className="h-9 w-9 animate-spin rounded-full border-[3px] border-blue-100 border-t-blue-600" aria-label="Loading" />
     </div>
   );
 }
@@ -111,13 +118,13 @@ export function Modal({ open, onClose, title, children, size = 'md' }: ModalProp
   const sizeMap = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl', '2xl': 'max-w-6xl' };
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className={clsx('relative bg-white rounded-xl shadow-xl w-full overflow-auto max-h-[90vh]', sizeMap[size])}>
-        <div className="flex items-center justify-between p-4 border-b">
-          <h2 id="modal-title" className="text-lg font-semibold text-gray-900">{title}</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded" aria-label="Close modal">✕</button>
+      <div className="absolute inset-0 bg-slate-950/45 backdrop-blur-sm" onClick={onClose} />
+      <div className={clsx('relative max-h-[90vh] w-full overflow-auto rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20', sizeMap[size])}>
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 px-5 py-4 backdrop-blur">
+          <h2 id="modal-title" className="text-lg font-bold tracking-tight text-slate-900">{title}</h2>
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="Close modal">✕</button>
         </div>
-        <div className="p-4">{children}</div>
+        <div className="p-5">{children}</div>
       </div>
     </div>,
     document.body
@@ -137,12 +144,12 @@ interface ConfirmDialogProps {
 export function ConfirmDialog({ open, title, message, onConfirm, onCancel, confirmLabel = 'Confirm', variant = 'danger' }: ConfirmDialogProps) {
   return (
     <Modal open={open} onClose={onCancel} title={title} size="sm">
-      <p className="text-sm text-gray-600 mb-4">{message}</p>
-      <div className="flex gap-2 justify-end">
-        <button onClick={onCancel} className="px-4 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">Cancel</button>
+      <p className="mb-5 text-sm leading-6 text-slate-600">{message}</p>
+      <div className="flex justify-end gap-2">
+        <button onClick={onCancel} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Cancel</button>
         <button
           onClick={onConfirm}
-          className={clsx('px-4 py-2 text-sm text-white rounded-lg', variant === 'danger' ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-700 hover:bg-blue-800')}
+          className={clsx('rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5', variant === 'danger' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-gradient-to-r from-blue-700 to-indigo-600 hover:shadow-md')}
         >
           {confirmLabel}
         </button>

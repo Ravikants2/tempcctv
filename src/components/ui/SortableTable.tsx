@@ -1,4 +1,5 @@
 import React, { Children, cloneElement, isValidElement, useMemo, useState } from 'react';
+import { clsx } from 'clsx';
 
 type SortDirection = 'asc' | 'desc';
 export type TableSort = { column: number; direction: SortDirection } | null;
@@ -157,5 +158,5 @@ export function SortableTable({
     );
   }), [children, controlledSort, onSortChange, sort]);
 
-  return <table {...props}>{tableChildren}</table>;
+  return <table {...props} className={clsx('app-table', props.className)}>{tableChildren}</table>;
 }

@@ -10,17 +10,17 @@ export function Input({ label, error, className, id, ...props }: InputProps) {
   const inputId = id || label?.toLowerCase().replace(/\s+/g, '-');
   return (
     <div className="flex flex-col gap-1">
-      {label && <label htmlFor={inputId} className="text-sm font-medium text-gray-700">{label}</label>}
+      {label && <label htmlFor={inputId} className="text-sm font-semibold text-slate-700">{label}</label>}
       <input
         id={inputId}
         className={clsx(
-          'border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent',
-          error ? 'border-red-500' : 'border-gray-300',
+          'w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm shadow-slate-900/[0.02] placeholder:text-slate-400 transition focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
+          error ? 'border-rose-400' : 'border-slate-200',
           className
         )}
         {...props}
       />
-      {error && <span className="text-xs text-red-600" role="alert">{error}</span>}
+      {error && <span className="text-xs font-medium text-rose-600" role="alert">{error}</span>}
     </div>
   );
 }
@@ -36,12 +36,12 @@ export function Select({ label, error, options, placeholder, className, id, ...p
   const inputId = id || label?.toLowerCase().replace(/\s+/g, '-');
   return (
     <div className="flex flex-col gap-1">
-      {label && <label htmlFor={inputId} className="text-sm font-medium text-gray-700">{label}</label>}
+      {label && <label htmlFor={inputId} className="text-sm font-semibold text-slate-700">{label}</label>}
       <select
         id={inputId}
         className={clsx(
-          'border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white',
-          error ? 'border-red-500' : 'border-gray-300',
+          'w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm shadow-slate-900/[0.02] transition focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
+          error ? 'border-rose-400' : 'border-slate-200',
           className
         )}
         {...props}
@@ -49,7 +49,7 @@ export function Select({ label, error, options, placeholder, className, id, ...p
         {placeholder && <option value="">{placeholder}</option>}
         {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
-      {error && <span className="text-xs text-red-600" role="alert">{error}</span>}
+      {error && <span className="text-xs font-medium text-rose-600" role="alert">{error}</span>}
     </div>
   );
 }
@@ -63,17 +63,17 @@ export function Textarea({ label, error, className, id, ...props }: TextareaProp
   const inputId = id || label?.toLowerCase().replace(/\s+/g, '-');
   return (
     <div className="flex flex-col gap-1">
-      {label && <label htmlFor={inputId} className="text-sm font-medium text-gray-700">{label}</label>}
+      {label && <label htmlFor={inputId} className="text-sm font-semibold text-slate-700">{label}</label>}
       <textarea
         id={inputId}
         className={clsx(
-          'border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y',
-          error ? 'border-red-500' : 'border-gray-300',
+          'w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm shadow-slate-900/[0.02] transition focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 resize-y',
+          error ? 'border-rose-400' : 'border-slate-200',
           className
         )}
         {...props}
       />
-      {error && <span className="text-xs text-red-600" role="alert">{error}</span>}
+      {error && <span className="text-xs font-medium text-rose-600" role="alert">{error}</span>}
     </div>
   );
 }

@@ -124,32 +124,32 @@ export function Layout({ children }: { children: React.ReactNode }) {
   };
 
   const SyncIcon = () => {
-    if (syncStatus === 'loading') return <Loader2 size={14} className="text-white/70 animate-spin" />;
-    if (syncStatus === 'saving')  return <Loader2 size={14} className="text-yellow-300 animate-spin" />;
-    if (syncStatus === 'saved')   return <CheckCircle2 size={14} className="text-green-300" />;
+    if (syncStatus === 'loading') return <Loader2 size={15} className="animate-spin text-slate-400" />;
+    if (syncStatus === 'saving')  return <Loader2 size={15} className="animate-spin text-amber-500" />;
+    if (syncStatus === 'saved')   return <CheckCircle2 size={15} className="text-emerald-500" />;
     if (syncStatus === 'error')   return <span title={syncError}><AlertCircle size={14} className="text-red-300" /></span>;
-    return <span title="Saved to the private GitHub repository"><Github size={14} className="text-white/60" /></span>;
+    return <span title="Saved to the private GitHub repository"><Github size={15} className="text-slate-400" /></span>;
   };
 
   return (
-    <div className="min-h-screen bg-[#f5f8fe] flex flex-col">
+    <div className="flex min-h-screen flex-col bg-[#f4f7fb]">
       {/* ── Header ── */}
-      <header className="bg-[#08162d]/95 text-white sticky top-0 z-40 border-b border-white/10 shadow-xl shadow-slate-950/10 backdrop-blur-xl">
-        <div className="max-w-screen-2xl mx-auto px-4 h-[68px] flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 text-slate-800 shadow-sm shadow-slate-900/[0.03] backdrop-blur-xl">
+        <div className="mx-auto flex h-[68px] max-w-screen-2xl items-center justify-between gap-4 px-4">
 
           {/* Left: hamburger + title */}
           <div className="flex min-w-0 shrink-0 items-center gap-2">
-            <button className="md:hidden p-1 rounded focus:outline-none focus:ring-2 focus:ring-white shrink-0"
+            <button className="shrink-0 rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 md:hidden"
               onClick={() => setMobileOpen(v => !v)} aria-label="Toggle menu">
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
             <div className="flex items-center gap-2">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-cyan-400 shadow-lg shadow-blue-950/40">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-700 to-indigo-500 text-white shadow-md shadow-blue-900/20">
                 <LayoutDashboard size={18} />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold tracking-tight sm:text-base">iON CCTV</span>
-                <span className="hidden text-[10px] font-medium uppercase tracking-[0.16em] text-slate-400 sm:block">Operations workspace</span>
+                <span className="block truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">iON CCTV</span>
+                <span className="hidden text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-400 sm:block">Operations workspace</span>
               </span>
             </div>
           </div>
@@ -159,10 +159,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <NavLink
                 to={tempCctvHomePath}
                 className={() => clsx(
-                  'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                  'flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors',
                   showTempCctvSubnav
-                    ? 'bg-sky-400/15 text-sky-100 ring-1 ring-inset ring-sky-300/30'
-                    : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
+                    ? 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 )}
               >
                 <LayoutDashboard size={15} />Temp. CCTV
@@ -172,10 +172,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <NavLink
                 to={`/hdd-pendrive-requirement/${visibleHddTabs[0].slug}`}
                 className={({ isActive }) => clsx(
-                  'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                  'flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors',
                   isActive || isHddRequirementPage
-                    ? 'bg-sky-400/15 text-sky-100 ring-1 ring-inset ring-sky-300/30'
-                    : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
+                    ? 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 )}
               >
                 <HardDrive size={15} />HDD/Pen Drive Requirement
@@ -186,10 +186,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 to="/users"
                 end
                 className={({ isActive }) => clsx(
-                  'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                  'flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors',
                   isActive
-                    ? 'bg-sky-400/15 text-sky-100 ring-1 ring-inset ring-sky-300/30'
-                    : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
+                    ? 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 )}
               >
                 <UserCog size={15} />User Management
@@ -198,44 +198,44 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </nav>
 
           {/* Right: sync + user menu */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-3">
             <SyncIcon />
 
             {/* User dropdown */}
             <div className="relative">
               <button onClick={() => setUserMenuOpen(v => !v)} aria-expanded={userMenuOpen} aria-haspopup="true"
-                className="flex items-center gap-1.5 text-xs text-white/80 hover:text-white focus:outline-none focus:ring-2 focus:ring-white rounded px-1.5 py-1">
+                className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <span className="hidden max-w-[100px] truncate lg:inline">{currentUser?.name}</span>
-                <span className="hidden rounded bg-white/20 px-1.5 py-0.5 text-xs xl:inline">
+                <span className="hidden max-w-[150px] truncate rounded-lg bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 xl:inline">
                   {roleLabel}
                 </span>
                 <ChevronDown size={11} />
               </button>
 
               {userMenuOpen && (
-                <div className="absolute right-0 mt-1 w-48 bg-white rounded-lg shadow-xl border py-1 z-50"
+                <div className="absolute right-0 z-50 mt-2 w-56 rounded-2xl border border-slate-200 bg-white py-1 shadow-xl shadow-slate-900/10"
                   onBlur={() => setUserMenuOpen(false)}>
-                  <div className="px-3 py-2 border-b">
-                    <p className="text-xs font-semibold text-gray-800">{currentUser?.name}</p>
-                    <p className="text-xs text-gray-500">{roleLabel}</p>
+                  <div className="border-b border-slate-100 px-4 py-3">
+                    <p className="text-sm font-bold text-slate-800">{currentUser?.name}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">{roleLabel}</p>
                   </div>
                   {can('export_data') && (
                     <>
                       <button onClick={() => { exportBackup(data); setUserMenuOpen(false); }}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50">
+                        className="flex w-full items-center gap-2 px-4 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                         <Download size={13} /> Download Backup
                       </button>
                       {can('manage_access') && (
-                        <label className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 cursor-pointer">
+                        <label className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                           <Upload size={13} /> Restore Backup
                           <input ref={restoreRef} type="file" accept=".json" className="hidden" onChange={handleRestore} />
                         </label>
                       )}
                     </>
                   )}
-                  <div className="border-t mt-1">
+                  <div className="mt-1 border-t border-slate-100 pt-1">
                     <button onClick={handleLogout}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-600 hover:bg-red-50">
+                      className="flex w-full items-center gap-2 px-4 py-2.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50">
                       <LogOut size={13} /> Logout
                     </button>
                   </div>
@@ -246,9 +246,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
 
         {(showTempCctvSubnav || (isHddRequirementPage && visibleHddTabs.length > 0)) && (
-          <div className="border-t border-white/10 bg-slate-900/80">
+          <div className="border-t border-slate-100 bg-slate-50/90">
             <nav
-              className="mx-auto flex max-w-screen-2xl items-center gap-1 overflow-x-auto px-4 py-2"
+              className="mx-auto flex max-w-screen-2xl items-center gap-1.5 overflow-x-auto px-4 py-2"
               aria-label={isHddRequirementPage ? 'HDD/Pen Drive Requirement sub navigation' : 'Temp. CCTV sub navigation'}
               role={isHddRequirementPage ? 'tablist' : undefined}
             >
@@ -265,10 +265,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         aria-selected={isActive}
                         aria-controls="hdd-requirement-tab-panel"
                         className={clsx(
-                          'flex shrink-0 items-center rounded-md px-3 py-2 text-xs font-medium transition-colors',
+                          'flex shrink-0 items-center rounded-xl px-3 py-2 text-xs font-semibold transition-colors',
                           isActive
-                            ? 'bg-white/10 text-white'
-                            : 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-100'
+                            ? 'bg-white text-blue-700 shadow-sm ring-1 ring-slate-200/80'
+                            : 'text-slate-600 hover:bg-white hover:text-slate-900'
                         )}
                       >
                         {tab.label}
@@ -285,10 +285,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       {visibleNavItems.filter(item => item.to !== '/users').map(item => (
                         <NavLink key={item.to} to={item.to} end
                           className={({ isActive }) => clsx(
-                            'flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors',
+                            'flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors',
                             isActive
-                              ? 'bg-white/10 text-white'
-                              : 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-100'
+                              ? 'bg-white text-blue-700 shadow-sm ring-1 ring-slate-200/80'
+                              : 'text-slate-600 hover:bg-white hover:text-slate-900'
                           )}>
                           <item.icon size={14} />{item.label}
                         </NavLink>
@@ -296,10 +296,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       {can('page:notifications') && <NavLink
                         to="/notifications"
                         className={({ isActive }) => clsx(
-                          'flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors',
+                          'flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors',
                           isActive
-                            ? 'bg-white/10 text-white'
-                            : 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-100'
+                            ? 'bg-white text-blue-700 shadow-sm ring-1 ring-slate-200/80'
+                            : 'text-slate-600 hover:bg-white hover:text-slate-900'
                         )}
                       >
                         <BellRing size={14} />Notifications
@@ -317,40 +317,40 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         {/* Mobile nav */}
         {mobileOpen && (
-          <nav className="md:hidden border-t border-white/20 px-3 py-2 flex flex-col gap-0.5" aria-label="Mobile navigation">
+          <nav className="flex flex-col gap-0.5 border-t border-slate-100 bg-white px-3 py-3 md:hidden" aria-label="Mobile navigation">
             {canAccessTempCctv && <NavLink to={tempCctvHomePath} onClick={() => setMobileOpen(false)}
               className={() => clsx(
-                'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
-                showTempCctvSubnav ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+                'flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium',
+                showTempCctvSubnav ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-100'
               )}>
               <LayoutDashboard size={15} />Temp. CCTV
             </NavLink>}
             {visibleHddTabs.length > 0 && <NavLink to={`/hdd-pendrive-requirement/${visibleHddTabs[0].slug}`} onClick={() => setMobileOpen(false)}
               className={() => clsx(
-                'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
-                isHddRequirementPage ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+                'flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium',
+                isHddRequirementPage ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-100'
               )}>
               <HardDrive size={15} />HDD/Pen Drive Requirement
             </NavLink>}
             {can('manage_users') && (
               <NavLink to="/users" onClick={() => setMobileOpen(false)}
                 className={() => clsx(
-                  'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
-                  currentPath === '/users' ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+                  'flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium',
+                  currentPath === '/users' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-100'
                 )}>
                 <UserCog size={15} />User Management
               </NavLink>
             )}
             {showTempCctvSubnav && (
               <>
-                <p className="mt-1 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                <p className="mt-1 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
                   Temp. CCTV
                 </p>
                 {visibleNavItems.filter(item => item.to !== '/users').map(item => (
                   <NavLink key={item.to} to={item.to} onClick={() => setMobileOpen(false)}
                     className={({ isActive }) => clsx(
-                      'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
-                      isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+                      'flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium',
+                      isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-100'
                     )}>
                     <item.icon size={15} />{item.label}
                   </NavLink>
@@ -359,8 +359,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   to="/notifications"
                   onClick={() => setMobileOpen(false)}
                   className={({ isActive }) => clsx(
-                    'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
-                    isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+                    'flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium',
+                    isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-100'
                   )}
                 >
                   <BellRing size={15} />Notifications
@@ -374,7 +374,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             )}
             {isHddRequirementPage && (
               <>
-                <p className="mt-1 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                <p className="mt-1 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
                   HDD/Pen Drive Requirement
                 </p>
                 {visibleHddTabs.map(tab => (
@@ -383,8 +383,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     to={`/hdd-pendrive-requirement/${tab.slug}`}
                     onClick={() => setMobileOpen(false)}
                     className={({ isActive }) => clsx(
-                      'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
-                      isActive ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
+                      'flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium',
+                      isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-100'
                     )}
                   >
                     {tab.label}
@@ -402,14 +402,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         {/* Local demo storage error banner */}
         {syncStatus === 'error' && (
-          <div className="bg-red-600 text-white text-xs px-4 py-1 flex items-center gap-2">
+          <div className="flex items-center gap-2 bg-rose-600 px-4 py-2 text-xs font-medium text-white">
             <AlertCircle size={12} />
             GitHub save error: {syncError} — the private repository may not have saved this change.
           </div>
         )}
       </header>
 
-      <main className="flex-1 max-w-screen-2xl mx-auto w-full px-4 py-7 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-7 sm:px-6 lg:px-8 lg:py-8">
         <PageExportActions showExcel={!pageHasDedicatedExcelExport} showPdf={!pageHasDedicatedCsvExport} />
         {children}
       </main>
