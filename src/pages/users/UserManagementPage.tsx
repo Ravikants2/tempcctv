@@ -8,7 +8,9 @@ import { Alert, ConfirmDialog, Modal } from '../../components/ui/index';
 import { SortableTable } from '../../components/ui/SortableTable';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { ZONES, type AccessRole, type AppData, type Role, type User, type UserGroup } from '../../types';
-import { PERMISSION_OPTIONS, PERMISSION_SECTIONS, WORKSPACE_MODULES, permissionModule } from '../../utils/permissions';
+import {
+  PERMISSION_OPTIONS, PERMISSION_SECTIONS, WORKSPACE_MODULES, permissionModule,
+} from '../../utils/permissions';
 import { Activity, KeyRound, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
 
 const roleOptions = [
@@ -263,7 +265,9 @@ export default function UserManagementPage() {
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [form, setForm] = useState({
     name: '', email: '', role: 'user' as Role, password: '', zone: '',
-    customRoleId: '', groupIds: [] as string[], reportClientNames: [] as string[],
+    customRoleMode: 'inline' as 'inline' | 'existing', customRoleId: '',
+    permissions: [] as string[], allZones: false, zones: [] as string[],
+    groupIds: [] as string[], reportClientNames: [] as string[],
   });
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<Role>('user');
@@ -290,7 +294,8 @@ export default function UserManagementPage() {
     setSelectedUser(null);
     setForm({
       name: '', email: '', role: 'user', password: '', zone: '',
-      customRoleId: '', groupIds: [], reportClientNames: [],
+      customRoleMode: 'inline', customRoleId: '', permissions: [], allZones: false, zones: [],
+      groupIds: [], reportClientNames: [],
     });
     setNewPassword('');
     setNewRole('user');
@@ -312,13 +317,39 @@ export default function UserManagementPage() {
       setAlert({ type: 'error', message: 'Select the assigned zone for this zonal user.' });
       return;
     }
-    if (form.role === 'custom' && !data.accessRoles.some(role => role.id === form.customRoleId)) {
-      setAlert({ type: 'error', message: 'Select a configured custom access role.' });
-      return;
-    }
     if (data.users.some(user => user.email.toLowerCase() === email)) {
       setAlert({ type: 'error', message: 'A user with this email already exists.' });
       return;
+    }
+
+    let inlineAccessRole: AccessRole | undefined;
+    if (form.role === 'custom' && form.customRoleMode === 'existing' &&
+        !data.accessRoles.some(role => role.id === form.customRoleId)) {
+      setAlert({ type: 'error', message: 'Select a configured custom access role.' });
+      return;
+    }
+    if (form.role === 'custom' && form.customRoleMode === 'inline') {
+      const selectedModules = WORKSPACE_MODULES.filter(module => form.permissions.includes(module.key));
+      const hasAccessiblePage = form.permissions.some(permission => {
+        const module = permissionModule(permission);
+        const isView = permission.startsWith('page:') ||
+          (permission.startsWith('hdd:') && permission.endsWith(':view'));
+        return module !== undefined && form.permissions.includes(module) && isView;
+      });
+      if (selectedModules.length === 0 || !hasAccessiblePage) {
+        setAlert({ type: 'error', message: 'Select a workspace module and at least one page or tab for this user.' });
+        return;
+      }
+      const now = new Date().toISOString();
+      inlineAccessRole = {
+        id: uuidv4(),
+        name: `${name} Access`,
+        permissions: form.permissions,
+        allZones: form.allZones,
+        zones: form.zones,
+        createdAt: now,
+        updatedAt: now,
+      };
     }
 
     const user: User = {
@@ -327,13 +358,22 @@ export default function UserManagementPage() {
       email,
       role: form.role,
       zone: form.role === 'zonal_user' ? form.zone : undefined,
-      customRoleId: form.role === 'custom' ? form.customRoleId : undefined,
+      customRoleId: form.role === 'custom' ? inlineAccessRole?.id || form.customRoleId : undefined,
       groupIds: form.groupIds,
       reportClientNames: form.reportClientNames,
     };
     try {
-      const createdUser = await createUserAccount(user, form.password);
-      updateData(previous => ({ ...previous, users: [...previous.users, createdUser] }));
+      const createdUser = await createUserAccount(user, form.password, inlineAccessRole);
+      updateData(previous => ({
+        ...previous,
+        users: [...previous.users, createdUser],
+        userGroups: previous.userGroups.map(group => createdUser.groupIds?.includes(group.id)
+          ? { ...group, userIds: [...new Set([...group.userIds, createdUser.id])] }
+          : group),
+        accessRoles: inlineAccessRole
+          ? [...previous.accessRoles, inlineAccessRole]
+          : previous.accessRoles,
+      }));
       addAuditLog('CREATE', 'User', createdUser.id, undefined, createdUser);
       closeModal();
       setAlert({ type: 'success', message: 'User created. Share the user ID and temporary password securely.' });
@@ -479,35 +519,47 @@ export default function UserManagementPage() {
     setAlert({ type: 'success', message: `Group "${savedGroup.name}" saved.` });
   };
 
-  const toggleZone = (zone: string, checked: boolean, target: 'role' | 'group') => {
+  const toggleZone = (zone: string, checked: boolean, target: 'role' | 'group' | 'create') => {
     if (target === 'role') {
       setRoleDraft(previous => previous ? {
         ...previous,
         zones: checked ? [...new Set([...previous.zones, zone])] : previous.zones.filter(item => item !== zone),
       } : previous);
-    } else {
+    } else if (target === 'group') {
       setGroupDraft(previous => previous ? {
         ...previous,
         zones: checked ? [...new Set([...previous.zones, zone])] : previous.zones.filter(item => item !== zone),
       } : previous);
+    } else {
+      setForm(previous => ({
+        ...previous,
+        zones: checked ? [...new Set([...previous.zones, zone])] : previous.zones.filter(item => item !== zone),
+      }));
     }
   };
 
-  const togglePermission = (permission: string, checked: boolean, target: 'role' | 'group') => {
+  const togglePermission = (permission: string, checked: boolean, target: 'role' | 'group' | 'create') => {
     if (target === 'role') {
       setRoleDraft(previous => previous ? {
         ...previous,
         permissions: checked ? [...new Set([...previous.permissions, permission])] : previous.permissions.filter(item => item !== permission),
       } : previous);
-    } else {
+    } else if (target === 'group') {
       setGroupDraft(previous => previous ? {
         ...previous,
         permissions: checked ? [...new Set([...previous.permissions, permission])] : previous.permissions.filter(item => item !== permission),
       } : previous);
+    } else {
+      setForm(previous => ({
+        ...previous,
+        permissions: checked
+          ? [...new Set([...previous.permissions, permission])]
+          : previous.permissions.filter(item => item !== permission),
+      }));
     }
   };
 
-  const toggleModulePermission = (module: string, checked: boolean, target: 'role' | 'group') => {
+  const toggleModulePermission = (module: string, checked: boolean, target: 'role' | 'group' | 'create') => {
     const childPermissions = PERMISSION_OPTIONS
       .filter(option => permissionModule(option.key) === module)
       .map(option => option.key);
@@ -518,10 +570,12 @@ export default function UserManagementPage() {
       setRoleDraft(previous => previous
         ? { ...previous, permissions: updatePermissions(previous.permissions) }
         : previous);
-    } else {
+    } else if (target === 'group') {
       setGroupDraft(previous => previous
         ? { ...previous, permissions: updatePermissions(previous.permissions) }
         : previous);
+    } else {
+      setForm(previous => ({ ...previous, permissions: updatePermissions(previous.permissions) }));
     }
   };
 
@@ -733,10 +787,34 @@ export default function UserManagementPage() {
           <Select label="Role" value={form.role} options={roleOptions}
             onChange={event => setForm(previous => ({ ...previous, role: event.target.value as Role }))} />
           {form.role === 'custom' && (
-            <Select label="Custom access role" value={form.customRoleId}
-              options={data.accessRoles.map(role => ({ value: role.id, label: role.name }))}
-              placeholder="Select role"
-              onChange={event => setForm(previous => ({ ...previous, customRoleId: event.target.value }))} required />
+            <>
+              <p className="text-xs text-slate-500">
+                Custom access lets you choose Temp. CCTV and/or HDD/Pen Drive, then grant this user specific pages, tabs, and actions.
+              </p>
+              <Select label="Custom access setup" value={form.customRoleMode}
+                options={[
+                  { value: 'inline', label: 'Set permissions for this user' },
+                  { value: 'existing', label: 'Use an existing access role' },
+                ]}
+                onChange={event => setForm(previous => ({ ...previous, customRoleMode: event.target.value as 'inline' | 'existing' }))} />
+              {form.customRoleMode === 'existing' ? (
+                <Select label="Custom access role" value={form.customRoleId}
+                  options={data.accessRoles.map(role => ({ value: role.id, label: role.name }))}
+                  placeholder="Select role"
+                  onChange={event => setForm(previous => ({ ...previous, customRoleId: event.target.value }))} required />
+              ) : (
+                <PermissionEditor permissions={form.permissions} allZones={form.allZones} zones={form.zones}
+                  onPermissionChange={(permission, checked) => togglePermission(permission, checked, 'create')}
+                  onModuleChange={(module, checked) => toggleModulePermission(module, checked, 'create')}
+                  onAllZonesChange={checked => setForm(previous => ({ ...previous, allZones: checked }))}
+                  onZoneChange={(zone, checked) => toggleZone(zone, checked, 'create')} />
+              )}
+            </>
+          )}
+          {form.role !== 'custom' && (
+            <p className="text-xs text-slate-500">
+              Choose Custom access role to configure specific workspace and tab permissions for this user.
+            </p>
           )}
           {form.role === 'zonal_user' && (
             <Select label="Assigned zone" value={form.zone} options={ZONES.map(zone => ({ value: zone, label: zone }))}

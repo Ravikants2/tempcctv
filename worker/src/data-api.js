@@ -595,6 +595,7 @@ async function handleApiRoute(request, env, origin) {
       || typeof password !== 'string' || password.length < 12 || password.length > 1_024) {
       throw new ApiError('Enter valid account details and a password with at least 12 characters.');
     }
+    const inlineAccessRole = body.accessRole;
     const email = userInput.email.trim().toLowerCase();
     const allowedRoles = new Set([
       'super_admin', 'sub_admin', 'user', 'viewer', 'zonal_user', 'backend_user',
@@ -606,7 +607,23 @@ async function handleApiRoute(request, env, origin) {
       || (userInput.role === 'zonal_user' && typeof userInput.zone !== 'string')) {
       throw new ApiError('Enter valid account details and select a supported role.');
     }
-    if (userInput.role === 'custom'
+    if (inlineAccessRole !== undefined) {
+      if (userInput.role !== 'custom' || !inlineAccessRole || typeof inlineAccessRole !== 'object'
+        || Array.isArray(inlineAccessRole) || typeof inlineAccessRole.id !== 'string'
+        || inlineAccessRole.id !== userInput.customRoleId
+        || typeof inlineAccessRole.name !== 'string' || !inlineAccessRole.name.trim()
+        || inlineAccessRole.name.length > 160
+        || !Array.isArray(inlineAccessRole.permissions)
+        || inlineAccessRole.permissions.length > 200
+        || inlineAccessRole.permissions.some((permission) => typeof permission !== 'string')
+        || typeof inlineAccessRole.allZones !== 'boolean'
+        || !Array.isArray(inlineAccessRole.zones)
+        || inlineAccessRole.zones.length > 100
+        || inlineAccessRole.zones.some((zone) => typeof zone !== 'string')
+        || loaded.data.accessRoles.some((role) => role.id === inlineAccessRole.id)) {
+        throw new ApiError('Enter a valid user-specific access role.');
+      }
+    } else if (userInput.role === 'custom'
       && !loaded.data.accessRoles.some((role) => role.id === userInput.customRoleId)) {
       throw new ApiError('Choose a configured custom access role.');
     }
@@ -625,11 +642,22 @@ async function handleApiRoute(request, env, origin) {
       tokenVersion: 0,
       lastLoginAt: undefined,
     };
+    const accessRole = inlineAccessRole ? {
+      id: inlineAccessRole.id,
+      name: inlineAccessRole.name.trim(),
+      permissions: [...new Set(inlineAccessRole.permissions)],
+      allZones: inlineAccessRole.allZones,
+      zones: [...new Set(inlineAccessRole.zones)],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    } : undefined;
+    if (accessRole) loaded.data.accessRoles.push(accessRole);
     loaded.data.users.push(user);
     for (const group of loaded.data.userGroups) {
       if (user.groupIds?.includes(group.id)) group.userIds = [...new Set([...(group.userIds || []), user.id])];
     }
     addAuditEntries(loaded.data, [
+      ...(accessRole ? [auditEntry(actor.id, 'CREATE', 'AccessRole', accessRole.id, undefined, accessRole)] : []),
       auditEntry(actor.id, 'CREATE', 'User', user.id, undefined, user),
     ]);
     await writeDatabase(env, loaded, loaded.data, 'users: create account');

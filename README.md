@@ -122,6 +122,7 @@ The current design is useful for a demo, but the full-database GitHub write mode
 - Super Admins can manage users, access roles, groups, and approval alert criteria.
 - Groups can carry permissions and zone assignments; user and group zone scopes affect the workspace view.
 - Custom roles and groups select Temp. CCTV and/or HDD/Pen Drive module access first, then grant individual pages, tabs, and actions; legacy custom grants retain their module access when normalized.
+- Create User can configure a dedicated custom role inline or assign an existing role.
 - Users can download an accessible-data JSON backup; restore is restricted to administrators.
 - Entity changes and exports are recorded in the application audit log. New sign-ins are not currently written to that log.
 

@@ -1,4 +1,4 @@
-import { TC_CENTER_STATUSES, type AppData, type User } from '../types';
+import { TC_CENTER_STATUSES, type AccessRole, type AppData, type User } from '../types';
 import { normalizeLegacyTCType } from './tcCenterOptions';
 import { addLegacyModulePermissions } from './permissions';
 
@@ -271,10 +271,10 @@ export async function logoutUser(): Promise<void> {
   }
 }
 
-export async function createManagedUser(user: User, password: string): Promise<User> {
+export async function createManagedUser(user: User, password: string, accessRole?: AccessRole): Promise<User> {
   const result = await apiRequest<{ user: User }>('/api/users', {
     method: 'POST',
-    body: JSON.stringify({ user, password }),
+    body: JSON.stringify({ user, password, accessRole }),
   });
   return result.user;
 }

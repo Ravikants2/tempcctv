@@ -465,6 +465,61 @@ describe('secure GitHub data API', () => {
     expect(signInResponse.status).toBe(200);
   });
 
+  it('creates a custom user and the inline access role in one database write', async () => {
+    const admin = {
+      id: 'admin-inline',
+      name: 'Test Admin',
+      email: 'admin-inline@example.com',
+      role: 'super_admin',
+      passwordHash: await dataApiInternals.derivePasswordHash('Correct horse battery staple!'),
+      tokenVersion: 0,
+    };
+    const database = { ...emptyDatabase(), authVersion: 1, users: [admin] };
+    const { savedPayloads } = createGitHubMock(database);
+    const adminToken = await dataApiInternals.createSession(admin, env);
+    const accessRole = {
+      id: 'inline-role-1',
+      name: 'Inline User Access',
+      permissions: ['module:temp-cctv', 'page:requirements'],
+      allZones: false,
+      zones: ['North 1'],
+      createdAt: '2026-12-31T12:00:00.000Z',
+      updatedAt: '2026-12-31T12:00:00.000Z',
+    };
+
+    const response = await handleDataApi(
+      request('/api/users', 'POST', {
+        user: {
+          id: 'inline-user-1',
+          name: 'Inline User',
+          email: 'inline@example.com',
+          role: 'custom',
+          customRoleId: accessRole.id,
+          groupIds: [],
+        },
+        password: 'initial-user-password',
+        accessRole,
+      }, adminToken),
+      env,
+      origin,
+      [origin]
+    );
+    const result = await response.json();
+
+    expect(response.status).toBe(201);
+    expect(result.user.customRoleId).toBe(accessRole.id);
+    expect(savedPayloads[0].accessRoles).toEqual([
+      expect.objectContaining({
+        id: accessRole.id,
+        permissions: accessRole.permissions,
+        zones: accessRole.zones,
+      }),
+    ]);
+    expect(savedPayloads[0].auditLogs).toEqual(expect.arrayContaining([
+      expect.objectContaining({ entityType: 'AccessRole', entityId: accessRole.id }),
+    ]));
+  });
+
   it('rejects data reads without an authenticated user', async () => {
     const database = {
       ...emptyDatabase(),

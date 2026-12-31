@@ -25,7 +25,7 @@ interface AuthContextType {
   isApiConfigured: boolean;
   login: (email: string, password: string) => Promise<boolean>;
   logout: () => Promise<void>;
-  createUserAccount: (user: User, password: string) => Promise<User>;
+  createUserAccount: (user: User, password: string, accessRole?: AppData['accessRoles'][number]) => Promise<User>;
   changeUserPassword: (userId: string, password: string) => Promise<void>;
   updateData: (updater: (prev: AppData) => AppData) => void;
   addAuditLog: (action: AuditAction, entityType: string, entityId: string, before?: unknown, after?: unknown) => void;
@@ -230,8 +230,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const createUserAccount = useCallback((user: User, password: string) => (
-    createManagedUser(user, password)
+  const createUserAccount = useCallback((user: User, password: string, accessRole?: AppData['accessRoles'][number]) => (
+    createManagedUser(user, password, accessRole)
   ), []);
 
   const changeUserPassword = useCallback((userId: string, password: string) => (
