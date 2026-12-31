@@ -47,6 +47,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const restoreRef = useRef<HTMLInputElement>(null);
   const visibleNavItems = navItems.filter(item => can(item.permission));
   const visibleHddTabs = getAccessibleHddTabs(currentUser?.role, can);
+  const roleLabel = currentUser?.role === 'custom'
+    ? data.accessRoles.find(role => role.id === currentUser.customRoleId)?.name || 'Custom'
+    : currentUser?.role.replace('_', ' ');
   const canAccessTempCctv = PERMISSION_SECTIONS
     .filter(section => section.id !== 'hdd-pendrive')
     .some(section => section.options.some(option => option.key.startsWith('page:') && can(option.key))) &&
@@ -203,8 +206,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <button onClick={() => setUserMenuOpen(v => !v)} aria-expanded={userMenuOpen} aria-haspopup="true"
                 className="flex items-center gap-1.5 text-xs text-white/80 hover:text-white focus:outline-none focus:ring-2 focus:ring-white rounded px-1.5 py-1">
                 <span className="hidden max-w-[100px] truncate lg:inline">{currentUser?.name}</span>
-                <span className="hidden rounded bg-white/20 px-1.5 py-0.5 text-xs capitalize xl:inline">
-                  {currentUser?.role.replace('_', ' ')}
+                <span className="hidden rounded bg-white/20 px-1.5 py-0.5 text-xs xl:inline">
+                  {roleLabel}
                 </span>
                 <ChevronDown size={11} />
               </button>
@@ -214,7 +217,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   onBlur={() => setUserMenuOpen(false)}>
                   <div className="px-3 py-2 border-b">
                     <p className="text-xs font-semibold text-gray-800">{currentUser?.name}</p>
-                    <p className="text-xs text-gray-500 capitalize">{currentUser?.role.replace('_', ' ')}</p>
+                    <p className="text-xs text-gray-500">{roleLabel}</p>
                   </div>
                   {can('export_data') && (
                     <>

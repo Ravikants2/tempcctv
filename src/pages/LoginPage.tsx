@@ -30,7 +30,7 @@ export default function LoginPage() {
     setLoading(true);
     void login(email, password).then(ok => {
       setLoading(false);
-      if (ok) navigate('/dashboard/executive');
+      if (ok) navigate('/', { replace: true });
       else setError('Invalid email or password.');
     }).catch(error => {
       setLoading(false);
