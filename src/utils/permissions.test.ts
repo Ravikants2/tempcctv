@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { User } from '../types';
-import { BUILT_IN_ROLE_PERMISSIONS, userAssignedZones } from './permissions';
+import { addLegacyModulePermissions, BUILT_IN_ROLE_PERMISSIONS, permissionModule, userAssignedZones } from './permissions';
 import { normalizeAppData } from './storage';
 
 describe('userAssignedZones', () => {
@@ -34,9 +34,10 @@ describe('built-in least-privilege policies', () => {
 
   it('limits zonal users to the requirement, vendor, and record modules', () => {
     expect(BUILT_IN_ROLE_PERMISSIONS.zonal_user).toEqual([
+      'module:temp-cctv',
       'page:dashboard.insights',
       'page:requirements', 'page:vendors', 'page:records', 'page:workorders',
-      'page:installation-status', 'records:create', 'records:edit',
+      'page:installation-status', 'page:notifications', 'records:create', 'records:edit',
     ]);
   });
 
@@ -46,13 +47,22 @@ describe('built-in least-privilege policies', () => {
 
   it('limits backend users to posting post-exam observations', () => {
     expect(BUILT_IN_ROLE_PERMISSIONS.backend_user).toEqual([
+      'module:temp-cctv',
       'page:post-exam-observations',
-      'observations:create',
+      'page:notifications', 'observations:create',
     ]);
     expect(BUILT_IN_ROLE_PERMISSIONS.backend_user).not.toContain('page:records');
     expect(BUILT_IN_ROLE_PERMISSIONS.sub_admin).toContain('page:post-exam-observations');
     expect(BUILT_IN_ROLE_PERMISSIONS.sub_admin).toContain('observations:manage_lists');
     expect(BUILT_IN_ROLE_PERMISSIONS.sub_admin).not.toContain('observations:create');
+  });
+
+  it('maps permissions to their workspace and adds module access to legacy grants', () => {
+    expect(permissionModule('page:requirements')).toBe('module:temp-cctv');
+    expect(permissionModule('hdd:approval:view')).toBe('module:hdd-pendrive');
+    expect(addLegacyModulePermissions(['page:requirements', 'hdd:approval:view']))
+      .toEqual(['page:requirements', 'hdd:approval:view', 'module:temp-cctv', 'module:hdd-pendrive']);
+    expect(BUILT_IN_ROLE_PERMISSIONS.user).toContain('module:temp-cctv');
   });
 });
 
@@ -114,5 +124,21 @@ describe('normalizeAppData', () => {
     expect(normalized.installations[0].approvalStage).toBeUndefined();
     expect(normalized.users[0].groupIds).toEqual(['group-1']);
     expect(normalized.users[0].reportClientNames).toEqual(['NTA']);
+  });
+
+  it('preserves legacy custom-role and group access under module-level permissions', () => {
+    const normalized = normalizeAppData({
+      accessRoles: [{
+        id: 'legacy-role', name: 'Legacy', permissions: ['page:requirements'],
+        allZones: true, zones: [], createdAt: '2026-01-01', updatedAt: '2026-01-01',
+      }],
+      userGroups: [{
+        id: 'legacy-group', name: 'Legacy group', permissions: ['hdd:cctv-details:view'],
+        allZones: true, zones: [], userIds: [], createdAt: '2026-01-01', updatedAt: '2026-01-01',
+      }],
+    });
+
+    expect(normalized.accessRoles[0].permissions).toContain('module:temp-cctv');
+    expect(normalized.userGroups[0].permissions).toContain('module:hdd-pendrive');
   });
 });

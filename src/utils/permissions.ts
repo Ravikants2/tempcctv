@@ -10,6 +10,19 @@ export interface PermissionSection {
   options: PermissionOption[];
 }
 
+export const WORKSPACE_MODULES = [
+  {
+    key: 'module:temp-cctv',
+    label: 'Temp. CCTV',
+    description: 'Access the Temp. CCTV workspace and its selected pages and actions.',
+  },
+  {
+    key: 'module:hdd-pendrive',
+    label: 'HDD/Pen Drive Requirement',
+    description: 'Access the HDD/Pen Drive workspace and its selected tabs and actions.',
+  },
+] as const;
+
 export const PERMISSION_SECTIONS: PermissionSection[] = [
   {
     id: 'dashboards',
@@ -84,6 +97,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
     id: 'other',
     label: 'Other workspace areas',
     options: [
+      { key: 'page:notifications', label: 'Temp. CCTV notifications', description: 'View Temp. CCTV approval notifications' },
       { key: 'workspace:backup', label: 'Download backup', description: 'Download accessible workspace data; restore is Super Admin-only' },
     ],
   },
@@ -91,6 +105,8 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
     id: 'hdd-pendrive',
     label: 'HDD/Pen Drive Requirement',
     options: [
+      { key: 'hdd:dashboard:view', label: 'Dashboard', description: 'View the HDD/Pen Drive workspace dashboard' },
+      { key: 'hdd:notifications:view', label: 'Notifications', description: 'View HDD/Pen Drive approval notifications' },
       { key: 'hdd:tc-centers:view', label: 'TC Center Details', description: 'View TC Center locations and statuses' },
       { key: 'hdd:tc-centers:upload', label: 'Upload TC Center Details', description: 'Import or update TC Center records' },
       { key: 'hdd:cctv-details:view', label: 'CCTV Details', description: 'View active TC Center CCTV requirements' },
@@ -107,7 +123,30 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
 ];
 
 export const PERMISSION_OPTIONS = PERMISSION_SECTIONS.flatMap(section => section.options);
-export const ALL_PERMISSION_KEYS = PERMISSION_OPTIONS.map(option => option.key);
+export const ALL_PERMISSION_KEYS = [
+  ...WORKSPACE_MODULES.map(module => module.key),
+  ...PERMISSION_OPTIONS.map(option => option.key),
+];
+
+export function permissionModule(permission: string): string | undefined {
+  if (permission.startsWith('hdd:')) return 'module:hdd-pendrive';
+  if (permission.startsWith('page:') || permission.startsWith('records:') ||
+      permission.startsWith('requirements:') || permission.startsWith('vendors:') ||
+      permission.startsWith('approvals:') || permission.startsWith('observations:')) {
+    return 'module:temp-cctv';
+  }
+  return undefined;
+}
+
+export function addLegacyModulePermissions(permissions: string[]): string[] {
+  const migrated = new Set(permissions);
+  for (const module of WORKSPACE_MODULES) {
+    if (permissions.some(permission => permissionModule(permission) === module.key)) {
+      migrated.add(module.key);
+    }
+  }
+  return [...migrated];
+}
 
 export const BUILT_IN_ROLE_PERMISSIONS: Record<string, string[]> = {
   super_admin: [...ALL_PERMISSION_KEYS],
@@ -115,22 +154,27 @@ export const BUILT_IN_ROLE_PERMISSIONS: Record<string, string[]> = {
     !['page:users', 'requirements:delete', 'vendors:delete', 'observations:create'].includes(key)
   ),
   user: [
+    'module:temp-cctv',
     'page:dashboard.executive', 'page:dashboard.financial', 'page:dashboard.operations',
     'page:dashboard.vendor', 'page:dashboard.venue', 'page:dashboard.insights', 'page:requirements',
     'page:vendors', 'page:records', 'page:workorders', 'page:installation-status',
-    'records:create', 'records:edit', 'workspace:backup',
+    'page:notifications', 'records:create', 'records:edit', 'workspace:backup',
   ],
   viewer: [
+    'module:temp-cctv',
     'page:dashboard.executive', 'page:dashboard.financial', 'page:dashboard.operations',
     'page:dashboard.venue', 'page:dashboard.insights', 'page:vendors', 'page:workorders', 'page:installation-status',
+    'page:notifications',
   ],
   zonal_user: [
+    'module:temp-cctv',
     'page:dashboard.insights', 'page:requirements', 'page:vendors', 'page:records', 'page:workorders', 'page:installation-status',
+    'page:notifications',
     'records:create', 'records:edit',
   ],
-  surveillance_head: ['page:approvals', 'approvals:surveillance'],
-  enablement_head: ['page:approvals', 'approvals:enablement'],
-  backend_user: ['page:post-exam-observations', 'observations:create'],
+  surveillance_head: ['module:temp-cctv', 'page:approvals', 'approvals:surveillance'],
+  enablement_head: ['module:temp-cctv', 'page:approvals', 'approvals:enablement'],
+  backend_user: ['module:temp-cctv', 'page:post-exam-observations', 'page:notifications', 'observations:create'],
 };
 
 export function userAssignedZones(role: { allZones: boolean; zones: string[] }, groups: Array<{ allZones: boolean; zones: string[] }>): {

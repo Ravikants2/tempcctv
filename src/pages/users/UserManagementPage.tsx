@@ -8,7 +8,7 @@ import { Alert, ConfirmDialog, Modal } from '../../components/ui/index';
 import { SortableTable } from '../../components/ui/SortableTable';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { ZONES, type AccessRole, type AppData, type Role, type User, type UserGroup } from '../../types';
-import { PERMISSION_SECTIONS } from '../../utils/permissions';
+import { PERMISSION_OPTIONS, PERMISSION_SECTIONS, WORKSPACE_MODULES, permissionModule } from '../../utils/permissions';
 import { Activity, KeyRound, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
 
 const roleOptions = [
@@ -116,6 +116,7 @@ function PermissionEditor({
   allZones,
   zones,
   onPermissionChange,
+  onModuleChange,
   onAllZonesChange,
   onZoneChange,
 }: {
@@ -123,20 +124,23 @@ function PermissionEditor({
   allZones: boolean;
   zones: string[];
   onPermissionChange: (permission: string, checked: boolean) => void;
+  onModuleChange: (module: string, checked: boolean) => void;
   onAllZonesChange: (checked: boolean) => void;
   onZoneChange: (zone: string, checked: boolean) => void;
 }) {
-  const tempCctvSections = PERMISSION_SECTIONS.filter(section => section.id !== 'hdd-pendrive');
-  const hddSections = PERMISSION_SECTIONS.filter(section => section.id === 'hdd-pendrive');
-  const renderSections = (sections: typeof PERMISSION_SECTIONS) => sections.map(section => (
+  const renderSections = (sections: typeof PERMISSION_SECTIONS, module: string) => sections.map(section => {
+    const options = section.options.filter(option => permissionModule(option.key) === module);
+    if (options.length === 0) return null;
+    return (
     <div key={section.id}>
       <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{section.label}</h4>
       <div className="space-y-1">
-        {section.options.map(option => (
+        {options.map(option => (
           <label key={option.key} className="flex items-start gap-2 rounded px-1 py-1 text-sm hover:bg-slate-50">
             <input type="checkbox" checked={permissions.includes(option.key)}
+              disabled={!permissions.includes(module)}
               onChange={event => onPermissionChange(option.key, event.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50" />
             <span><strong className="font-medium text-slate-700">{option.label}</strong>
               <span className="block text-xs text-slate-500">{option.description}</span>
             </span>
@@ -144,7 +148,31 @@ function PermissionEditor({
         ))}
       </div>
     </div>
-  ));
+    );
+  });
+  const renderModule = (module: typeof WORKSPACE_MODULES[number]) => {
+    const sections = PERMISSION_SECTIONS.filter(section =>
+      section.options.some(option => permissionModule(option.key) === module.key)
+    );
+    const enabled = permissions.includes(module.key);
+    return (
+      <fieldset key={module.key} className="space-y-2 rounded-lg border border-slate-200 p-3">
+        <legend className="px-1 text-sm font-medium text-slate-700">{module.label}</legend>
+        <label className="flex items-start gap-2 rounded px-1 py-1 text-sm hover:bg-slate-50">
+          <input type="checkbox" checked={enabled}
+            onChange={event => onModuleChange(module.key, event.target.checked)}
+            className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+          <span><strong className="font-medium text-slate-700">Access {module.label}</strong>
+            <span className="block text-xs text-slate-500">{module.description}</span>
+          </span>
+        </label>
+        <div className={enabled ? 'space-y-3 border-l-2 border-blue-100 pl-3' : 'space-y-3 border-l-2 border-slate-100 pl-3 opacity-60'}>
+          {renderSections(sections, module.key)}
+        </div>
+      </fieldset>
+    );
+  };
+  const independentOptions = PERMISSION_OPTIONS.filter(option => !permissionModule(option.key));
 
   return (
     <div className="space-y-4">
@@ -171,16 +199,24 @@ function PermissionEditor({
         {!allZones && zones.length === 0 && <p className="mt-2 text-xs text-amber-700">No zones selected means no venue data is accessible.</p>}
       </fieldset>
       <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3">
-        <legend className="px-1 text-sm font-semibold text-slate-800">Workspace access types and sub-access</legend>
-        <p className="text-xs text-slate-500">Assign Temp. CCTV and HDD/Pen Drive pages and actions independently.</p>
-        <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3">
-          <legend className="px-1 text-sm font-medium text-slate-700">Temp. CCTV</legend>
-          {renderSections(tempCctvSections)}
-        </fieldset>
-        <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3">
-          <legend className="px-1 text-sm font-medium text-slate-700">HDD/Pen Drive Requirement</legend>
-          {renderSections(hddSections)}
-        </fieldset>
+        <legend className="px-1 text-sm font-semibold text-slate-800">Workspace access and sub-access</legend>
+        <p className="text-xs text-slate-500">Enable each workspace first, then select the pages and actions the role or group can use.</p>
+        {WORKSPACE_MODULES.map(renderModule)}
+        {independentOptions.length > 0 && (
+          <fieldset className="rounded-lg border border-slate-200 p-3">
+            <legend className="px-1 text-sm font-medium text-slate-700">Other workspace access</legend>
+            {independentOptions.map(option => (
+              <label key={option.key} className="flex items-start gap-2 rounded px-1 py-1 text-sm hover:bg-slate-50">
+                <input type="checkbox" checked={permissions.includes(option.key)}
+                  onChange={event => onPermissionChange(option.key, event.target.checked)}
+                  className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                <span><strong className="font-medium text-slate-700">{option.label}</strong>
+                  <span className="block text-xs text-slate-500">{option.description}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
       </fieldset>
     </div>
   );
@@ -471,6 +507,24 @@ export default function UserManagementPage() {
     }
   };
 
+  const toggleModulePermission = (module: string, checked: boolean, target: 'role' | 'group') => {
+    const childPermissions = PERMISSION_OPTIONS
+      .filter(option => permissionModule(option.key) === module)
+      .map(option => option.key);
+    const updatePermissions = (permissions: string[]) => checked
+      ? [...new Set([...permissions, module])]
+      : permissions.filter(permission => permission !== module && !childPermissions.includes(permission));
+    if (target === 'role') {
+      setRoleDraft(previous => previous
+        ? { ...previous, permissions: updatePermissions(previous.permissions) }
+        : previous);
+    } else {
+      setGroupDraft(previous => previous
+        ? { ...previous, permissions: updatePermissions(previous.permissions) }
+        : previous);
+    }
+  };
+
   const startNewRole = () => {
     const now = new Date().toISOString();
     setRoleDraft({ id: uuidv4(), name: '', permissions: [], allZones: false, zones: [], createdAt: now, updatedAt: now });
@@ -600,6 +654,7 @@ export default function UserManagementPage() {
               </p>
               <PermissionEditor permissions={roleDraft.permissions} allZones={roleDraft.allZones} zones={roleDraft.zones}
                 onPermissionChange={(permission, checked) => togglePermission(permission, checked, 'role')}
+                onModuleChange={(module, checked) => toggleModulePermission(module, checked, 'role')}
                 onAllZonesChange={checked => setRoleDraft(previous => previous ? { ...previous, allZones: checked } : previous)}
                 onZoneChange={(zone, checked) => toggleZone(zone, checked, 'role')} />
               <div className="flex justify-end gap-2">
@@ -655,6 +710,7 @@ export default function UserManagementPage() {
               </fieldset>
               <PermissionEditor permissions={groupDraft.permissions} allZones={groupDraft.allZones} zones={groupDraft.zones}
                 onPermissionChange={(permission, checked) => togglePermission(permission, checked, 'group')}
+                onModuleChange={(module, checked) => toggleModulePermission(module, checked, 'group')}
                 onAllZonesChange={checked => setGroupDraft(previous => previous ? { ...previous, allZones: checked } : previous)}
                 onZoneChange={(zone, checked) => toggleZone(zone, checked, 'group')} />
               <div className="flex justify-end gap-2">

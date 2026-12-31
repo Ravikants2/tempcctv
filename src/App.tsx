@@ -103,6 +103,7 @@ function AppRoutes() {
         ['/dashboard/insights', 'page:dashboard.insights'],
         ['/approvals', 'page:approvals'],
         ['/post-exam-observations', 'page:post-exam-observations'],
+        ['/notifications', 'page:notifications'],
         ['/reports', 'page:reports'],
         ['/requirements', 'page:requirements'],
         ['/records', 'page:records'],
@@ -133,9 +134,9 @@ function AppRoutes() {
       <Route path="/approvals"            element={<ProtectedRoute approvalAllowed permission="page:approvals"><ApprovalsPage /></ProtectedRoute>} />
       <Route path="/post-exam-observations" element={<ProtectedRoute permission="page:post-exam-observations"><PostExamObservationPage /></ProtectedRoute>} />
       <Route path="/reports" element={<ProtectedRoute viewerAllowed zonalAllowed permission="page:reports"><ReportsPage /></ProtectedRoute>} />
-      <Route path="/camera-configuration-standard" element={<CCTVConfigurationStandardPage />} />
+      <Route path="/camera-configuration-standard" element={<ProtectedRoute permission="hdd:cctv-details:view"><CCTVConfigurationStandardPage /></ProtectedRoute>} />
       <Route path="/hdd-pendrive-requirement/*" element={<ProtectedRoute viewerAllowed zonalAllowed permissions={accessibleHddTabs.map(tab => tab.permission)}><HddPendriveRequirementPage /></ProtectedRoute>} />
-      <Route path="/notifications" element={<ProtectedRoute viewerAllowed zonalAllowed><NotificationPage category="temp-cctv" /></ProtectedRoute>} />
+      <Route path="/notifications" element={<ProtectedRoute viewerAllowed zonalAllowed permission="page:notifications"><NotificationPage category="temp-cctv" /></ProtectedRoute>} />
       <Route path="/users"                element={<ProtectedRoute permission="manage_users"><UserManagementPage /></ProtectedRoute>} />
       <Route path="/approval-alert-criteria" element={<ProtectedRoute permission="manage_users"><ApprovalAlertCriteriaPage /></ProtectedRoute>} />
       <Route path="/installation/new"     element={<ProtectedRoute zonalAllowed permission="records:create"><InstallationFormPage /></ProtectedRoute>} />

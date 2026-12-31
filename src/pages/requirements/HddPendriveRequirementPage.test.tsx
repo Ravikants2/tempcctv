@@ -349,8 +349,10 @@ describe('HddPendriveRequirementPage', () => {
     expect(updatedData?.tcCenters[0].cctvEditEnabled).toBe(true);
   });
 
-  it('shows the dashboard to users with any HDD section permission', async () => {
-    allowedPermissions = ['hdd:cctv-details:view'];
+  it('shows the HDD dashboard only when it is explicitly permitted', async () => {
+    allowedPermissions = [
+      'module:hdd-pendrive', 'hdd:dashboard:view', 'hdd:cctv-details:view',
+    ];
     mockAuthContext.currentUser = { id: 'user', name: 'User', email: 'user@example.com', role: 'user' };
 
     renderPage('/hdd-pendrive-requirement/tc-center-details');
@@ -1205,7 +1207,7 @@ describe('HddPendriveRequirementPage', () => {
   });
 
   it('shows a pending work notification and navigates to the work page', async () => {
-    allowedPermissions.push('page:records');
+    allowedPermissions.push('module:temp-cctv', 'page:records', 'page:notifications');
     mockData.installations.push({
       id: 'installation-pending-work',
       requirementId: 'requirement-1',
@@ -1344,8 +1346,9 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('row', { name: /H\.265\+ ON —/ })).toBeInTheDocument();
   });
 
-  it('lets only Super Admin and Sub Admin view TC Center Details', () => {
+  it('allows a role with the TC Center view permission to open TC Center Details', () => {
     allowedPermissions = [
+      'module:hdd-pendrive',
       'hdd:tc-centers:view',
       'hdd:cctv-details:view',
       'hdd:cctv-details:edit',
@@ -1368,8 +1371,7 @@ describe('HddPendriveRequirementPage', () => {
     });
     renderPage('/hdd-pendrive-requirement/tc-center-details');
 
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'TC Center details' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'TC Center details' })).toBeInTheDocument();
   });
 
   it('rejects CCTV uploads for inactive TC Codes', async () => {

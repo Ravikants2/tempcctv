@@ -13,7 +13,7 @@ import {
   restoreSession,
   saveData,
 } from '../utils/storage';
-import { BUILT_IN_ROLE_PERMISSIONS, userAssignedZones } from '../utils/permissions';
+import { BUILT_IN_ROLE_PERMISSIONS, permissionModule, userAssignedZones } from '../utils/permissions';
 
 export type SyncStatus = 'idle' | 'loading' | 'saving' | 'saved' | 'error';
 
@@ -263,10 +263,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       export_data: ['workspace:backup'],
     };
     const requested = permissionForAction[action] || [action];
-    const hasRolePermission = requested.some(permission => rolePermissions.includes(permission));
+    const hasRolePermission = requested.some(permission => {
+      const module = permissionModule(permission);
+      return rolePermissions.includes(permission) && (!module || rolePermissions.includes(module));
+    });
     if (!hasRolePermission) return false;
     if (assignedGroups.length > 0 && !requested.some(permission =>
-      assignedGroups.every(group => group.permissions.includes(permission))
+      assignedGroups.every(group => {
+        const module = permissionModule(permission);
+        return group.permissions.includes(permission) && (!module || group.permissions.includes(module));
+      })
     )) return false;
     return true;
   }, [signedInUser, customRole, assignedGroups]);

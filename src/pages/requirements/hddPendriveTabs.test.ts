@@ -4,14 +4,14 @@ import { getAccessibleHddTabs, hasHddPermission } from './hddPendriveTabs';
 describe('HDD/Pen Drive tab permissions', () => {
   it('exposes the Surveillance Team Approver tab only with its view permission', () => {
     const tabs = getAccessibleHddTabs('custom', permission =>
-      permission === 'hdd:surveillance-approval:view'
+      permission === 'module:hdd-pendrive' || permission === 'hdd:surveillance-approval:view'
     );
 
     expect(tabs.map(tab => tab.slug)).toContain('surveillance-approval');
     expect(tabs.map(tab => tab.slug)).not.toContain('approval');
     expect(hasHddPermission(
       'custom',
-      permission => permission === 'hdd:surveillance-approval:view',
+      permission => permission === 'module:hdd-pendrive' || permission === 'hdd:surveillance-approval:view',
       'hdd:surveillance-approval:decide'
     )).toBe(false);
   });
@@ -25,11 +25,31 @@ describe('HDD/Pen Drive tab permissions', () => {
     }
   });
 
-  it('exposes Notifications whenever a user can access an HDD section', () => {
+  it('requires module access and individual permissions for HDD tabs', () => {
     const tabs = getAccessibleHddTabs('custom', permission =>
       permission === 'hdd:cctv-details:view'
     );
 
-    expect(tabs.map(tab => tab.slug)).toContain('notifications');
+    expect(tabs).toHaveLength(0);
+
+    const moduleOnlyTabs = getAccessibleHddTabs('custom', permission =>
+      permission === 'module:hdd-pendrive'
+    );
+    expect(moduleOnlyTabs).toHaveLength(0);
+
+    const cctvTabs = getAccessibleHddTabs('custom', permission =>
+      permission === 'module:hdd-pendrive' ||
+      permission === 'hdd:cctv-details:view' ||
+      permission === 'hdd:notifications:view'
+    );
+    expect(cctvTabs.map(tab => tab.slug)).toEqual(['notifications', 'cctv-details']);
+  });
+
+  it('lets a role with the TC Center view permission see that tab', () => {
+    const tabs = getAccessibleHddTabs('custom', permission =>
+      permission === 'module:hdd-pendrive' || permission === 'hdd:tc-centers:view'
+    );
+
+    expect(tabs.map(tab => tab.slug)).toEqual(['tc-center-details']);
   });
 });

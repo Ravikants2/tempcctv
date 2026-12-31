@@ -39,6 +39,15 @@ function HddDataProbe() {
   );
 }
 
+function PermissionProbe() {
+  const { can } = useAuth();
+  return (
+    <output data-testid="permissions">
+      {String(can('module:temp-cctv'))}|{String(can('page:requirements'))}
+    </output>
+  );
+}
+
 function CctvAuditProbe() {
   const { addAuditLog, data } = useAuth();
   return (
@@ -185,5 +194,41 @@ describe('HDD zone data access', () => {
     render(<AuthProvider><HddDataProbe /></AuthProvider>);
 
     await waitFor(() => expect(screen.getByTestId('hdd-data')).toHaveTextContent('TC-1|TC-1'));
+  });
+
+  it('requires both the module and page grant from the role and every assigned group', async () => {
+    const user: User = {
+      id: 'custom-user', name: 'Custom', email: 'custom@example.com',
+      role: 'custom', customRoleId: 'custom-role', groupIds: ['group-1'],
+    };
+    const data: AppData = {
+      ...getInitialData(),
+      users: [user],
+      accessRoles: [{
+        id: 'custom-role', name: 'Custom role',
+        permissions: ['module:temp-cctv', 'page:requirements'],
+        allZones: true, zones: [], createdAt: '2026-01-01', updatedAt: '2026-01-01',
+      }],
+      userGroups: [{
+        id: 'group-1', name: 'Group', permissions: ['page:requirements'],
+        allZones: true, zones: [], userIds: [user.id], createdAt: '2026-01-01', updatedAt: '2026-01-01',
+      }],
+    };
+    storageMocks.restoreSession.mockResolvedValue({ user, data });
+
+    const { unmount } = render(<AuthProvider><PermissionProbe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByTestId('permissions')).toHaveTextContent('false|false'));
+    unmount();
+
+    const groupWithModule: AppData = {
+      ...data,
+      userGroups: [{
+        ...data.userGroups[0],
+        permissions: ['module:temp-cctv', 'page:requirements'],
+      }],
+    };
+    storageMocks.restoreSession.mockResolvedValue({ user, data: groupWithModule });
+    render(<AuthProvider><PermissionProbe /></AuthProvider>);
+    await waitFor(() => expect(screen.getByTestId('permissions')).toHaveTextContent('true|true'));
   });
 });

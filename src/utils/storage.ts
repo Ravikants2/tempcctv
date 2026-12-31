@@ -1,5 +1,6 @@
 import { TC_CENTER_STATUSES, type AppData, type User } from '../types';
 import { normalizeLegacyTCType } from './tcCenterOptions';
+import { addLegacyModulePermissions } from './permissions';
 
 const API_ENDPOINT = import.meta.env.VITE_API_ENDPOINT?.replace(/\/+$/, '') || '';
 const SESSION_KEY = 'ion_session';
@@ -50,7 +51,10 @@ export function getInitialData(): AppData {
 
 export function normalizeAppData(data: Partial<AppData>): AppData {
   const initial = getInitialData();
-  const userGroups = Array.isArray(data.userGroups) ? data.userGroups : [];
+  const userGroups = Array.isArray(data.userGroups) ? data.userGroups.map(group => ({
+    ...group,
+    permissions: addLegacyModulePermissions(group.permissions),
+  })) : [];
   const users = Array.isArray(data.users)
     ? data.users.map(user => ({
         ...user,
@@ -131,7 +135,10 @@ export function normalizeAppData(data: Partial<AppData>): AppData {
     quoteRevisions: Array.isArray(data.quoteRevisions) ? data.quoteRevisions : [],
     approvalEvents: Array.isArray(data.approvalEvents) ? data.approvalEvents : [],
     blanketApprovals: Array.isArray(data.blanketApprovals) ? data.blanketApprovals : [],
-    accessRoles: Array.isArray(data.accessRoles) ? data.accessRoles : [],
+    accessRoles: Array.isArray(data.accessRoles) ? data.accessRoles.map(role => ({
+      ...role,
+      permissions: addLegacyModulePermissions(role.permissions),
+    })) : [],
     userGroups,
     auditLogs: Array.isArray(data.auditLogs) ? data.auditLogs : [],
     observationSeverities: Array.isArray(data.observationSeverities) && data.observationSeverities.length > 0

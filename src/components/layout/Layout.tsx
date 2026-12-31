@@ -49,7 +49,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const visibleHddTabs = getAccessibleHddTabs(currentUser?.role, can);
   const canAccessTempCctv = PERMISSION_SECTIONS
     .filter(section => section.id !== 'hdd-pendrive')
-    .some(section => section.options.some(option => option.key.startsWith('page:') && can(option.key)));
+    .some(section => section.options.some(option => option.key.startsWith('page:') && can(option.key))) &&
+    can('module:temp-cctv');
+  const tempCctvHomePath = visibleNavItems.find(item => item.permission.startsWith('page:'))?.to || '/requirements';
   const currentPath = location.pathname.replace(/\/+$/, '');
   const isHddRequirementPage = currentPath.startsWith('/hdd-pendrive-requirement');
   const showTempCctvSubnav = canAccessTempCctv && !isHddRequirementPage && currentPath !== '/users';
@@ -152,7 +154,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <nav className="hidden min-w-0 flex-1 items-center gap-1.5 md:flex" aria-label="Main navigation">
             {canAccessTempCctv && (
               <NavLink
-                to="/dashboard/executive"
+                to={tempCctvHomePath}
                 className={() => clsx(
                   'flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
                   showTempCctvSubnav
@@ -288,7 +290,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                           <item.icon size={14} />{item.label}
                         </NavLink>
                       ))}
-                      <NavLink
+                      {can('page:notifications') && <NavLink
                         to="/notifications"
                         className={({ isActive }) => clsx(
                           'flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-xs font-medium transition-colors',
@@ -303,7 +305,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                             {tempCctvPendingCount}
                           </span>
                         )}
-                      </NavLink>
+                      </NavLink>}
                     </>
                   )}
             </nav>
@@ -313,7 +315,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* Mobile nav */}
         {mobileOpen && (
           <nav className="md:hidden border-t border-white/20 px-3 py-2 flex flex-col gap-0.5" aria-label="Mobile navigation">
-            {canAccessTempCctv && <NavLink to="/dashboard/executive" onClick={() => setMobileOpen(false)}
+            {canAccessTempCctv && <NavLink to={tempCctvHomePath} onClick={() => setMobileOpen(false)}
               className={() => clsx(
                 'flex items-center gap-2 px-3 py-2 rounded-lg text-sm',
                 showTempCctvSubnav ? 'bg-white/20 text-white' : 'text-white/80 hover:bg-white/10'
@@ -350,7 +352,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     <item.icon size={15} />{item.label}
                   </NavLink>
                 ))}
-                <NavLink
+                {can('page:notifications') && <NavLink
                   to="/notifications"
                   onClick={() => setMobileOpen(false)}
                   className={({ isActive }) => clsx(
@@ -364,7 +366,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       {tempCctvPendingCount}
                     </span>
                   )}
-                </NavLink>
+                </NavLink>}
               </>
             )}
             {isHddRequirementPage && (
