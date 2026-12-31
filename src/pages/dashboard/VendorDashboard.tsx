@@ -11,6 +11,7 @@ import { CostValue } from '../../components/ui/CostValue';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { getVendorCode } from '../../utils/vendorCode';
 import { normalizeExamDate } from '../../utils/dates';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 
 const PAGE_SIZE = 10;
 
@@ -56,6 +57,22 @@ export default function VendorDashboard() {
   const totalVendors = vendorStats.length;
   const totalVenues = vendorStats.reduce((s, v) => s + v.venues, 0);
   const totalCost = vendorStats.reduce((s, v) => s + v.cost, 0);
+  const clearVendorFilters = () => {
+    setStartDate('');
+    setEndDate('');
+    setVendorFilter('');
+    setSummaryPage(1);
+  };
+  const vendorActiveFilters: ActiveFilter[] = [
+    ...(startDate ? [{ id: 'vendorStartDate', label: 'Start date', value: startDate, onRemove: () => setStartDate('') }] : []),
+    ...(endDate ? [{ id: 'vendorEndDate', label: 'End date', value: endDate, onRemove: () => setEndDate('') }] : []),
+    ...(vendorFilter ? [{
+      id: 'vendor',
+      label: 'Vendor',
+      value: data.vendors.find(vendor => vendor.id === vendorFilter)?.vendorName || vendorFilter,
+      onRemove: () => { setVendorFilter(''); setSummaryPage(1); },
+    }] : []),
+  ];
 
   const drillVendor = drillVendorId ? vendorStats.find(v => v.vendor.id === drillVendorId) : null;
   const summaryPageCount = Math.max(1, Math.ceil(vendorStats.length / PAGE_SIZE));
@@ -116,14 +133,15 @@ export default function VendorDashboard() {
       <GlobalFilters />
       <h1 className="text-xl font-bold text-gray-900 mb-4">Vendor Dashboard</h1>
 
-      <div className="flex flex-wrap gap-3 mb-6 bg-white border rounded-xl p-4 shadow-sm">
-        <Input label="Start Date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-36" />
-        <Input label="End Date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-36" />
-        <Select label="Vendor" value={vendorFilter}         onChange={e => { setVendorFilter(e.target.value); setSummaryPage(1); }}
-          options={vendorOptions} placeholder="All Vendors" className="w-48" />
-        {(vendorFilter || startDate || endDate) && (
-          <button className="self-end text-sm text-blue-600 hover:underline pb-2" onClick={() => { setVendorFilter(''); setStartDate(''); setEndDate(''); }}>Clear</button>
-        )}
+      <div className="mb-6 rounded-xl border bg-white p-4 shadow-sm">
+        <FilterDrawer activeFilters={vendorActiveFilters} onClearAll={clearVendorFilters}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input label="Start Date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full" />
+            <Input label="End Date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-full" />
+            <Select label="Vendor" value={vendorFilter} onChange={e => { setVendorFilter(e.target.value); setSummaryPage(1); }}
+              options={vendorOptions} placeholder="All Vendors" className="w-full" />
+          </div>
+        </FilterDrawer>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">

@@ -95,6 +95,7 @@ describe('OperationsDashboard temporary CCTV status', () => {
       .toEqual(['Client', '3', '1', '2', '0', '2', '2', '0', '1', '1']);
 
     const venueTable = screen.getAllByRole('table')[2];
+    fireEvent.click(screen.getAllByRole('button', { name: /Filter/ })[1]);
     fireEvent.change(screen.getByLabelText('Temp. CCTV status'), { target: { value: 'Completed' } });
 
     expect(within(venueTable).getByText('Completed')).toBeInTheDocument();

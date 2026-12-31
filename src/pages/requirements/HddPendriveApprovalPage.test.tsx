@@ -193,6 +193,7 @@ describe('HddPendriveApprovalPage', () => {
     mockData.cctvDetails = [makeDetail(1, 'pending')];
     render(<HddPendriveApprovalPage stage="surveillance" />);
 
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Approval status' }), {
       target: { value: '' },
     });
@@ -328,6 +329,7 @@ describe('HddPendriveApprovalPage', () => {
     mockData.cctvDetails = Array.from({ length: 11 }, (_, index) => makeDetail(index + 1));
     render(<HddPendriveApprovalPage />);
 
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Zone' }), { target: { value: 'South 1' } });
 
     expect(screen.getByRole('button', { name: 'Approve selected (5)' })).toBeEnabled();
@@ -352,6 +354,7 @@ describe('HddPendriveApprovalPage', () => {
     render(<HddPendriveApprovalPage />);
 
     expect(screen.getByText('Showing 1–10 of 11')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
     const stateFilter = screen.getByRole('combobox', { name: 'State' });
     fireEvent.change(screen.getByRole('combobox', { name: 'Zone' }), { target: { value: 'South 1' } });
     expect(stateFilter).toHaveValue('');

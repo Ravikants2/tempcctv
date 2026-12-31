@@ -63,6 +63,7 @@ describe('BulkUploadPage', () => {
     const downloadTemplate = vi.spyOn(excel, 'downloadInstallationTemplate').mockImplementation(() => undefined);
     render(<MemoryRouter><BulkUploadPage /></MemoryRouter>);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
     fireEvent.change(screen.getByLabelText('Template client'), { target: { value: 'Client' } });
     fireEvent.change(screen.getByLabelText('Template exam'), { target: { value: 'Exam' } });
     fireEvent.click(screen.getByRole('button', { name: 'Template (1)' }));

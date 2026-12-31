@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, Download, Eye, Menu } from 'lucide-react';
+import { ChevronDown, Download, Eye } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Alert, Modal } from '../../components/ui';
 import { Button } from '../../components/ui/Button';
@@ -12,6 +12,7 @@ import { getInstallationStats } from '../../utils/calculations';
 import { daysUntilExam, formatExamDate, normalizeExamDate } from '../../utils/dates';
 import { groupPostExamObservationsByTcCode, tcCodeKey } from '../../utils/postExamObservations';
 import type { InstallationRecord } from '../../types';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 
 const PAGE_SIZE = 10;
 
@@ -30,7 +31,6 @@ function storageLabel(record: InstallationRecord) {
 
 export default function MasterTempDataPage() {
   const { data, currentUser } = useAuth();
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [filterClient, setFilterClient] = useState('');
@@ -127,10 +127,16 @@ export default function MasterTempDataPage() {
     setPage(1);
   };
 
-  const hasFilters = Boolean(
-    startDate || endDate || filterClient || filterExam || filterZone ||
-    filterState || filterCity || filterTcCode
-  );
+  const activeFilters: ActiveFilter[] = [
+    ...(startDate ? [{ id: 'startDate', label: 'Start date', value: formatExamDate(startDate), onRemove: () => { setStartDate(''); setPage(1); } }] : []),
+    ...(endDate ? [{ id: 'endDate', label: 'End date', value: formatExamDate(endDate), onRemove: () => { setEndDate(''); setPage(1); } }] : []),
+    ...(filterClient ? [{ id: 'client', label: 'Client', value: filterClient, onRemove: () => { setFilterClient(''); setFilterExam(''); setPage(1); } }] : []),
+    ...(filterExam ? [{ id: 'exam', label: 'Exam', value: filterExam, onRemove: () => { setFilterExam(''); setPage(1); } }] : []),
+    ...(filterZone ? [{ id: 'zone', label: 'Zone', value: filterZone, onRemove: () => { setFilterZone(''); setFilterState(''); setFilterCity(''); setPage(1); } }] : []),
+    ...(filterState ? [{ id: 'state', label: 'State', value: filterState, onRemove: () => { setFilterState(''); setFilterCity(''); setPage(1); } }] : []),
+    ...(filterCity ? [{ id: 'city', label: 'City', value: filterCity, onRemove: () => { setFilterCity(''); setPage(1); } }] : []),
+    ...(filterTcCode ? [{ id: 'tcCode', label: 'TC Code', value: filterTcCode, onRemove: () => { setFilterTcCode(''); setPage(1); } }] : []),
+  ];
 
   return (
     <div>
@@ -150,51 +156,33 @@ export default function MasterTempDataPage() {
       </div>
 
       <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <button type="button" onClick={() => setFiltersOpen(open => !open)}
-            aria-expanded={filtersOpen} aria-controls="master-temp-data-filters"
-            className="flex items-center gap-2 text-left">
-            <Menu size={20} className="shrink-0 text-slate-600" aria-hidden="true" />
-            <span>
-              <span className="block text-sm font-semibold text-slate-800">Filter master data</span>
-              <span className="mt-0.5 block text-xs text-slate-500">
-                {filtersOpen ? 'Filters apply to the table and Excel export.' : 'Click to show filters.'}
-              </span>
-            </span>
-          </button>
-          <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-            {filtered.length} results
-          </span>
-        </div>
-        {filtersOpen && (
-          <div id="master-temp-data-filters" className="flex flex-wrap items-end gap-3">
+        <FilterDrawer activeFilters={activeFilters} onClearAll={clearFilters}>
+          <div className="grid gap-3 sm:grid-cols-2">
             <Input type="date" label="Start date" value={startDate}
-              onChange={event => { setStartDate(event.target.value); setPage(1); }} className="w-36" />
+              onChange={event => { setStartDate(event.target.value); setPage(1); }} className="w-full" />
             <Input type="date" label="End date" value={endDate}
-              onChange={event => { setEndDate(event.target.value); setPage(1); }} className="w-36" />
+              onChange={event => { setEndDate(event.target.value); setPage(1); }} className="w-full" />
             <Select label="Client" value={filterClient}
               onChange={event => { setFilterClient(event.target.value); setFilterExam(''); setPage(1); }}
-              options={clients.map(value => ({ value, label: value }))} placeholder="All clients" className="w-44" />
+              options={clients.map(value => ({ value, label: value }))} placeholder="All clients" className="w-full" />
             <Select label="Exam" value={filterExam}
               onChange={event => { setFilterExam(event.target.value); setPage(1); }}
-              options={exams.map(value => ({ value, label: value }))} placeholder="All exams" className="w-44" />
+              options={exams.map(value => ({ value, label: value }))} placeholder="All exams" className="w-full" />
             <Select label="Zone" value={filterZone}
               onChange={event => { setFilterZone(event.target.value); setFilterState(''); setFilterCity(''); setPage(1); }}
-              options={zones.map(value => ({ value, label: value }))} placeholder="All zones" className="w-36" />
+              options={zones.map(value => ({ value, label: value }))} placeholder="All zones" className="w-full" />
             <Select label="State" value={filterState}
               onChange={event => { setFilterState(event.target.value); setFilterCity(''); setPage(1); }}
-              options={states.map(value => ({ value, label: value }))} placeholder="All states" className="w-40" />
+              options={states.map(value => ({ value, label: value }))} placeholder="All states" className="w-full" />
             <Select label="City" value={filterCity}
               onChange={event => { setFilterCity(event.target.value); setPage(1); }}
-              options={cities.map(value => ({ value, label: value }))} placeholder="All cities" className="w-40" />
+              options={cities.map(value => ({ value, label: value }))} placeholder="All cities" className="w-full" />
             <Input label="TC Code" value={filterTcCode}
               onChange={event => { setFilterTcCode(event.target.value.replace(/\D/g, '')); setPage(1); }}
-              inputMode="numeric" pattern="[0-9]*" placeholder="Numbers only" className="w-40" />
-            {hasFilters && (
-              <Button variant="ghost" size="sm" className="mb-0.5" onClick={clearFilters}>Clear filters</Button>
-            )}
+              inputMode="numeric" pattern="[0-9]*" placeholder="Numbers only" className="w-full" />
           </div>
-        )}
+        </FilterDrawer>
+        <p className="text-xs font-semibold text-slate-500">{filtered.length} results</p>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

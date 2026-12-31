@@ -18,6 +18,7 @@ import {
   type HddDashboardRow,
 } from '../../utils/hddDashboard';
 import { hasHddPermission } from './hddPendriveTabs';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 
 const PAGE_SIZE = 10;
 
@@ -128,6 +129,14 @@ export default function HddPendriveDashboard() {
     setDetailPage(1);
     setHighRequirementPage(1);
   };
+  const activeFilters: ActiveFilter[] = [
+    ...(filters.zone ? [{ id: 'zone', label: 'Zone', value: filters.zone, onRemove: () => updateFilter('zone', '') }] : []),
+    ...(filters.state ? [{ id: 'state', label: 'State', value: filters.state, onRemove: () => updateFilter('state', '') }] : []),
+    ...(filters.city ? [{ id: 'city', label: 'City', value: filters.city, onRemove: () => updateFilter('city', '') }] : []),
+    ...(filters.tcStatus ? [{ id: 'tcStatus', label: 'TC Status', value: filters.tcStatus, onRemove: () => updateFilter('tcStatus', '') }] : []),
+    ...(filters.startDate ? [{ id: 'startDate', label: 'From date', value: filters.startDate, onRemove: () => updateFilter('startDate', '') }] : []),
+    ...(filters.endDate ? [{ id: 'endDate', label: 'To date', value: filters.endDate, onRemove: () => updateFilter('endDate', '') }] : []),
+  ];
 
   const openDrilldown = (next: Drilldown) => {
     setDrilldown(next);
@@ -262,40 +271,41 @@ export default function HddPendriveDashboard() {
         </p>
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
-        <Select
-          label="Zone"
-          value={filters.zone}
-          onChange={event => updateFilter('zone', event.target.value)}
-          options={options(data.tcCenters.map(center => center.zone))}
-          placeholder="All Zones"
-        />
-        <Select
-          label="State"
-          value={filters.state}
-          onChange={event => updateFilter('state', event.target.value)}
-          options={options(centersInZone.map(center => center.state))}
-          placeholder="All States"
-        />
-        <Select
-          label="City"
-          value={filters.city}
-          onChange={event => updateFilter('city', event.target.value)}
-          options={options(centersInState.map(center => center.city))}
-          placeholder="All Cities"
-        />
-        <Select
-          label="TC Status"
-          value={filters.tcStatus}
-          onChange={event => updateFilter('tcStatus', event.target.value)}
-          options={options(centersInCity.map(center => center.tcStatus))}
-          placeholder="All Statuses"
-        />
-        <Input label="From Date" type="date" max={filters.endDate || undefined} value={filters.startDate} onChange={event => updateFilter('startDate', event.target.value)} />
-        <Input label="To Date" type="date" min={filters.startDate || undefined} value={filters.endDate} onChange={event => updateFilter('endDate', event.target.value)} />
-        <div className="flex items-end sm:col-span-2 lg:col-span-6">
-          <Button variant="outline" size="sm" onClick={resetFilters}>Reset Filters</Button>
-        </div>
+      <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4">
+        <FilterDrawer activeFilters={activeFilters} onClearAll={resetFilters}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select
+              label="Zone"
+              value={filters.zone}
+              onChange={event => updateFilter('zone', event.target.value)}
+              options={options(data.tcCenters.map(center => center.zone))}
+              placeholder="All Zones"
+            />
+            <Select
+              label="State"
+              value={filters.state}
+              onChange={event => updateFilter('state', event.target.value)}
+              options={options(centersInZone.map(center => center.state))}
+              placeholder="All States"
+            />
+            <Select
+              label="City"
+              value={filters.city}
+              onChange={event => updateFilter('city', event.target.value)}
+              options={options(centersInState.map(center => center.city))}
+              placeholder="All Cities"
+            />
+            <Select
+              label="TC Status"
+              value={filters.tcStatus}
+              onChange={event => updateFilter('tcStatus', event.target.value)}
+              options={options(centersInCity.map(center => center.tcStatus))}
+              placeholder="All Statuses"
+            />
+            <Input label="From Date" type="date" max={filters.endDate || undefined} value={filters.startDate} onChange={event => updateFilter('startDate', event.target.value)} />
+            <Input label="To Date" type="date" min={filters.startDate || undefined} value={filters.endDate} onChange={event => updateFilter('endDate', event.target.value)} />
+          </div>
+        </FilterDrawer>
       </div>
 
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

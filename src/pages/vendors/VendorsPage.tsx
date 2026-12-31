@@ -10,6 +10,7 @@ import type { VendorMaster } from '../../types';
 import { Download, Upload, Trash2, Plus } from 'lucide-react';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { createVendorCode, getVendorCode, isVendorCodeForZone, sameVendorName, sameZone } from '../../utils/vendorCode';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 
 const PAGE_SIZE = 10;
 
@@ -43,6 +44,15 @@ export default function VendorsPage() {
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pageRows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const clearFilters = () => {
+    setSearch('');
+    setFilterZone('');
+    setPage(1);
+  };
+  const activeFilters: ActiveFilter[] = [
+    ...(search ? [{ id: 'search', label: 'Search', value: search, onRemove: () => { setSearch(''); setPage(1); } }] : []),
+    ...(filterZone ? [{ id: 'zone', label: 'Zone', value: filterZone, onRemove: () => { setFilterZone(''); setPage(1); } }] : []),
+  ];
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -180,11 +190,16 @@ export default function VendorsPage() {
 
       {alert && <div className="mb-4"><Alert type={alert.type} onClose={() => setAlert(null)}>{alert.msg}</Alert></div>}
 
-      <div className="flex flex-wrap gap-3 mb-4">
-        <Input placeholder="Search vendor…" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} className="w-48" />
-        <Select value={filterZone} onChange={e => { setFilterZone(e.target.value); setPage(1); }}
-          options={zones.map(z => ({ value: z, label: z }))} placeholder="All Zones" className="w-36" />
-        {(filterZone || search) && <Button variant="ghost" size="sm" onClick={() => { setFilterZone(''); setSearch(''); setPage(1); }}>Clear</Button>}
+      <div className="mb-4">
+        <FilterDrawer activeFilters={activeFilters} onClearAll={clearFilters}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input aria-label="Search vendors" placeholder="Search vendor…" value={search}
+              onChange={e => { setSearch(e.target.value); setPage(1); }} className="w-full" />
+            <Select label="Zone" value={filterZone} onChange={e => { setFilterZone(e.target.value); setPage(1); }}
+              options={zones.map(z => ({ value: z, label: z }))} placeholder="All Zones" className="w-full" />
+          </div>
+        </FilterDrawer>
+        <p className="text-xs font-semibold text-slate-500">{filtered.length} vendors</p>
       </div>
 
       {preview && (

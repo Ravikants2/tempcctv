@@ -1,6 +1,7 @@
 import { useAuth } from '../../context/AuthContext';
 import { useFilters } from '../../context/FilterContext';
 import { Input, Select } from '../ui/FormFields';
+import { FilterDrawer, type ActiveFilter } from '../ui/FilterDrawer';
 
 export function GlobalFilters() {
   const { data } = useAuth();
@@ -13,18 +14,18 @@ export function GlobalFilters() {
       .map(r => r.examName)
   )].sort();
   const zones = [...new Set(data.requirements.map(r => r.zone))].sort();
+  const activeFilters: ActiveFilter[] = [
+    ...(filters.startDate ? [{ id: 'startDate', label: 'Start date', value: filters.startDate, onRemove: () => setFilters({ ...filters, startDate: '' }) }] : []),
+    ...(filters.endDate ? [{ id: 'endDate', label: 'End date', value: filters.endDate, onRemove: () => setFilters({ ...filters, endDate: '' }) }] : []),
+    ...(filters.client ? [{ id: 'client', label: 'Client', value: filters.client, onRemove: () => setFilters({ ...filters, client: '', exam: '' }) }] : []),
+    ...(filters.exam ? [{ id: 'exam', label: 'Exam', value: filters.exam, onRemove: () => setFilters({ ...filters, exam: '' }) }] : []),
+    ...(filters.zone ? [{ id: 'zone', label: 'Zone', value: filters.zone, onRemove: () => setFilters({ ...filters, zone: '' }) }] : []),
+    ...(filters.tcCode ? [{ id: 'tcCode', label: 'TC Code', value: filters.tcCode, onRemove: () => setFilters({ ...filters, tcCode: '' }) }] : []),
+  ];
+
   return (
-    <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="mb-3 flex items-center justify-between">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-800">Dashboard filters</h2>
-          <p className="mt-0.5 text-xs text-slate-500">Update the reporting period and scope.</p>
-        </div>
-        <button type="button" onClick={clearFilters} className="text-xs font-medium text-blue-700 hover:text-blue-900">
-          Reset
-        </button>
-      </div>
-      <div className="flex flex-wrap items-end gap-3">
+    <FilterDrawer activeFilters={activeFilters} onClearAll={clearFilters}>
+      <div className="grid gap-3 sm:grid-cols-2">
         <Input
           label="Start Date"
           type="date"
@@ -73,6 +74,6 @@ export function GlobalFilters() {
           className="w-40"
         />
       </div>
-    </div>
+    </FilterDrawer>
   );
 }

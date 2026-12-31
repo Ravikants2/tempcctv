@@ -379,6 +379,7 @@ describe('HddPendriveRequirementPage', () => {
       updatedAt: '2026-01-01',
     });
     renderPage('/hdd-pendrive-requirement/tc-center-details');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
 
     const zone = screen.getByRole('combobox', { name: 'Zone' });
     const state = screen.getByRole('combobox', { name: 'State' });
@@ -584,6 +585,7 @@ describe('HddPendriveRequirementPage', () => {
       }
     );
     renderPage('/hdd-pendrive-requirement/master-data');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
 
     const filterValues = {
       Zone: 'North 1',
@@ -694,12 +696,12 @@ describe('HddPendriveRequirementPage', () => {
     });
     renderPage('/hdd-pendrive-requirement/cctv-details');
 
-    const columnFiltersToggle = screen.getByRole('button', { name: 'Column filters' });
-    expect(columnFiltersToggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('dialog', { name: 'Column filters' })).not.toBeInTheDocument();
-    fireEvent.click(columnFiltersToggle);
-    expect(columnFiltersToggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('dialog', { name: 'Column filters' })).toBeInTheDocument();
+    const filterToggle = screen.getByRole('button', { name: 'Filter' });
+    expect(filterToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument();
+    fireEvent.click(filterToggle);
+    expect(filterToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument();
 
     const filterValues = {
       Zone: 'North 1',
@@ -727,12 +729,12 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('button', { name: 'Excel (1)' })).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Column filters' })).not.toBeInTheDocument();
-    expect(columnFiltersToggle).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(columnFiltersToggle);
+    expect(screen.queryByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument();
+    expect(filterToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(filterToggle);
     expect(screen.getByRole('textbox', { name: 'Filter TC Code' })).toHaveValue('1001');
-    fireEvent.click(screen.getByRole('button', { name: 'Close column filters' }));
-    expect(screen.queryByRole('dialog', { name: 'Column filters' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close filters' }));
+    expect(screen.queryByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument();
   });
 
   it('shows ten CCTV Details per page and paginates the remaining records', () => {

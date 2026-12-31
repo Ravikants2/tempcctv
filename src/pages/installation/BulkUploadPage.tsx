@@ -14,6 +14,7 @@ import { Download, Upload, ArrowLeft } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { STORAGE_SIZE_OPTIONS } from '../../utils/storageOptions';
 import { getRequirementExamSchedule } from '../../utils/calculations';
+import { FilterDrawer, type ActiveFilter } from '../../components/ui/FilterDrawer';
 
 type RowStatus = 'NEW' | 'UPDATE' | 'ERROR';
 
@@ -107,6 +108,13 @@ export default function BulkUploadPage() {
     [requirement.clientName, requirement.examName, requirement.tcCode]
       .map(value => value.trim().toLocaleLowerCase()).join('\u0000')
   )).size;
+  const activeFilters: ActiveFilter[] = [
+    ...(filterClient ? [{ id: 'templateClient', label: 'Template client', value: filterClient, onRemove: () => {
+      setFilterClient('');
+      setFilterExam('');
+    } }] : []),
+    ...(filterExam ? [{ id: 'templateExam', label: 'Template exam', value: filterExam, onRemove: () => setFilterExam('') }] : []),
+  ];
   const scopedVendors = data.vendors.filter(vendor =>
     currentUser?.role !== 'zonal_user' || vendor.zone === currentUser.zone
   );
@@ -453,13 +461,17 @@ export default function BulkUploadPage() {
         Enter the total quotation cost once per TC code; it will be applied to all its exam-date rows. Per-candidate cost is calculated from the total candidate count. Submitted quotations move to approval and can only be edited if sent back.
       </p>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <Select label="Template client" value={filterClient}
-          onChange={event => { setFilterClient(event.target.value); setFilterExam(''); }}
-          options={clients.map(client => ({ value: client, label: client }))} placeholder="All clients" className="w-56" />
-        <Select label="Template exam" value={filterExam}
-          onChange={event => setFilterExam(event.target.value)}
-          options={exams.map(exam => ({ value: exam, label: exam }))} placeholder="All exams" className="w-56" />
+      <div className="mb-4">
+        <FilterDrawer activeFilters={activeFilters} onClearAll={() => { setFilterClient(''); setFilterExam(''); }}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select label="Template client" value={filterClient}
+              onChange={event => { setFilterClient(event.target.value); setFilterExam(''); }}
+              options={clients.map(client => ({ value: client, label: client }))} placeholder="All clients" className="w-full" />
+            <Select label="Template exam" value={filterExam}
+              onChange={event => setFilterExam(event.target.value)}
+              options={exams.map(exam => ({ value: exam, label: exam }))} placeholder="All exams" className="w-full" />
+          </div>
+        </FilterDrawer>
       </div>
 
       {alert && <div className="mb-4"><Alert type={alert.type} onClose={() => setAlert(null)}>{alert.msg}</Alert></div>}

@@ -147,6 +147,7 @@ describe('ApprovalsPage', () => {
     }));
     fireEvent.click(screen.getByRole('button', { name: 'Client · Exam (1 venue)' }));
 
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
     expect(screen.getByRole('combobox', { name: 'Client Name' })).toHaveValue('Client');
     expect(screen.getByRole('combobox', { name: 'Exam Name' })).toHaveValue('Exam');
     expect(screen.getByRole('button', { name: 'Approve all eligible (1)' })).toBeInTheDocument();
@@ -512,6 +513,8 @@ describe('ApprovalsPage', () => {
     mockAuthData(mockData);
 
     render(<ApprovalsPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
     fireEvent.change(screen.getByLabelText('Client Name'), { target: { value: 'Client' } });
     fireEvent.change(screen.getByLabelText('Exam Name'), { target: { value: 'Exam' } });
     fireEvent.click(screen.getByLabelText('Select all matching TC venues'));
@@ -586,6 +589,7 @@ describe('ApprovalsPage', () => {
     mockAuthData(mockData);
     render(<ApprovalsPage />);
 
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
     fireEvent.change(screen.getByLabelText('Zone'), { target: { value: 'West 1' } });
     expect(screen.getByRole('article', { name: 'Approval details for TC Code TC-200' })).toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Approval details for TC Code TC-100' })).not.toBeInTheDocument();
