@@ -130,8 +130,8 @@ describe('safeDiv', () => {
 // Acceptance Test 2: formatINR
 describe('formatINR', () => {
   it('formats Indian currency', () => {
-    expect(formatINR(10000)).toContain('₹');
-    expect(formatINR(0)).toBe('₹0');
+    expect(formatINR(10000)).toBe('₹\u00a010,000.00');
+    expect(formatINR(0)).toBe('₹\u00a00');
   });
 });
 

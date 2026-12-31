@@ -8,7 +8,7 @@ import { TablePagination } from '../../components/ui/TablePagination';
 import { SortableTable } from '../../components/ui/SortableTable';
 import { PostExamObservationHistory } from '../../components/observations/PostExamObservationHistory';
 import { exportMasterTempDataToExcel } from '../../utils/excel';
-import { getInstallationStats } from '../../utils/calculations';
+import { formatINR, getInstallationStats } from '../../utils/calculations';
 import { daysUntilExam, formatExamDate, normalizeExamDate } from '../../utils/dates';
 import { groupPostExamObservationsByTcCode, tcCodeKey } from '../../utils/postExamObservations';
 import type { InstallationRecord } from '../../types';
@@ -301,8 +301,8 @@ export default function MasterTempDataPage() {
                     ['Proxy provided', record.proxyProvided ? 'Yes' : 'No'],
                     ['Internet provided', record.internetProvided ? 'Yes' : 'No'],
                     ['Storage', storageLabel(record)],
-                    ['Local cost', `₹${record.localVendorCost.toLocaleString('en-IN')}`],
-                    ['Minimum cost', record.minimumCost === undefined ? '—' : `₹${record.minimumCost.toLocaleString('en-IN')}`],
+                    ['Local cost', formatINR(record.localVendorCost)],
+                    ['Minimum cost', record.minimumCost === undefined ? '—' : formatINR(record.minimumCost)],
                     ['Created by', createdBy?.name || record.createdBy],
                     ['Updated by', updatedBy?.name || record.updatedBy],
                     ['Approved by', approver?.name || finalApproval?.userId || '—'],

@@ -5,7 +5,7 @@ import { CostValue } from './CostValue';
 describe('CostValue', () => {
   it('shows the amount in Indian words when hovered', () => {
     render(<CostValue amount={125_450} />);
-    fireEvent.mouseEnter(screen.getByText('₹1,25,450.00'));
+    fireEvent.mouseEnter(screen.getByText(/₹\s*1,25,450\.00/));
 
     expect(screen.getByRole('tooltip')).toHaveTextContent('one lakh twenty five thousand four hundred fifty rupees');
   });

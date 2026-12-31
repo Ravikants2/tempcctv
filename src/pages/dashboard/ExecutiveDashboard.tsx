@@ -5,7 +5,7 @@ import { useFilters } from '../../context/FilterContext';
 import { GlobalFilters } from '../../components/dashboard/GlobalFilters';
 import { KPICard } from '../../components/ui/index';
 import { applyDashboardFilters, getDashboardKPIs, getInstallationStats } from '../../utils/calculations';
-import { Building2, Calendar, Users, Camera, DollarSign, TrendingUp, Briefcase, BookOpen, Store } from 'lucide-react';
+import { Building2, Calendar, Users, Camera, IndianRupee, TrendingUp, Briefcase, BookOpen, Store } from 'lucide-react';
 import { CostValue } from '../../components/ui/CostValue';
 import { TablePagination } from '../../components/ui/TablePagination';
 
@@ -56,7 +56,7 @@ export default function ExecutiveDashboard() {
     { key: 'examDays', title: 'Unique Exam Days', value: kpis.examDays, icon: <Calendar size={24} />, color: 'green' },
     { key: 'candidates', title: 'Candidates', value: kpis.candidates.toLocaleString('en-IN'), icon: <Users size={24} />, color: 'purple' },
     { key: 'cameras', title: 'Cameras', value: kpis.cameras.toLocaleString('en-IN'), icon: <Camera size={24} />, color: 'orange' },
-    { key: 'totalCost', title: 'Total Cost', value: <CostValue amount={kpis.totalCost} />, icon: <DollarSign size={24} />, color: 'red' },
+    { key: 'totalCost', title: 'Total Cost', value: <CostValue amount={kpis.totalCost} />, icon: <IndianRupee size={24} />, color: 'red' },
     { key: 'perCandidateCost', title: 'Per Candidate Cost', value: <CostValue amount={kpis.perCandidateCost} />, icon: <TrendingUp size={24} />, color: 'teal' },
     { key: 'vendors', title: 'Vendors', value: kpis.vendors, icon: <Store size={24} />, color: 'blue' },
     { key: 'clients', title: 'Clients', value: kpis.clients, icon: <Briefcase size={24} />, color: 'green' },

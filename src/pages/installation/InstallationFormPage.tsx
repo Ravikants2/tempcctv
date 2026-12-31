@@ -18,7 +18,7 @@ import type {
 import { Plus, Trash2, FileText, Eye } from 'lucide-react';
 import { normalizeExamDate } from '../../utils/dates';
 import { sameZone } from '../../utils/vendorCode';
-import { getRequirementExamSchedule } from '../../utils/calculations';
+import { formatINR, getRequirementExamSchedule } from '../../utils/calculations';
 import { getVenueCostHistory, type VenueCostHistoryEntry } from '../../utils/venueCosts';
 import { getVenueScheduleConflicts } from '../../utils/venueScheduleConflicts';
 import { VenueScheduleConflictAlert } from '../../components/VenueScheduleConflictAlert';
@@ -521,7 +521,7 @@ export default function InstallationFormPage() {
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium text-gray-700">Per Candidate Cost (₹)</span>
               <div className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-700">
-                {perCandidateCost > 0 ? `₹${perCandidateCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
+                {perCandidateCost > 0 ? formatINR(perCandidateCost) : '—'}
               </div>
             </div>
           </div>
@@ -538,13 +538,13 @@ export default function InstallationFormPage() {
                   <div key={history.revisionId || history.record.id} className="border-t border-slate-200 pt-2 text-xs text-slate-700 first:border-0 first:pt-0">
                     <p className="font-semibold text-slate-600">{index < 2 ? `Recent quote ${index + 1}` : 'Lowest quote'}</p>
                     <p className="font-medium">
-                      ₹{history.cost.toLocaleString('en-IN')} · {history.requirement.clientName} · {history.requirement.examName}
+                      {formatINR(history.cost)} · {history.requirement.clientName} · {history.requirement.examName}
                     </p>
                     <p>
                       TC {history.requirement.tcCode} - {history.requirement.tcName} · {history.requirement.zone}, {history.requirement.state}, {history.requirement.city}
                     </p>
                     <p>
-                      Exam dates: {history.examDates.length ? history.examDates.join(', ') : 'Not recorded'} · Candidates: {history.totalCandidates.toLocaleString('en-IN')} · Per candidate: {history.totalCandidates > 0 ? `₹${(history.cost / history.totalCandidates).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'} · Vendor: {history.vendorName} · Updated: {new Date(history.quotedAt).toLocaleDateString('en-IN')}
+                      Exam dates: {history.examDates.length ? history.examDates.join(', ') : 'Not recorded'} · Candidates: {history.totalCandidates.toLocaleString('en-IN')} · Per candidate: {history.totalCandidates > 0 ? formatINR(history.cost / history.totalCandidates) : '—'} · Vendor: {history.vendorName} · Updated: {new Date(history.quotedAt).toLocaleDateString('en-IN')}
                     </p>
                     {history.remarks && <p>Remarks: {history.remarks}</p>}
                   </div>
@@ -657,7 +657,7 @@ export default function InstallationFormPage() {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h3 className="font-semibold text-slate-900">
-                    ₹{history.cost.toLocaleString('en-IN')} · {history.requirement.clientName} · {history.requirement.examName}
+                    {formatINR(history.cost)} · {history.requirement.clientName} · {history.requirement.examName}
                   </h3>
                   <p className="text-xs text-slate-600">
                     TC {history.requirement.tcCode} - {history.requirement.tcName} · {history.requirement.zone}, {history.requirement.state}, {history.requirement.city}
@@ -666,7 +666,7 @@ export default function InstallationFormPage() {
                 <span className="text-xs text-slate-500">{new Date(history.quotedAt).toLocaleString('en-IN')}</span>
               </div>
               <p className="mt-1 text-xs text-slate-700">
-                Exam dates: {history.examDates.length ? history.examDates.join(', ') : 'Not recorded'} · Candidates: {history.totalCandidates.toLocaleString('en-IN')} · Per candidate: {history.totalCandidates > 0 ? `₹${(history.cost / history.totalCandidates).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'} · Vendor: {history.vendorName}
+                Exam dates: {history.examDates.length ? history.examDates.join(', ') : 'Not recorded'} · Candidates: {history.totalCandidates.toLocaleString('en-IN')} · Per candidate: {history.totalCandidates > 0 ? formatINR(history.cost / history.totalCandidates) : '—'} · Vendor: {history.vendorName}
               </p>
               {history.remarks && <p className="mt-1 text-xs text-slate-700">Remarks: {history.remarks}</p>}
             </article>

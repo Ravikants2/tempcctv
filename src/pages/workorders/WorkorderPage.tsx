@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/FormFields';
 import { SortableTable } from '../../components/ui/SortableTable';
 import { TablePagination } from '../../components/ui/TablePagination';
-import { getRequirementExamSchedule } from '../../utils/calculations';
+import { formatINR, getRequirementExamSchedule } from '../../utils/calculations';
 import { Alert, Modal } from '../../components/ui/index';
 import { Download, Eye, CheckCircle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
@@ -368,7 +368,7 @@ export default function WorkorderPage() {
                     <td className="px-3 py-3">{vendor?.vendorName || '—'}</td>
                     <td className="px-3 py-3">{record.cameraCount}</td>
                     <td className="px-3 py-3">{schedule.length}</td>
-                    <td className="px-3 py-3">₹{record.localVendorCost.toLocaleString('en-IN')}</td>
+                    <td className="px-3 py-3"><span className="whitespace-nowrap tabular-nums">{formatINR(record.localVendorCost)}</span></td>
                     <td className="px-3 py-3">
                       {record.workOrderDownloadedAt ? (
                         <span className="whitespace-nowrap rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-800"

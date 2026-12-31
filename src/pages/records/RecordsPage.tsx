@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/FormFields';
 import { KPICard } from '../../components/ui/index';
 import { downloadInstallationTemplate, exportRecordsToExcel } from '../../utils/excel';
-import { getInstallationStats, getRequirementExamSchedule } from '../../utils/calculations';
+import { formatINR, getInstallationStats, getRequirementExamSchedule } from '../../utils/calculations';
 import { ChevronDown, Download, Eye, Pencil } from 'lucide-react';
 import { TablePagination } from '../../components/ui/TablePagination';
 import { CostValue } from '../../components/ui/CostValue';
@@ -371,7 +371,7 @@ export default function RecordsPage() {
                     <p className="mt-1 text-left text-[10px] font-normal text-slate-500">
                       Per candidate: {perCandidateCost === undefined
                         ? '—'
-                        : `₹${perCandidateCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                        : formatINR(perCandidateCost)}
                     </p>
                   </td>
                   <td className="px-3 py-3">

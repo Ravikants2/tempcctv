@@ -174,7 +174,7 @@ describe('ApprovalsPage', () => {
 
     expect(screen.getByRole('dialog')).toHaveTextContent('Bulk approval summary');
     expect(screen.getByRole('dialog')).toHaveTextContent('Client · Exam · 01 Feb 2026');
-    expect(screen.getByRole('button', { name: /Total approved quote cost ₹10,000/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Total approved quote cost ₹\s*10,000/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Scheduled candidates 500/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Venues approved 1/ })).toBeInTheDocument();
 
@@ -385,7 +385,7 @@ describe('ApprovalsPage', () => {
 
     const venueCard = screen.getByRole('article', { name: 'Approval details for TC Code TC-100' });
     expect(within(venueCard).getByText('01/02/2026, 02/02/2026')).toBeInTheDocument();
-    expect(venueCard).toHaveTextContent('₹12,500');
+    expect(venueCard).toHaveTextContent(/₹\s*12,500/);
     expect(venueCard).toHaveTextContent('500');
     expect(venueCard).toHaveTextContent('Test Vendor');
     expect(document.querySelector('[data-approval-queue] table')).toBeNull();
@@ -429,7 +429,7 @@ describe('ApprovalsPage', () => {
     render(<ApprovalsPage />);
 
     const venueCard = screen.getByRole('article', { name: 'Approval details for TC Code TC-100' });
-    expect(venueCard).toHaveTextContent('₹12,500');
+    expect(venueCard).toHaveTextContent(/₹\s*12,500/);
     expect(within(venueCard).getByText('Not recorded')).toBeInTheDocument();
   });
 
@@ -463,8 +463,8 @@ describe('ApprovalsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'View history for TC Code TC-100' }));
 
     const details = within(screen.getByRole('dialog'));
-    expect(details.getByText('Total recorded cost till now').parentElement).toHaveTextContent('₹20,500');
-    expect(details.getByText('Cost per candidate till now').parentElement).toHaveTextContent('₹20.5');
+    expect(details.getByText('Total recorded cost till now').parentElement).toHaveTextContent(/₹\s*20,500/);
+    expect(details.getByText('Cost per candidate till now').parentElement).toHaveTextContent(/₹\s*20.5/);
     expect(details.getByText('Temporary CCTV days').parentElement).toHaveTextContent('6');
     expect(details.getByText('01/12/2025, 02/12/2025, 03/12/2025, 04/12/2025, 05/12/2025')).toBeInTheDocument();
   });

@@ -14,7 +14,7 @@ export function CostValue({ amount }: { amount: number }) {
 
   return (
     <span
-      className="relative"
+      className="relative whitespace-nowrap tabular-nums"
       title={words}
       onMouseEnter={event => showWords(event.currentTarget)}
       onMouseLeave={() => setTooltip(null)}
