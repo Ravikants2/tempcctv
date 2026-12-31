@@ -112,6 +112,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       { key: 'hdd:cctv-details:view', label: 'CCTV Details', description: 'View active TC Center CCTV requirements' },
       { key: 'hdd:cctv-details:upload', label: 'Upload CCTV Details', description: 'Import or resubmit CCTV details for active centers' },
       { key: 'hdd:cctv-details:edit', label: 'Add or edit CCTV Details', description: 'Create or edit CCTV detail revisions before approval' },
+      { key: 'hdd:history:view', label: 'History', description: 'View CCTV detail revisions and edit request history' },
       { key: 'hdd:approval:view', label: 'Approval queue', description: 'View pending CCTV detail approvals; use zone-scoped ROM/ZOM custom roles' },
       { key: 'hdd:approval:decide', label: 'Approve or send back CCTV details', description: 'Make individual or bulk approval decisions' },
       { key: 'hdd:surveillance-approval:view', label: 'Surveillance Team approval queue', description: 'View CCTV details pending Surveillance Team review' },

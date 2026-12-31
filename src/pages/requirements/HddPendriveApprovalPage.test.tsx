@@ -49,8 +49,11 @@ describe('HddPendriveApprovalPage', () => {
   let mockData: AppData;
   let updatedData: AppData | undefined;
   let addAuditLog: ReturnType<typeof vi.fn>;
+  let historyPermissionGranted: boolean;
+  let mockAuthContext: ReturnType<typeof useAuth>;
 
   beforeEach(() => {
+    historyPermissionGranted = true;
     mockData = {
       ...getInitialData(),
       tcCenters: [makeCenter(1), makeCenter(2)],
@@ -58,7 +61,7 @@ describe('HddPendriveApprovalPage', () => {
     };
     updatedData = undefined;
     addAuditLog = vi.fn();
-    vi.mocked(useAuth).mockReturnValue({
+    mockAuthContext = {
       currentUser: { id: 'reviewer', name: 'Reviewer', email: 'reviewer@example.com', role: 'super_admin' },
       data: mockData,
       syncStatus: 'idle',
@@ -73,9 +76,14 @@ describe('HddPendriveApprovalPage', () => {
         mockData = updatedData;
       }),
       addAuditLog,
-      can: permission => permission === 'hdd:approval:view' || permission === 'hdd:approval:decide',
+      can: permission =>
+        permission === 'module:hdd-pendrive' ||
+        permission === 'hdd:approval:view' ||
+        permission === 'hdd:approval:decide' ||
+        (permission === 'hdd:history:view' && historyPermissionGranted),
       reloadFromGitHub: async () => undefined,
-    });
+    };
+    vi.mocked(useAuth).mockReturnValue(mockAuthContext);
   });
 
   it('requires remarks before sending a record back and audits the decision', () => {
@@ -209,6 +217,25 @@ describe('HddPendriveApprovalPage', () => {
     expect(screen.getByRole('heading', { name: 'Version 2' })).toBeInTheDocument();
     expect(screen.getAllByText('Exam: Exam 1')).toHaveLength(2);
     expect(screen.getAllByText('Exam date: 2026-01-01')).toHaveLength(6);
+  });
+
+  it('hides CCTV revision history when the History permission is not granted', () => {
+    mockAuthContext.currentUser = {
+      id: 'reviewer',
+      name: 'Reviewer',
+      email: 'reviewer@example.com',
+      role: 'custom',
+    };
+    historyPermissionGranted = false;
+    mockData.cctvDetails = [
+      { ...makeDetail(1, 'returned'), id: 'detail-1-v1', revision: 1 },
+      { ...makeDetail(1, 'pending'), id: 'detail-1-v2', revision: 2, createdAt: '2026-01-02' },
+    ];
+
+    render(<HddPendriveApprovalPage />);
+
+    expect(screen.queryByRole('button', { name: 'History (2)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'History' })).not.toBeInTheDocument();
   });
 
   it('shows actor email, login ID, timestamp, and changed fields in version history', () => {

@@ -92,7 +92,7 @@ describe('HddPendriveRequirementPage', () => {
     vi.mocked(useAuth).mockReturnValue(mockAuthContext);
   });
 
-  const renderPage = (path: string) => render(
+  const pageElement = (path: string) => (
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/camera-configuration-standard" element={<CCTVConfigurationStandardPage />} />
@@ -100,6 +100,7 @@ describe('HddPendriveRequirementPage', () => {
       </Routes>
     </MemoryRouter>
   );
+  const renderPage = (path: string) => render(pageElement(path));
 
   const confirmCCTVStandard = () => fireEvent.click(
     screen.getByRole('checkbox', { name: 'Confirm camera/NVR/DVR configured as per Standard' })
@@ -496,7 +497,20 @@ describe('HddPendriveRequirementPage', () => {
       afterJson: JSON.stringify(after),
       timestamp: '2026-01-02T11:00:00.000Z',
     }];
-    renderPage('/hdd-pendrive-requirement/cctv-details');
+    mockAuthContext.currentUser = {
+      id: 'custom-user',
+      name: 'Custom User',
+      email: 'user@example.com',
+      role: 'custom',
+    };
+    allowedPermissions = ['module:hdd-pendrive', 'hdd:cctv-details:view'];
+    const path = '/hdd-pendrive-requirement/cctv-details';
+    const page = renderPage(path);
+
+    expect(screen.queryByRole('button', { name: 'History (2)' })).not.toBeInTheDocument();
+
+    allowedPermissions.push('hdd:history:view');
+    page.rerender(pageElement(path));
 
     fireEvent.click(screen.getByRole('button', { name: 'History (2)' }));
 
@@ -1027,6 +1041,13 @@ describe('HddPendriveRequirementPage', () => {
   });
 
   it('shows requester and admin login details in CCTV edit request history', () => {
+    mockAuthContext.currentUser = {
+      id: 'custom-user',
+      name: 'Custom User',
+      email: 'user@example.com',
+      role: 'custom',
+    };
+    allowedPermissions = ['module:hdd-pendrive', 'hdd:tc-centers:view', 'hdd:history:view'];
     mockData.users = [
       { id: 'requester', name: 'Requester', email: 'requester@example.com', role: 'user' },
       { id: 'admin', name: 'Admin', email: 'admin@example.com', role: 'super_admin' },

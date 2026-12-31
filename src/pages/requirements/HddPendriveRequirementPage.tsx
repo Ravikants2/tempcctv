@@ -248,6 +248,7 @@ export default function HddPendriveRequirementPage() {
   const canHdd = (permission: string) => hasHddPermission(currentUser?.role, can, permission);
   const accessibleTabs = getAccessibleHddTabs(currentUser?.role, can);
   const canManageTCCenters = currentUser?.role === 'super_admin' || currentUser?.role === 'sub_admin';
+  const canViewTCCenterActions = canManageTCCenters || canHdd('hdd:history:view');
 
   if (!accessibleTabs.length) {
     return <Alert type="error">You do not have access to any HDD/Pen Drive Requirement section.</Alert>;
@@ -1332,13 +1333,17 @@ export default function HddPendriveRequirementPage() {
                         {heading}
                       </th>
                     ))}
-                    {canManageTCCenters && <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Actions</th>}
+                    {canViewTCCenterActions && (
+                      <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
+                        {canManageTCCenters ? 'Actions' : 'History'}
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
                   {visibleCenters.length === 0 ? (
                     <tr>
-                      <td colSpan={canManageTCCenters ? 8 : 7} className="px-4 py-8 text-center text-gray-400">
+                      <td colSpan={canViewTCCenterActions ? 8 : 7} className="px-4 py-8 text-center text-gray-400">
                         {hasActiveFilters ? 'No TC Centers match the selected filters.' : 'No TC Center details available yet.'}
                       </td>
                     </tr>
@@ -1355,11 +1360,13 @@ export default function HddPendriveRequirementPage() {
                           {center.tcStatus}
                         </Badge>
                       </td>
-                      {canManageTCCenters && (
+                      {canViewTCCenterActions && (
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap items-center gap-2">
-                            <Button variant="outline" size="sm" onClick={() => openCenterEditor(center)}>Edit</Button>
-                            {(center.cctvEditRequestHistory?.length || 0) > 0 && (
+                            {canManageTCCenters && (
+                              <Button variant="outline" size="sm" onClick={() => openCenterEditor(center)}>Edit</Button>
+                            )}
+                            {canHdd('hdd:history:view') && (center.cctvEditRequestHistory?.length || 0) > 0 && (
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -1368,7 +1375,7 @@ export default function HddPendriveRequirementPage() {
                                 CCTV edit history ({center.cctvEditRequestHistory?.length})
                               </Button>
                             )}
-                            {isCCTVEditLocked(
+                            {canManageTCCenters && isCCTVEditLocked(
                               latestDetailByCode.get(center.tcCode.trim().toLocaleLowerCase()),
                               center
                             ) && (
@@ -1389,7 +1396,7 @@ export default function HddPendriveRequirementPage() {
                                 Enable CCTV edit
                               </Button>
                             )}
-                            {center.cctvEditEnabled && (
+                            {canManageTCCenters && center.cctvEditEnabled && (
                               <>
                                 <Badge variant="warning">One-time edit enabled</Badge>
                                 <Button variant="outline" size="sm" onClick={() => setCCTVEditEnabled(center)}>Lock CCTV edit</Button>
@@ -1623,7 +1630,7 @@ export default function HddPendriveRequirementPage() {
                                   {detail ? 'Edit' : 'Add Details'}
                                 </Button>
                           )}
-                          {revisions.length > 1 && (
+                          {canHdd('hdd:history:view') && revisions.length > 1 && (
                             <Button variant="ghost" size="sm" onClick={() => setHistoryCenterCode(row.tcCode)}>
                               History ({revisions.length})
                             </Button>
@@ -1647,7 +1654,7 @@ export default function HddPendriveRequirementPage() {
                               <div className="sm:col-span-2"><p className="text-xs font-semibold uppercase text-slate-500">Remarks</p><p className="mt-1 text-sm text-slate-800">{detail.approvalRemarks || detail.submissionRemarks || '—'}</p></div>
                               <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center gap-2">
                                 <span className="text-xs text-slate-500">Configured as per standard: {detail.configuredAsPerStandard === true ? 'Yes' : 'No'}</span>
-                                {revisions.length > 1 && (
+                                {canHdd('hdd:history:view') && revisions.length > 1 && (
                                   <Button variant="ghost" size="sm" onClick={() => setHistoryCenterCode(row.tcCode)}>
                                     History ({revisions.length})
                                   </Button>
@@ -1901,7 +1908,7 @@ export default function HddPendriveRequirementPage() {
       </Modal>
 
       <Modal
-        open={Boolean(cctvEditHistoryCenterCode)}
+        open={Boolean(cctvEditHistoryCenterCode) && canHdd('hdd:history:view')}
         onClose={() => setCctvEditHistoryCenterCode('')}
         title={`CCTV edit request history · ${cctvEditHistoryCenterCode}`}
         size="lg"
@@ -2220,7 +2227,7 @@ export default function HddPendriveRequirementPage() {
       </Modal>
 
       <Modal
-        open={Boolean(historyCenterCode)}
+        open={Boolean(historyCenterCode) && canHdd('hdd:history:view')}
         onClose={() => setHistoryCenterCode('')}
         title={`CCTV Details history · ${historyCenterCode}`}
         size="lg"

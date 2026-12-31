@@ -57,6 +57,7 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
   const approvalPermission = isSurveillanceStage
     ? 'hdd:surveillance-approval:decide'
     : 'hdd:approval:decide';
+  const canViewHistory = hasHddPermission(currentUser?.role, can, 'hdd:history:view');
   const [filters, setFilters] = useState(createEmptyCCTVDetailsFilters);
   const [statusFilter, setStatusFilter] = useState<CCTVApprovalStatus | ''>(pendingStatus);
   const [page, setPage] = useState(1);
@@ -463,7 +464,7 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
               )}
               {CCTV_DETAIL_COLUMNS.map(column => sortableHeader(column.label, column.key))}
               <th scope="col" className="px-3 py-3">Evidence</th>
-              <th scope="col" className="px-3 py-3">History</th>
+              {canViewHistory && <th scope="col" className="px-3 py-3">History</th>}
               {sortableHeader('Version', 'revision')}
               {sortableHeader('Status', 'status')}
               {sortableHeader('Remarks', 'remarks')}
@@ -514,13 +515,15 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
                     ))}
                   </div>
                 </td>
-                <td className="whitespace-nowrap px-3 py-3">
-                  <Button variant="ghost" size="sm" onClick={() => setHistoryCenterCode(detail.tcCode)}>
-                    History ({data.cctvDetails.filter(item =>
-                      item.tcCode.trim().toLocaleLowerCase() === detail.tcCode.trim().toLocaleLowerCase()
-                    ).length})
-                  </Button>
-                </td>
+                {canViewHistory && (
+                  <td className="whitespace-nowrap px-3 py-3">
+                    <Button variant="ghost" size="sm" onClick={() => setHistoryCenterCode(detail.tcCode)}>
+                      History ({data.cctvDetails.filter(item =>
+                        item.tcCode.trim().toLocaleLowerCase() === detail.tcCode.trim().toLocaleLowerCase()
+                      ).length})
+                    </Button>
+                  </td>
+                )}
                 <td className="whitespace-nowrap px-3 py-3">{detail.revision || 1}</td>
                 <td className="whitespace-nowrap px-3 py-3">
                   <Badge variant={approvalStatusVariants[detail.approvalStatus]}>{getCCTVApprovalStatusLabel(detail.approvalStatus)}</Badge>
@@ -643,7 +646,7 @@ export default function HddPendriveApprovalPage({ stage = 'initial' }: { stage?:
       </Modal>
 
       <Modal
-        open={Boolean(historyCenterCode)}
+        open={Boolean(historyCenterCode) && canViewHistory}
         onClose={() => setHistoryCenterCode('')}
         title={`CCTV Details history · ${historyCenterCode}`}
         size="2xl"
