@@ -28,6 +28,7 @@ import HddPendriveRequirementPage from './pages/requirements/HddPendriveRequirem
 import NotificationPage from './pages/notifications/NotificationPage';
 import CCTVConfigurationStandardPage from './pages/requirements/CCTVConfigurationStandardPage';
 import { getAccessibleHddTabs } from './pages/requirements/hddPendriveTabs';
+import { getLandingPath } from './utils/landingPath';
 
 function WorkspaceLoading() {
   return (
@@ -47,6 +48,23 @@ function WorkspaceLoading() {
         </div>
       </section>
     </main>
+  );
+}
+
+function NoWorkspaceAccess() {
+  const { currentUser, syncStatus } = useAuth();
+  if (syncStatus === 'loading') return <WorkspaceLoading />;
+  if (!currentUser) return <Navigate to="/login" replace />;
+  return (
+    <Layout>
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-950" role="alert">
+        <h1 className="font-semibold">No workspace access assigned</h1>
+        <p className="mt-1 text-sm">
+          Your account does not have access to any page or tab. Ask your Super Admin to enable a workspace,
+          at least one page or tab, and matching permissions for any assigned groups.
+        </p>
+      </div>
+    </Layout>
   );
 }
 
@@ -96,29 +114,12 @@ function AppRoutes() {
   if (syncStatus === 'loading') return <WorkspaceLoading />;
 
   const accessibleHddTabs = getAccessibleHddTabs(currentUser?.role, can);
-  const accessibleHddTab = accessibleHddTabs[0];
-  const landingPath = currentUser
-    ? [
-        ['/dashboard/executive', 'page:dashboard.executive'],
-        ['/dashboard/insights', 'page:dashboard.insights'],
-        ['/approvals', 'page:approvals'],
-        ['/post-exam-observations', 'page:post-exam-observations'],
-        ['/notifications', 'page:notifications'],
-        ['/reports', 'page:reports'],
-        ['/requirements', 'page:requirements'],
-        ['/records', 'page:records'],
-        ['/workorders', 'page:workorders'],
-        ['/installation-status', 'page:installation-status'],
-        ['/vendors', 'page:vendors'],
-      ].find(([, permission]) => can(permission))?.[0] ||
-      (accessibleHddTab
-        ? `/hdd-pendrive-requirement/${accessibleHddTab.slug}`
-        : '/requirements')
-    : '/login';
+  const landingPath = currentUser ? getLandingPath(currentUser.role, can) : '/login';
 
   return (
     <Routes>
       <Route path="/login" element={currentUser ? <Navigate to={landingPath} replace /> : <LoginPage />} />
+      <Route path="/no-access" element={<NoWorkspaceAccess />} />
       <Route path="/dashboard/executive"  element={<ProtectedRoute viewerAllowed permission="page:dashboard.executive"><ExecutiveDashboard /></ProtectedRoute>} />
       <Route path="/dashboard/financial"  element={<ProtectedRoute viewerAllowed permission="page:dashboard.financial"><FinancialDashboard /></ProtectedRoute>} />
       <Route path="/dashboard/operations" element={<ProtectedRoute viewerAllowed permission="page:dashboard.operations"><OperationsDashboard /></ProtectedRoute>} />
