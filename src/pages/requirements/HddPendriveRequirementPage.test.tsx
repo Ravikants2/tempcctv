@@ -440,7 +440,7 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('cell', { name: 'Pending Surveillance Team Approval' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'No. of Nodes' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'View details' }));
-    expect(screen.getAllByText('Center set up')).toHaveLength(2);
+    expect(screen.getAllByText('Center set up')).toHaveLength(1);
     expect(screen.getByText('4 MB')).toBeInTheDocument();
     expect(screen.getByText('No. of Nodes', { selector: 'p' })).toBeInTheDocument();
     expect(screen.getByText('CCTV Setup Type', { selector: 'p' })).toBeInTheDocument();
@@ -694,6 +694,13 @@ describe('HddPendriveRequirementPage', () => {
     });
     renderPage('/hdd-pendrive-requirement/cctv-details');
 
+    const columnFiltersToggle = screen.getByRole('button', { name: 'Column filters' });
+    expect(columnFiltersToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog', { name: 'Column filters' })).not.toBeInTheDocument();
+    fireEvent.click(columnFiltersToggle);
+    expect(columnFiltersToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('dialog', { name: 'Column filters' })).toBeInTheDocument();
+
     const filterValues = {
       Zone: 'North 1',
       State: 'Delhi',
@@ -718,6 +725,14 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('cell', { name: 'Old Center Name' })).toBeInTheDocument();
     expect(screen.queryByRole('cell', { name: 'South Center' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Excel (1)' })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Column filters' })).not.toBeInTheDocument();
+    expect(columnFiltersToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(columnFiltersToggle);
+    expect(screen.getByRole('textbox', { name: 'Filter TC Code' })).toHaveValue('1001');
+    fireEvent.click(screen.getByRole('button', { name: 'Close column filters' }));
+    expect(screen.queryByRole('dialog', { name: 'Column filters' })).not.toBeInTheDocument();
   });
 
   it('shows ten CCTV Details per page and paginates the remaining records', () => {
