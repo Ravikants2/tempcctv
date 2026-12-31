@@ -115,6 +115,30 @@ describe('HddPendriveRequirementPage', () => {
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
   });
 
+  it('places Configurable Parameters before User Management in main navigation', () => {
+    allowedPermissions.push('manage_users', 'module:temp-cctv', 'page:records');
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={['/configurable-parameters']}>
+          <Routes>
+            <Route path="*" element={<Layout><div>Workspace</div></Layout>} />
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    const mainNavigation = within(screen.getByRole('navigation', { name: 'Main navigation' }));
+    const links = mainNavigation.getAllByRole('link');
+    const linkNames = links.map(link => link.textContent?.trim());
+    const configurableParametersIndex = linkNames.indexOf('Configurable Parameters');
+    const userManagementIndex = linkNames.indexOf('User Management');
+
+    expect(configurableParametersIndex).toBeGreaterThanOrEqual(0);
+    expect(configurableParametersIndex).toBeLessThan(userManagementIndex);
+    expect(links[configurableParametersIndex]).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('navigation', { name: 'Temp. CCTV sub navigation' })).not.toBeInTheDocument();
+  });
+
   it('shows the HDD Notifications tab and navigates to the pending activity', async () => {
     mockData.cctvDetails = [{
       id: 'cctv-detail-returned',
